@@ -382,12 +382,12 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             }
         ]
 
-    def _trim_context(self) -> None:
+    def _trim_context(self) -> Optional[List[Dict]]:
         """
         Trim oldest conversation turns to stay within max_context_tokens limit.
 
-        Called before building the messages list. Uses the full context token count
-        (system prompt + history + tools) via get_context_token_count().
+        Builds the dynamic system messages once and returns the same messages
+        used to count the request, or None when trimming is disabled.
         Removes oldest turns one at a time until the context fits within the limit,
         preserving the current turn so the request never loses its latest input.
 
@@ -397,13 +397,14 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             ValueError: If a single turn itself exceeds max_context_tokens.
         """
         if self.max_context_tokens is None:
-            return
+            return None
 
-        result = self.get_context_token_count()
+        system_messages = self._build_system_messages()
+        result = self._count_context_tokens(system_messages)
         total_tokens = result.total
 
         if total_tokens <= self.max_context_tokens:
-            return
+            return system_messages
 
         logger = logging.getLogger(__name__)
 
@@ -423,7 +424,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                 continue
 
             self.history.delete_turn_id(turn_id)
-            new_result = self.get_context_token_count()
+            new_result = self._count_context_tokens(system_messages)
             removed = total_tokens - new_result.total
             total_tokens = new_result.total
             logger.warning(
@@ -441,8 +442,10 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                 "Increase max_context_tokens or reduce system prompt size."
             )
 
-    def _prepare_messages(self):
-        self.messages = self._build_system_messages()
+        return system_messages
+
+    def _prepare_messages(self, system_messages: Optional[List[Dict]] = None):
+        self.messages = list(system_messages) if system_messages is not None else self._build_system_messages()
         history = self.history.get_history()
         # Remap "system" role messages in history when the backend doesn't support
         # mid-conversation system messages (e.g. Gemini). The initial system prompt
@@ -647,10 +650,10 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             The 'token:counted' hook event is dispatched, allowing for
             monitoring and logging of token usage.
         """
-        counter = get_token_counter()
+        return self._count_context_tokens(self._build_system_messages())
 
-        # Build system messages
-        system_messages = self._build_system_messages()
+    def _count_context_tokens(self, system_messages: List[Dict]) -> TokenCountResult:
+        counter = get_token_counter()
 
         # Handle schema serialization based on mode
         tools = self._build_tools_definition()
@@ -712,9 +715,9 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             self.history.add_message("user", user_input)
             added_turn_id = self.history.get_current_turn_id()
 
-        self._trim_context()
+        system_messages = self._trim_context()
         try:
-            self._prepare_messages()
+            self._prepare_messages(system_messages)
             response = self.client.chat.completions.create(
                 messages=self.messages,
                 model=self.model,
@@ -753,9 +756,9 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             self.history.add_message("user", user_input)
             added_turn_id = self.history.get_current_turn_id()
 
-        self._trim_context()
+        system_messages = self._trim_context()
         try:
-            self._prepare_messages()
+            self._prepare_messages(system_messages)
 
             response_stream = self.client.chat.completions.create_partial(
                 model=self.model,
@@ -809,9 +812,9 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             self.history.add_message("user", user_input)
             added_turn_id = self.history.get_current_turn_id()
 
-        self._trim_context()
+        system_messages = self._trim_context()
         try:
-            self._prepare_messages()
+            self._prepare_messages(system_messages)
 
             response = await self.client.chat.completions.create(
                 model=self.model, messages=self.messages, response_model=self.output_schema, **self._get_completion_kwargs()
@@ -842,9 +845,9 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             self.history.add_message("user", user_input)
             added_turn_id = self.history.get_current_turn_id()
 
-        self._trim_context()
+        system_messages = self._trim_context()
         try:
-            self._prepare_messages()
+            self._prepare_messages(system_messages)
 
             response_stream = self.client.chat.completions.create_partial(
                 model=self.model,
