@@ -69,7 +69,12 @@ See `context-providers.md`.
 
 ## Omitting sections
 
-All three sections are optional. Pass `background=None` to skip it, etc. A `SystemPromptGenerator` with every section `None` produces an empty system prompt.
+Only `steps` can be left out: omit it (or pass `None`) and the steps section is not rendered. The other two sections always render:
+
+- `background=None` (or `[]`) falls back to the default persona, "This is a conversation with a helpful and friendly AI assistant."
+- `output_instructions` always gets two lines appended: "Always respond using the proper JSON schema." and "Always use the available additional information and context to enhance the response."
+
+So `SystemPromptGenerator()` with every section `None` still produces a system prompt with an identity section and an output-instructions section. To control the whole text, subclass `BaseSystemPromptGenerator` and implement `generate_prompt()`.
 
 To disable the system prompt entirely, set `system_role=None` on `AgentConfig` — this suppresses the entire first message and is what some reasoning-focused OpenAI models prefer.
 
