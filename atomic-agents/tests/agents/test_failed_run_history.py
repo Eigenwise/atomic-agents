@@ -1,3 +1,4 @@
+import asyncio
 from unittest.mock import Mock
 
 import instructor
@@ -156,3 +157,82 @@ async def test_failed_async_run_does_not_keep_the_user_turn(method, client_kwarg
 
     assert _roles(history) == ["user", "assistant"]
     assert history.get_current_turn_id() == turn_before
+
+
+@pytest.mark.parametrize("close_early", [False, True], ids=["empty", "closed"])
+def test_unfinished_sync_stream_discards_its_user_turn(close_early):
+    history = _completed_history()
+    turn_before = history.get_current_turn_id()
+    chunks = [BasicChatOutputSchema(chat_message="partial")] if close_early else []
+    agent = _agent(_sync_client(create_partial=lambda **kwargs: iter(chunks)), history)
+    user_input = BasicChatInputSchema(chat_message="new question")
+    stream = agent.run_stream(user_input)
+
+    if close_early:
+        assert next(stream).chat_message == "partial"
+        stream.close()
+    else:
+        assert list(stream) == []
+
+    assert _roles(history) == ["user", "assistant"]
+    assert history.get_current_turn_id() == turn_before
+    agent.client.chat.completions.create.return_value = BasicChatOutputSchema(chat_message="answer")
+    agent.run(user_input)
+    sent_roles = [message["role"] for message in agent.client.chat.completions.create.call_args.kwargs["messages"]]
+    assert sent_roles == ["system", "user", "assistant", "user"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("close_early", [False, True], ids=["empty", "closed"])
+async def test_unfinished_async_stream_discards_its_user_turn(close_early):
+    history = _completed_history()
+    turn_before = history.get_current_turn_id()
+
+    async def create_partial(**kwargs):
+        if close_early:
+            yield BasicChatOutputSchema(chat_message="partial")
+
+    agent = _agent(_async_client(create_partial=create_partial), history)
+    stream = agent.run_async_stream(BasicChatInputSchema(chat_message="new question"))
+
+    if close_early:
+        assert (await anext(stream)).chat_message == "partial"
+        await stream.aclose()
+    else:
+        assert [part async for part in stream] == []
+
+    assert _roles(history) == ["user", "assistant"]
+    assert history.get_current_turn_id() == turn_before
+
+
+@pytest.mark.asyncio
+async def test_cancelled_async_stream_discards_its_user_turn():
+    history = _completed_history()
+    turn_before = history.get_current_turn_id()
+    waiting_for_next_part = asyncio.Event()
+
+    async def create_partial(**kwargs):
+        yield BasicChatOutputSchema(chat_message="partial")
+        waiting_for_next_part.set()
+        await asyncio.Event().wait()
+
+    agent = _agent(_async_client(create_partial=create_partial), history)
+
+    async def consume():
+        return [part async for part in agent.run_async_stream(BasicChatInputSchema(chat_message="new question"))]
+
+    task = asyncio.create_task(consume())
+    try:
+        await asyncio.wait_for(waiting_for_next_part.wait(), timeout=2)
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert _roles(history) == ["user", "assistant"]
+    assert history.get_current_turn_id() == turn_before
+
+
+def test_empty_stream_does_not_mask_an_already_evicted_turn():
+    history = ChatHistory(max_messages=0)
+    agent = _agent(_sync_client(create_partial=lambda **kwargs: iter(())), history)
+    assert list(agent.run_stream(BasicChatInputSchema(chat_message="new question"))) == []
