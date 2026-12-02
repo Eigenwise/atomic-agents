@@ -680,6 +680,11 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
 
         return result
 
+    def _discard_unfinished_stream_turn(self, turn_id: Optional[str]) -> None:
+        # A zero-capacity history may already have evicted the input message.
+        if turn_id is not None and any(message.turn_id == turn_id for message in self.history.history):
+            self._discard_turn(turn_id)
+
     def _discard_turn(self, turn_id: Optional[str]) -> None:
         """
         Removes the turn a failed run started, so the history never keeps a user message
@@ -746,6 +751,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             self.client, instructor.AsyncInstructor
         ), "The run_stream method is not supported for async clients. Use run_async instead."
 
+        completed = False
         added_turn_id = None
         if user_input:
             self.history.initialize_turn()
@@ -777,12 +783,13 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                 full_response_content = self.output_schema.model_validate(
                     last_response.model_dump(round_trip=True), by_name=True
                 )
-        except Exception:
-            self._discard_turn(added_turn_id)
-            raise
+                self.history.add_message(self.assistant_role, full_response_content)
+                completed = True
+        finally:
+            if not completed:
+                self._discard_unfinished_stream_turn(added_turn_id)
 
-        if last_response:
-            self.history.add_message(self.assistant_role, full_response_content)
+        if completed:
             self._prepare_messages()
             return full_response_content
 
@@ -835,6 +842,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             OutputSchema: Partial responses from the chat agent.
         """
         assert isinstance(self.client, instructor.AsyncInstructor), "The run_async method is for async clients."
+        completed = False
         added_turn_id = None
         if user_input:
             self.history.initialize_turn()
@@ -864,12 +872,13 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                 full_response_content = self.output_schema.model_validate(
                     last_response.model_dump(round_trip=True), by_name=True
                 )
-        except Exception:
-            self._discard_turn(added_turn_id)
-            raise
+                self.history.add_message(self.assistant_role, full_response_content)
+                completed = True
+        finally:
+            if not completed:
+                self._discard_unfinished_stream_turn(added_turn_id)
 
-        if last_response:
-            self.history.add_message(self.assistant_role, full_response_content)
+        if completed:
             self._prepare_messages()
 
     def get_context_provider(self, provider_name: str) -> Type[BaseDynamicContextProvider]:
