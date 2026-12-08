@@ -92,7 +92,7 @@ The monorepo uses uv workspaces. To work with specific packages:
 
 ```bash
 # Run a command in a specific package context
-uv run --package quickstart python quickstart/1_0_basic_chatbot.py
+uv run --package quickstart python atomic-examples/quickstart/quickstart/1_0_basic_chatbot.py
 
 # Install dependencies for all packages
 uv sync --all-packages
