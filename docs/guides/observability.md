@@ -141,6 +141,16 @@ export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="<client api host>/i/v0/ai/otel"
 export OTEL_EXPORTER_OTLP_TRACES_HEADERS="Authorization=Bearer%20<project token>"
 ```
 
+**cetra** (untested): cetra, an open-source LLM observability and evaluation platform, takes OTLP over HTTP with a
+project API key (`sk-cetra-...`) as a bearer token. Use `https://eu1.cetra.sh` on cetra Cloud, or your server's URL
+when self-hosted (`http://localhost:8080` by default). Turn on the opt-in message capture (see "Opt-in chat messages")
+to see the messages on the model calls. See [cetra's Atomic Agents page](https://cetra.sh/docs/integrations/atomic-agents/).
+
+```bash
+export OTEL_EXPORTER_OTLP_ENDPOINT=https://eu1.cetra.sh
+export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer%20<api key>"
+```
+
 ## Setup with the OpenTelemetry launcher (automatic)
 
 Install the tracing adapter, launcher, SDK and exporter explicitly:
