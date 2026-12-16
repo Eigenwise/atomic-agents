@@ -1,7 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "enabledPlugins": {
-    "codebase-mapper@eigenwise-toolshed": true,
     "atomic-agents@claude-community": true,
     "live-rules@eigenwise-toolshed": true,
     "sidequest@eigenwise-toolshed": true,

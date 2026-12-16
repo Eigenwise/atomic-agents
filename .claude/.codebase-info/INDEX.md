@@ -33,9 +33,7 @@ composable, schema-driven building blocks (built on Instructor + Pydantic). This
 - The project's own design *philosophy* lives in `AGENTS.md` at the repo root (imported by
   `CLAUDE.md`); this map is its structural, navigational complement.
 
-## Keeping this map current
+## Reference status
 
-After changes to the framework's public API, the monorepo layout, dependencies, the agent
-run/context pipeline, MCP/provider integration, or the forge tool set, refresh the affected docs with
-`/codebase-mapper:update-codebase-map`. (There are intentionally no `database.md` or `docker.md`
-docs — the framework has neither.)
+These notes describe an earlier snapshot of the project. Verify paths and commands
+against the source and `AGENTS.md` before using them.
