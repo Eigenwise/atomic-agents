@@ -260,6 +260,12 @@ uv run flake8 --extend-exclude=.venv atomic-agents atomic-assembler atomic-examp
 # Testing
 uv run pytest --cov=atomic_agents atomic-agents
 
+# Assembler UI and checkout tests live in separate trees
+uv run pytest atomic-agents/tests/assembler atomic-assembler/tests
+
+# Forge tests cover both the Forge and Deep Research webpage scrapers
+uv run --frozen --isolated --package webpage-scraper pytest atomic-forge/tools/webpage_scraper/tests
+
 # Build documentation
 cd docs && make html
 ```
