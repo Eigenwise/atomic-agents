@@ -96,6 +96,6 @@ To run any of the examples, use the following command:
 uv run python quickstart/<example_file_name>.py
 ```
 
-Replace `<example_file_name>` with the name of the example you want to run (e.g., `1_basic_chatbot.py`).
+Replace `<example_file_name>` with the name of the example you want to run (e.g., `1_0_basic_chatbot.py`).
 
 These examples provide a great starting point for understanding and working with the Atomic Agents framework. Feel free to modify and experiment with them to learn more about the capabilities of Atomic Agents.
