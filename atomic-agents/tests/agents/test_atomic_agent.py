@@ -1454,6 +1454,62 @@ async def test_context_budget_includes_new_input(
         assert count_context(agent.model, [], request_history, None).total <= agent.max_context_tokens
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method", ["run", "run_stream", "run_async", "run_async_stream"])
+@patch("atomic_agents.agents.atomic_agent.get_token_counter")
+async def test_request_reuses_the_budgeted_dynamic_system_message(
+    mock_get_token_counter, method, mock_instructor, mock_instructor_async
+):
+    class RefreshingContext(BaseDynamicContextProvider):
+        def __init__(self):
+            super().__init__("Search results")
+            self.reads = 0
+
+        def get_info(self):
+            self.reads += 1
+            return "One short search result." if self.reads == 1 else "Additional result. " * 150
+
+    client = mock_instructor_async if "async" in method else mock_instructor
+    response = BasicChatOutputSchema(chat_message="Evidence reviewed")
+    if "async" in method:
+        client.chat.completions.create = AsyncMock(return_value=response)
+
+        async def partials(**kwargs):
+            yield response
+
+        client.chat.completions.create_partial = Mock(side_effect=partials)
+
+    measured = []
+
+    def count_context(model, system_messages, history_messages, tools):
+        prompt = system_messages[0]["content"]
+        measured.append(prompt)
+        return TokenCountResult(total=len(prompt), system_prompt=len(prompt), history=0, tools=0, model=model)
+
+    mock_get_token_counter.return_value.count_context.side_effect = count_context
+    agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
+        AgentConfig(client=client, model="gpt-3.5-turbo", max_context_tokens=1024)
+    )
+    agent.register_context_provider("search", RefreshingContext())
+    request = BasicChatInputSchema(chat_message="Summarize the search evidence.")
+
+    if method == "run":
+        agent.run(request)
+    elif method == "run_stream":
+        list(agent.run_stream(request))
+    elif method == "run_async":
+        await agent.run_async(request)
+    else:
+        async for _ in agent.run_async_stream(request):
+            pass
+
+    completion = client.chat.completions.create_partial if "stream" in method else client.chat.completions.create
+    sent_prompt = completion.call_args.kwargs["messages"][0]["content"]
+    assert len(measured) == 1
+    assert len(sent_prompt) <= agent.max_context_tokens
+    assert sent_prompt == measured[0]
+
+
 def test_trim_context_no_op_when_max_context_tokens_unset(mock_instructor, mock_system_prompt_generator):
     """When max_context_tokens is None, _trim_context returns without any action."""
     history = ChatHistory()
