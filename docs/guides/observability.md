@@ -141,6 +141,17 @@ export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="<client api host>/i/v0/ai/otel"
 export OTEL_EXPORTER_OTLP_TRACES_HEADERS="Authorization=Bearer%20<project token>"
 ```
 
+**Agnost AI** (tested against a live project): [Agnost AI](https://agnost.ai) ingests OTLP over HTTP and reads these
+spans as they are. `invoke_agent` spans become agent runs, `chat` spans become LLM calls (with the prompt and reply when
+`capture_messages=True`), `execute_tool` spans become tool calls with their arguments and results, and the
+`gen_ai.conversation.id` that `using_conversation` sets groups them into one conversation. See the
+[Agnost AI guide for Atomic Agents](https://docs.agnost.ai/atomic-agents).
+
+```bash
+export OTEL_EXPORTER_OTLP_ENDPOINT=https://otel.agnost.ai
+export OTEL_EXPORTER_OTLP_HEADERS="X-Agnost-Project-ID=<project id>"
+```
+
 ## Setup with the OpenTelemetry launcher (automatic)
 
 Install the tracing adapter, launcher, SDK and exporter explicitly:
