@@ -94,6 +94,18 @@ def test_run_stream_honors_a_caller_strict_setting():
     assert partials[-1].chat_message == "hi there"
 
 
+def test_closing_instructor_stream_keeps_only_completed_turns():
+    agent = agent_over_mock_transport()
+    agent.run(BasicChatInputSchema(chat_message="earlier question"))
+    completed = agent.history.get_history()
+    stream = agent.run_stream(BasicChatInputSchema(chat_message="new question"))
+
+    next(stream)
+    stream.close()
+
+    assert agent.history.get_history() == completed
+
+
 @pytest.mark.asyncio
 async def test_run_async_stream_yields_the_complete_response() -> None:
     agent = async_agent_over_mock_transport()
@@ -110,3 +122,16 @@ async def test_run_async_stream_honors_a_caller_strict_setting() -> None:
     partials = [response async for response in agent.run_async_stream(BasicChatInputSchema(chat_message="hey"))]
 
     assert partials[-1].chat_message == "hi there"
+
+
+@pytest.mark.asyncio
+async def test_closing_async_instructor_stream_keeps_only_completed_turns():
+    agent = async_agent_over_mock_transport()
+    await agent.run_async(BasicChatInputSchema(chat_message="earlier question"))
+    completed = agent.history.get_history()
+    stream = agent.run_async_stream(BasicChatInputSchema(chat_message="new question"))
+
+    await anext(stream)
+    await stream.aclose()
+
+    assert agent.history.get_history() == completed
