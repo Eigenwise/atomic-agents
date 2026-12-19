@@ -314,13 +314,51 @@ class SchemaTransformer:
                         python_type = List[item_type]
 
                 elif json_type == "object":
-                    python_type = Dict[str, Any]
-                    value_schema = prop_schema.get("additionalProperties", {})
-                    if isinstance(value_schema, dict):
-                        value_type, _ = SchemaTransformer.json_to_pydantic_field(value_schema, True, root_schema, model_cache)
-                        python_type = Dict[str, value_type]
+                    if prop_schema.get("properties"):
+                        # An inline object schema describes named fields, the same
+                        # way a referenced one does. Treating it as a free-form
+                        # dict would drop those fields from validation and from
+                        # the schema shown to the model.
+                        title = prop_schema.get("title")
+                        model_name = title if isinstance(title, str) and title.isidentifier() else "NestedObject"
+                        python_type = SchemaTransformer._create_nested_model(prop_schema, model_name, root_schema, model_cache)
+                        bounds = {
+                            key: prop_schema[key]
+                            for key in ("minProperties", "maxProperties")
+                            if isinstance(prop_schema.get(key), int) and not isinstance(prop_schema.get(key), bool)
+                        }
+                        if bounds:
 
-                python_type = _constrained_value_type(python_type, json_type, prop_schema)
+                            def check_property_count(value: Any, bounds: Dict[str, int] = bounds) -> Any:
+                                if isinstance(value, dict):
+                                    if "minProperties" in bounds and len(value) < bounds["minProperties"]:
+                                        raise ValueError("Object has fewer properties than minProperties allows")
+                                    if "maxProperties" in bounds and len(value) > bounds["maxProperties"]:
+                                        raise ValueError("Object has more properties than maxProperties allows")
+                                return value
+
+                            python_type = Annotated[
+                                python_type,
+                                BeforeValidator(check_property_count),
+                                Field(json_schema_extra=bounds),
+                            ]
+                    else:
+                        python_type = Dict[str, Any]
+                        value_schema = prop_schema.get("additionalProperties", {})
+                        if isinstance(value_schema, dict):
+                            value_type, _ = SchemaTransformer.json_to_pydantic_field(
+                                value_schema, True, root_schema, model_cache
+                            )
+                            python_type = Dict[str, value_type]
+                        python_type = _constrained_value_type(python_type, json_type, prop_schema)
+
+                if json_type != "object":
+                    python_type = _constrained_value_type(python_type, json_type, prop_schema)
+            elif json_type is None and prop_schema.get("properties"):
+                # properties without a type still describes an object.
+                python_type, _ = SchemaTransformer.json_to_pydantic_field(
+                    {**prop_schema, "type": "object"}, True, root_schema, model_cache
+                )
 
         field_kwargs = {"description": description}
         if required:
