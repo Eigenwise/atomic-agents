@@ -17,6 +17,10 @@ from atomic_agents.base.base_io_schema import BaseIOSchema
 logger = logging.getLogger(__name__)
 
 
+def _leave_additional_properties_unstated(json_schema: Dict[str, Any]) -> None:
+    json_schema.pop("additionalProperties", None)
+
+
 def _reject_false_schema(value: Any) -> Any:
     raise ValueError("Value is forbidden by a false JSON Schema")
 
@@ -181,6 +185,10 @@ class SchemaTransformer:
         """Create a nested Pydantic model from a schema."""
         fields = SchemaTransformer._model_fields(schema, root_schema, model_cache)
         config = SchemaTransformer._object_extra_policy(schema, root_schema, model_cache, fields)
+        if "additionalProperties" not in schema:
+            # JSON Schema leaves such an object open, so its undeclared keys are kept. The emitted schema stays as
+            # silent as the server's: strict tool modes reject an object that states `additionalProperties: true`.
+            config = {"extra": "allow", "json_schema_extra": _leave_additional_properties_unstated}
         return create_model(model_name, __config__={"serialize_by_alias": True, **config}, **fields)
 
     @staticmethod
