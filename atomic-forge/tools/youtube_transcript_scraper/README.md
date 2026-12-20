@@ -55,7 +55,14 @@ To use this tool, you'll need a YouTube API key. Follow these steps to obtain on
 ## Input & Output Structure
 
 ### Input Schema
-- `video_url` (str): URL of the YouTube video to fetch the transcript for.
+- `video_url` (str): A YouTube video URL or a bare 11-character video ID. Accepted URL forms, with or without `https://`:
+  - `https://www.youtube.com/watch?v=dQw4w9WgXcQ` (also `youtube.com`, `m.youtube.com` and `music.youtube.com`)
+  - `https://youtu.be/dQw4w9WgXcQ`
+  - `https://www.youtube.com/shorts/dQw4w9WgXcQ`
+  - `https://www.youtube.com/embed/dQw4w9WgXcQ` (also `youtube-nocookie.com`)
+  - `https://www.youtube.com/live/dQw4w9WgXcQ`
+
+  Extra query parameters and fragments are ignored. Anything else raises `ValueError` before a request is made.
 - `language` (Optional[str]): Language code for the transcript (e.g., `'en'` for English).
 
 ### Output Schema
