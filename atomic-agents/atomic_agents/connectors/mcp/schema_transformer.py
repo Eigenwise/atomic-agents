@@ -302,12 +302,19 @@ class SchemaTransformer:
 
                 if json_type == "array":
                     prefix_items = prop_schema.get("prefixItems")
+                    items_schema = prop_schema.get("items", {})
+                    # Draft-07 tuple validation keeps the per-position schemas in an
+                    # array-form `items` and the schema for further items in
+                    # `additionalItems`; 2020-12 moved them to `prefixItems` and `items`.
+                    if prefix_items is None and isinstance(items_schema, list):
+                        prefix_items = items_schema
+                        items_schema = prop_schema.get("additionalItems", {})
                     if (
                         isinstance(prefix_items, list)
                         and prefix_items
                         and prop_schema.get("minItems") == len(prefix_items)
                         and prop_schema.get("maxItems", len(prefix_items)) >= len(prefix_items)
-                        and (prop_schema.get("maxItems") == len(prefix_items) or prop_schema.get("items") is False)
+                        and (prop_schema.get("maxItems") == len(prefix_items) or items_schema is False)
                     ):
                         # Fixed tuples, including schemas emitted by FastMCP/Pydantic,
                         # validate each position instead of applying items to the prefix.
@@ -316,8 +323,16 @@ class SchemaTransformer:
                             for item in prefix_items
                         ]
                         python_type = Tuple[tuple(item_types)]
+                    elif isinstance(prefix_items, list) and prefix_items and items_schema is False:
+                        # A tuple closed by `additionalItems: false` without a pinned
+                        # length may stop before its last position, so its positions
+                        # stay a bounded list instead of requiring every one of them.
+                        item_types = [
+                            SchemaTransformer.json_to_pydantic_field(item, True, root_schema, model_cache)[0]
+                            for item in prefix_items
+                        ]
+                        python_type = Annotated[List[Union[tuple(item_types)]], Field(max_length=len(prefix_items))]
                     else:
-                        items_schema = prop_schema.get("items", {})
                         item_type, _ = SchemaTransformer.json_to_pydantic_field(items_schema, True, root_schema, model_cache)
                         python_type = List[item_type]
 
