@@ -1,0 +1,118 @@
+"""Draft-07 tuple validation: an array-form `items` with an optional `additionalItems`."""
+
+import json
+
+import pytest
+from jsonschema import Draft7Validator, Draft202012Validator
+from pydantic import ValidationError
+
+from atomic_agents.connectors.mcp import MCPFactory, MCPToolDefinition, SchemaTransformer
+
+
+def legacy_tuple_schema(**overrides):
+    schema = {
+        "type": "array",
+        "items": [{"type": "integer"}, {"type": "string", "enum": ["east", "north"]}],
+        "minItems": 2,
+        "maxItems": 2,
+    }
+    schema.update(overrides)
+    return schema
+
+
+def make_model(field_schema, output=False):
+    schema = {"type": "object", "properties": {"point": field_schema}, "required": ["point"]}
+    model = SchemaTransformer.create_model_from_schema(schema, "LegacyLocation", "locate", is_output_schema=output)
+    return schema, model
+
+
+@pytest.mark.parametrize("output", [False, True])
+@pytest.mark.parametrize("point", [["invalid", "east"], [7, "west"], [7], [7, "east", 3]])
+def test_pinned_legacy_tuple_rejects_wrong_positions_and_lengths(output, point):
+    schema, model = make_model(legacy_tuple_schema(), output)
+    payload = {"point": point}
+    if not output:
+        payload["tool_name"] = "locate"
+
+    assert not Draft7Validator(schema).is_valid(payload)
+    with pytest.raises(ValidationError):
+        model.model_validate(payload)
+
+
+@pytest.mark.parametrize("output", [False, True])
+def test_pinned_legacy_tuple_accepts_valid_point_and_advertises_positions(output):
+    schema, model = make_model(legacy_tuple_schema(), output)
+    payload = {"point": [7, "east"]}
+    if not output:
+        payload["tool_name"] = "locate"
+
+    assert Draft7Validator(schema).is_valid(payload)
+    assert json.loads(model.model_validate(payload).model_dump_json()) == payload
+
+    emitted = model.model_json_schema()
+    assert Draft202012Validator(emitted).is_valid(payload)
+    assert emitted["properties"]["point"]["prefixItems"][0]["type"] == "integer"
+    assert emitted["properties"]["point"]["prefixItems"][1]["enum"] == ["east", "north"]
+
+
+@pytest.mark.parametrize("output", [False, True])
+@pytest.mark.parametrize("point", [[], [7], [7, "east"]])
+def test_closed_legacy_tuple_without_pinned_length_accepts_short_arrays(output, point):
+    field_schema = legacy_tuple_schema(additionalItems=False)
+    del field_schema["minItems"], field_schema["maxItems"]
+    schema, model = make_model(field_schema, output)
+    payload = {"point": point}
+    if not output:
+        payload["tool_name"] = "locate"
+
+    assert Draft7Validator(schema).is_valid(payload)
+    assert json.loads(model.model_validate(payload).model_dump_json()) == payload
+    assert Draft202012Validator(model.model_json_schema()).is_valid(payload)
+
+
+@pytest.mark.parametrize("output", [False, True])
+@pytest.mark.parametrize("point", [[7, "east", 3], ["invalid", "east"], [7, "east", 3, 4]])
+def test_closed_legacy_tuple_without_pinned_length_rejects_extras_and_wrong_positions(output, point):
+    field_schema = legacy_tuple_schema(additionalItems=False)
+    del field_schema["minItems"], field_schema["maxItems"]
+    schema, model = make_model(field_schema, output)
+    payload = {"point": point}
+    if not output:
+        payload["tool_name"] = "locate"
+
+    assert not Draft7Validator(schema).is_valid(payload)
+    with pytest.raises(ValidationError):
+        model.model_validate(payload)
+
+
+@pytest.mark.parametrize("output", [False, True])
+def test_open_legacy_tuple_keeps_extra_items(output):
+    field_schema = legacy_tuple_schema()
+    del field_schema["minItems"], field_schema["maxItems"]
+    schema, model = make_model(field_schema, output)
+    payload = {"point": [7, "east", {"extra": 1}]}
+    if not output:
+        payload["tool_name"] = "locate"
+
+    assert Draft7Validator(schema).is_valid(payload)
+    assert json.loads(model.model_validate(payload).model_dump_json()) == payload
+
+
+def test_tool_with_legacy_tuple_argument_is_generated():
+    definition = MCPToolDefinition(
+        name="select_range",
+        description="Select a range",
+        input_schema={
+            "type": "object",
+            "properties": {"point": legacy_tuple_schema()},
+            "required": ["point"],
+        },
+    )
+    factory = MCPFactory(mcp_endpoint="http://example.invalid/mcp")
+
+    tools = factory._create_tool_classes([definition])
+
+    assert [tool.mcp_tool_name for tool in tools] == ["select_range"]
+    input_schema = tools[0].input_schema
+    value = input_schema.model_validate({"point": [7, "east"], "tool_name": "select_range"})
+    assert json.loads(value.model_dump_json()) == {"point": [7, "east"], "tool_name": "select_range"}
