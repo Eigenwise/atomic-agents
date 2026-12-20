@@ -271,7 +271,7 @@ wheels = [
 
 [[package]]
 name = "atomic-agents"
-version = "2.16.2"
+version = "2.16.3"
 source = { editable = "." }
 dependencies = [
     { name = "gitpython" },
