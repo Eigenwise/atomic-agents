@@ -30,31 +30,11 @@ def _create_system_prompt() -> SystemPromptGenerator:
     )
 
 
-def create_chat_agent() -> AtomicAgent[ChatRequest, ChatResponse]:
-    """Create a new synchronous chat agent.
-
-    Returns:
-        AtomicAgent configured for synchronous chat operations
-
-    Raises:
-        ValueError: If OPENAI_API_KEY environment variable is not set
-    """
-    api_key = get_api_key()
-    client = instructor.from_openai(openai.OpenAI(api_key=api_key))
-    config = AgentConfig(
-        client=client,
-        model=MODEL_NAME,
-        model_api_parameters={"reasoning_effort": "minimal"},
-        system_prompt_generator=_create_system_prompt(),
-    )
-    return AtomicAgent[ChatRequest, ChatResponse](config=config)
-
-
 def create_async_chat_agent() -> AtomicAgent[ChatRequest, ChatResponse]:
     """Create a new asynchronous chat agent.
 
     Returns:
-        AtomicAgent configured for asynchronous streaming operations
+        AtomicAgent configured for asynchronous standard and streaming operations
 
     Raises:
         ValueError: If OPENAI_API_KEY environment variable is not set
