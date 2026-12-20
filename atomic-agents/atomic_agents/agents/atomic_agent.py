@@ -680,11 +680,6 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
 
         return result
 
-    def _discard_unfinished_stream_turn(self, turn_id: Optional[str]) -> None:
-        # A zero-capacity history may already have evicted the input message.
-        if turn_id is not None and any(message.turn_id == turn_id for message in self.history.history):
-            self._discard_turn(turn_id)
-
     def _discard_turn(self, turn_id: Optional[str]) -> None:
         """
         Removes the turn a failed run started, so the history never keeps a user message
@@ -792,7 +787,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                 completed = True
         finally:
             if not completed:
-                self._discard_unfinished_stream_turn(added_turn_id)
+                self._discard_turn(added_turn_id)
 
         if completed:
             self._prepare_messages()
@@ -881,7 +876,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                 completed = True
         finally:
             if not completed:
-                self._discard_unfinished_stream_turn(added_turn_id)
+                self._discard_turn(added_turn_id)
 
         if completed:
             self._prepare_messages()
