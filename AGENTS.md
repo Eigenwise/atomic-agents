@@ -1,3 +1,4 @@
+
 # Atomic Agents Monorepo
 
 ## What is this Repository?
@@ -98,6 +99,7 @@ Each example is self-contained and demonstrates specific patterns and capabiliti
 - `arxiv_search/` - Academic paper search via the public arXiv API
 - `bocha_search/` - BoCha web search
 - `calculator/` - Mathematical computation tool
+- `battle_training/` - Read-only battle.training arena explorer (ladder, rules, live matches, bot pages) via the hosted battle.training MCP server (no key)
 - `datacircle/` - Datacircle's GTM API rankings and prices, each plan with Datacircle's score out of 100, via the Datacircle API (no key)
 - `datetime_tool/` - Timezone-aware now / parse / convert / shift / diff
 - `deed_page/` - Publish HTML files to a public URL via the deed.page API (no key)

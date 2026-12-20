@@ -1,3 +1,4 @@
+
 # Tools Guide
 
 In Atomic Agents, **tools are not a magic parameter on the agent.** This is the single most common point of confusion for users coming from frameworks like LangChain, CrewAI, or PydanticAI, where you would write:
@@ -148,6 +149,7 @@ The Atomic Forge ships with several pre-built tools:
 - **arXiv Search**: Search arXiv for academic papers (free public API)
 - **BoCha Search**: Web search
 - **Calculator**: Perform mathematical calculations
+- **battle.training**: Read-only explorer for the battle.training agent arena — onboarding, rules, public ladder, live matches, open ladders/cups, and bot pages, via its hosted MCP server (no key required)
 - **Datacircle**: Datacircle's GTM API rankings and prices (email finders, LinkedIn profiles, company data, SERP and more), each plan with Datacircle's score out of 100 (no key required)
 - **DateTime**: Timezone-aware now / parse / convert / shift / diff (no key required)
 - **deed.page Publisher**: Publish HTML pages to a public URL via the deed.page API (no key required)

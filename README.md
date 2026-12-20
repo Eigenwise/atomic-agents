@@ -1,3 +1,4 @@
+
 # Atomic Agents
 
 <img src="./.assets/logo.png" alt="Atomic Agents" width="350"/>
@@ -352,6 +353,7 @@ Atomic Forge is a collection of tools that can be used with Atomic Agents to ext
 
 - arXiv Search
 - BoCha Search
+- battle.training
 - Calculator
 - Datacircle
 - DateTime

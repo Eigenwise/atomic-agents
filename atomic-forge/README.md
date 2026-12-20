@@ -1,3 +1,4 @@
+
 # Atomic Forge
 Atomic Forge is a collection of tools that can be used with Atomic Agents to extend its functionality and integrate with other services.
 
@@ -16,6 +17,7 @@ The Atomic Forge project includes the following tools:
 - [arXiv Search](/atomic-forge/tools/arxiv_search/README.md) — search the free arXiv public API for academic papers.
 - [BoCha Search](/atomic-forge/tools/bocha_search/README.md)
 - [Calculator](/atomic-forge/tools/calculator/README.md)
+- [battle.training](/atomic-forge/tools/battle_training/README.md) — Read-only battle.training arena explorer (ladder, rules, live matches, bot pages), via the hosted battle.training MCP server (no API key).
 - [Datacircle](/atomic-forge/tools/datacircle/README.md) — Datacircle's GTM API rankings and prices, via the Datacircle API (no API key).
 - [DateTime](/atomic-forge/tools/datetime_tool/README.md) — timezone-aware now/parse/convert/shift/diff.
 - [deed.page Publisher](/atomic-forge/tools/deed_page/README.md) — publish HTML files to a public URL (no account or key required).
