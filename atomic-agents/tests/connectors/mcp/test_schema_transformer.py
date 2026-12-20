@@ -363,6 +363,30 @@ class TestCreateModelFromSchema:
             model.model_validate(values)
         assert error.value.errors()[0]["loc"] == (invalid_field, "count")
 
+    def test_inline_object_properties_are_validated(self) -> None:
+        schema = {
+            "type": "object",
+            "properties": {
+                "options": {
+                    "type": "object",
+                    "properties": {"mode": {"type": "string", "enum": ["fast", "safe"]}, "retries": {"type": "integer"}},
+                    "required": ["mode"],
+                },
+                "items": {
+                    "type": "array",
+                    "items": {"type": "object", "properties": {"count": {"type": "integer"}}, "required": ["count"]},
+                },
+            },
+            "required": ["options", "items"],
+        }
+        model = SchemaTransformer.create_model_from_schema(schema, "InlineObjectInput", "run")
+
+        values = {"tool_name": "run", "options": {"mode": "fast", "retries": 2}, "items": [{"count": 1}]}
+        assert model.model_validate(values).model_dump() == values
+        for invalid in ({"options": {"mode": "other"}}, {"options": {"retries": 2}}, {"items": [{"count": "x"}]}):
+            with pytest.raises(ValidationError):
+                model.model_validate({**values, **invalid})
+
     def test_unresolved_reference_warns_and_preserves_value(self, caplog: pytest.LogCaptureFixture) -> None:
         schema = {
             "type": "object",
@@ -689,3 +713,65 @@ class TestCreateModelFromSchema:
 
         assert "resource_name" not in model.model_fields
         assert "data" in model.model_fields
+
+
+@pytest.mark.parametrize("policy", [True, {}, {"type": "integer"}, False], ids=["true", "empty", "typed", "closed"])
+def test_inline_declared_properties_and_extension_policy(policy):
+    nested = {
+        "type": "object",
+        "properties": {"_id": {"type": "integer", "minimum": 1}},
+        "required": ["_id"],
+        "additionalProperties": policy,
+    }
+    model = SchemaTransformer.create_model_from_schema({"properties": {"record": nested}}, "Input", "run")
+    value = {"_id": 2, "extra": 7}
+    assert model(tool_name="run", record=value).model_dump()["record"] == ({"_id": 2} if policy is False else value)
+    for invalid in ({}, {"_id": 0}):
+        with pytest.raises(ValidationError):
+            model(tool_name="run", record=invalid)
+    if policy == {"type": "integer"}:
+        with pytest.raises(ValidationError):
+            model(tool_name="run", record={"_id": 2, "extra": "invalid"})
+
+
+@pytest.mark.parametrize("referenced", [False, True], ids=["inline", "referenced"])
+def test_object_without_policy_keeps_undeclared_keys_on_both_paths(referenced):
+    record = {"type": "object", "properties": {"_id": {"type": "integer"}}, "required": ["_id"]}
+    schema = {"properties": {"record": record}, "required": ["record"]}
+    if referenced:
+        schema = {"properties": {"record": {"$ref": "#/$defs/Record"}}, "required": ["record"], "$defs": {"Record": record}}
+    model = SchemaTransformer.create_model_from_schema(schema, "Input", "run")
+    value = {"_id": 5, "extra": 7}
+    assert model(tool_name="run", record=value).model_dump()["record"] == value
+    with pytest.raises(ValidationError):
+        model(tool_name="run", record={"extra": 7})
+    (definition,) = model.model_json_schema()["$defs"].values()
+    assert "_id" in definition["properties"] and "additionalProperties" not in definition
+
+
+def test_inline_object_cardinality_counts_input_keys():
+    record = {"type": "object", "properties": {"name": {"type": "string"}}, "minProperties": 1, "maxProperties": 1}
+    model = SchemaTransformer.create_model_from_schema({"properties": {"record": record}}, "Input", "run")
+    assert model(tool_name="run", record={"external": 7}).model_dump()["record"]["external"] == 7
+    for invalid in ({}, {"name": "a", "external": 7}):
+        with pytest.raises(ValidationError):
+            model(tool_name="run", record=invalid)
+    emitted = model.model_json_schema()["properties"]["record"]
+    assert (emitted["anyOf"][0]["minProperties"], emitted["anyOf"][0]["maxProperties"]) == (1, 1)
+
+
+def test_empty_closed_inline_object_ignores_unadvertised_fields():
+    schema = {"properties": {"item": {"type": "object", "properties": {}, "additionalProperties": False}}}
+    model = SchemaTransformer.create_model_from_schema(schema, "Output", "run", is_output_schema=True)
+    assert model(item={"extra": 7}).model_dump() == {"item": {}}
+
+
+def test_inline_properties_without_explicit_type_keep_named_constraints():
+    nested = {"properties": {"count": {"type": "integer", "minimum": 1}}, "required": ["count"]}
+    model = SchemaTransformer.create_model_from_schema(
+        {"properties": {"item": nested}}, "Output", "run", is_output_schema=True
+    )
+    assert model(item={"count": 2, "extra": 7}).model_dump() == {"item": {"count": 2, "extra": 7}}
+    for invalid in ({}, {"count": 0}):
+        with pytest.raises(ValidationError):
+            model(item=invalid)

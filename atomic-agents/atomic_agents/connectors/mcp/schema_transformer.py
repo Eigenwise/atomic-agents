@@ -86,6 +86,17 @@ def _constrained_value_type(python_type: Type, json_type: str, prop_schema: Dict
             logger.warning("Unsupported JSON Schema pattern %r; skipping local pattern validation", pattern)
         else:
             constraints["pattern"] = pattern
+    if json_type == "object" and constraints and isinstance(python_type, type) and issubclass(python_type, BaseModel):
+        # Object cardinality counts input keys before Pydantic applies defaults or ignores extra keys.
+        bounds = {key: prop_schema[key] for key in _OBJECT_CONSTRAINTS if key in prop_schema}
+        mapping = TypeAdapter(Annotated[Dict[str, Any], Field(**constraints)])
+
+        def check_size(value: Any) -> Any:
+            if not isinstance(value, BaseModel):
+                mapping.validate_python(value)
+            return value
+
+        return Annotated[python_type, BeforeValidator(check_size), Field(json_schema_extra=bounds)]
     if constraints:
         # Recursive callers retain the value type but discard returned Field metadata.
         return Annotated[python_type, Field(**constraints)]
@@ -147,6 +158,13 @@ class SchemaTransformer:
         return choice_type
 
     @staticmethod
+    def _builds_nested_model(schema: Dict[str, Any]) -> bool:
+        """Decide for inline and referenced objects alike whether the schema becomes a nested model."""
+        return bool(schema.get("properties")) or (
+            schema.get("type") == "object" and schema.get("additionalProperties") is False
+        )
+
+    @staticmethod
     def _resolve_ref(ref_path: str, root_schema: Dict[str, Any], model_cache: Dict[str, Type]) -> Type:
         """Resolve a $ref to its Pydantic-compatible value type."""
         if ref_path in model_cache:
@@ -161,10 +179,7 @@ class SchemaTransformer:
             logger.warning(f"Could not resolve $ref: {ref_path}")
             return Any
 
-        if isinstance(ref_schema, dict) and (
-            ref_schema.get("properties")
-            or (ref_schema.get("type") == "object" and ref_schema.get("additionalProperties") is False)
-        ):
+        if isinstance(ref_schema, dict) and SchemaTransformer._builds_nested_model(ref_schema):
             # Recursive children must validate against the eventual object model.
             model_cache[ref_path] = ForwardRef(SchemaTransformer._reference_type_name(ref_path))
             ref_name = ref_path.split("/")[-1].replace("~1", "/").replace("~0", "~")
@@ -297,6 +312,8 @@ class SchemaTransformer:
         # Handle regular types
         else:
             json_type = prop_schema.get("type")
+            if "type" not in prop_schema and prop_schema.get("properties"):
+                json_type = "object"
             if json_type in JSON_TYPE_MAP:
                 python_type = JSON_TYPE_MAP[json_type]
 
@@ -322,11 +339,18 @@ class SchemaTransformer:
                         python_type = List[item_type]
 
                 elif json_type == "object":
-                    python_type = Dict[str, Any]
-                    value_schema = prop_schema.get("additionalProperties", {})
-                    if isinstance(value_schema, dict):
-                        value_type, _ = SchemaTransformer.json_to_pydantic_field(value_schema, True, root_schema, model_cache)
-                        python_type = Dict[str, value_type]
+                    if SchemaTransformer._builds_nested_model(prop_schema):
+                        python_type = SchemaTransformer._create_nested_model(
+                            prop_schema, prop_schema.get("title", "NestedObject"), root_schema, model_cache
+                        )
+                    else:
+                        python_type = Dict[str, Any]
+                        value_schema = prop_schema.get("additionalProperties", {})
+                        if isinstance(value_schema, dict):
+                            value_type, _ = SchemaTransformer.json_to_pydantic_field(
+                                value_schema, True, root_schema, model_cache
+                            )
+                            python_type = Dict[str, value_type]
 
                 python_type = _constrained_value_type(python_type, json_type, prop_schema)
 
