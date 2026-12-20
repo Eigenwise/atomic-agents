@@ -1,5 +1,7 @@
 import os
+import re
 from typing import List, Optional
+from urllib.parse import parse_qs, urlsplit
 
 from pydantic import Field, BaseModel
 from datetime import datetime
@@ -13,6 +15,16 @@ from youtube_transcript_api import (
 from atomic_agents import BaseIOSchema, BaseTool, BaseToolConfig
 
 
+VIDEO_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{11}")
+SHARE_LINK_HOST = "youtu.be"
+YOUTUBE_HOSTS = frozenset({"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"})
+PRIVACY_EMBED_HOSTS = frozenset({"youtube-nocookie.com", "www.youtube-nocookie.com"})
+VIDEO_PATH_PREFIXES = frozenset({"shorts", "embed", "live"})
+INVALID_VIDEO_URL_MESSAGE = (
+    "Invalid YouTube video URL or ID. Use a watch, youtu.be, shorts, embed or live URL, or an 11-character video ID."
+)
+
+
 ################
 # INPUT SCHEMA #
 ################
@@ -22,7 +34,13 @@ class YouTubeTranscriptToolInputSchema(BaseIOSchema):
     Returns the transcript with text, start time, and duration.
     """
 
-    video_url: str = Field(..., description="URL of the YouTube video to fetch the transcript for.")
+    video_url: str = Field(
+        ...,
+        description=(
+            "The YouTube video to fetch the transcript for: a watch, youtu.be, Shorts, embed or live URL "
+            "(with or without https://), or a bare 11-character video ID."
+        ),
+    )
     language: Optional[str] = Field(None, description="Language code for the transcript (e.g., 'en' for English).")
 
 
@@ -125,15 +143,43 @@ class YouTubeTranscriptTool(BaseTool[YouTubeTranscriptToolInputSchema, YouTubeTr
     @staticmethod
     def extract_video_id(url: str) -> str:
         """
-        Extracts the video ID from a YouTube URL.
+        Extracts the video ID from a watch, youtu.be, Shorts, embed or live URL, or returns a bare ID as is.
 
         Args:
-            url (str): The YouTube video URL.
+            url (str): A YouTube video URL, with or without a scheme, or an 11-character video ID.
 
         Returns:
             str: The extracted video ID.
+
+        Raises:
+            ValueError: If the value is not a supported YouTube URL or a video ID.
         """
-        return url.split("v=")[-1].split("&")[0]
+        value = url.strip()
+        video_id = value if VIDEO_ID_PATTERN.fullmatch(value) else YouTubeTranscriptTool._video_id_from_url(value)
+        if not VIDEO_ID_PATTERN.fullmatch(video_id):
+            raise ValueError(INVALID_VIDEO_URL_MESSAGE)
+        return video_id
+
+    @staticmethod
+    def _video_id_from_url(url: str) -> str:
+        """Returns the part of the URL that should hold the video ID, or an empty string for an unsupported URL."""
+        has_web_scheme = url.lower().startswith(("http://", "https://"))
+        try:
+            parsed = urlsplit(url if has_web_scheme else f"https://{url}")
+        except ValueError:
+            return ""
+
+        path_segments = parsed.path.strip("/").split("/")
+        if parsed.hostname == SHARE_LINK_HOST and len(path_segments) == 1:
+            return path_segments[0]
+        if parsed.hostname in YOUTUBE_HOSTS:
+            if path_segments == ["watch"]:
+                return parse_qs(parsed.query, keep_blank_values=True).get("v", [""])[0]
+            if len(path_segments) == 2 and path_segments[0] in VIDEO_PATH_PREFIXES:
+                return path_segments[1]
+        if parsed.hostname in PRIVACY_EMBED_HOSTS and len(path_segments) == 2 and path_segments[0] == "embed":
+            return path_segments[1]
+        return ""
 
     def fetch_video_metadata(self, video_id: str) -> VideoMetadata:
         """
