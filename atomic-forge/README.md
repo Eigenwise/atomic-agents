@@ -29,6 +29,7 @@ The Atomic Forge project includes the following tools:
 - [Serply Search](/atomic-forge/tools/serply_search/README.md)
 - [Sofya Search](/atomic-forge/tools/sofya_search/README.md)
 - [Tavily Search](/atomic-forge/tools/tavily_search/README.md)
+- [TranscriptFetch](/atomic-forge/tools/transcriptfetch/README.md)
 - [Webpage Scraper](/atomic-forge/tools/webpage_scraper/README.md)
 - [Weather](/atomic-forge/tools/weather/README.md) — current conditions and forecast via the free Open-Meteo API.
 - [Wikipedia Search](/atomic-forge/tools/wikipedia_search/README.md) — search Wikipedia in any language edition (no API key).
