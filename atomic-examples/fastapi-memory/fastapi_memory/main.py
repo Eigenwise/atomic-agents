@@ -10,7 +10,7 @@ from atomic_agents import AtomicAgent
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 
-from fastapi_memory.lib.agents.chat_agent import create_async_chat_agent, create_chat_agent
+from fastapi_memory.lib.agents.chat_agent import create_async_chat_agent
 from fastapi_memory.lib.schemas import (
     ChatRequest,
     ChatResponse,
@@ -22,12 +22,11 @@ from fastapi_memory.lib.schemas import (
     UserSessionsResponse,
 )
 
-# Session storage: user_id -> session_id -> agent
-sessions: Dict[str, Dict[str, AtomicAgent[ChatRequest, ChatResponse]]] = {}
-async_sessions: Dict[str, Dict[str, AtomicAgent[ChatRequest, ChatResponse]]] = {}
-
-# Session metadata: user_id -> session_id -> creation_timestamp
+# Session registry: user_id -> session_id -> creation_timestamp
 session_metadata: Dict[str, Dict[str, str]] = {}
+
+# One agent per session, shared by /chat and /chat/stream: user_id -> session_id -> agent
+session_agents: Dict[str, Dict[str, AtomicAgent[ChatRequest, ChatResponse]]] = {}
 
 # Conversation history: user_id -> session_id -> list of messages
 conversation_history: Dict[str, Dict[str, list]] = {}
@@ -48,12 +47,10 @@ def _ensure_user_exists(user_id: str) -> None:
     Args:
         user_id: User identifier
     """
-    if user_id not in sessions:
-        sessions[user_id] = {}
-    if user_id not in async_sessions:
-        async_sessions[user_id] = {}
     if user_id not in session_metadata:
         session_metadata[user_id] = {}
+    if user_id not in session_agents:
+        session_agents[user_id] = {}
     if user_id not in conversation_history:
         conversation_history[user_id] = {}
 
@@ -96,40 +93,37 @@ def _add_message_to_history(
     conversation_history[user_id][session_id].append(message)
 
 
+def _require_session(user_id: str, session_id: str) -> None:
+    """Reject a session that was never created, was deleted, or belongs to another user.
+
+    Args:
+        user_id: User identifier
+        session_id: Session identifier
+
+    Raises:
+        HTTPException: If the session is not in the user's registry
+    """
+    if session_id not in session_metadata.get(user_id, {}):
+        raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found for user '{user_id}'")
+
+
 def get_or_create_agent(user_id: str, session_id: str) -> AtomicAgent[ChatRequest, ChatResponse]:
-    """Get existing agent or create new synchronous agent for the session.
+    """Get the session's agent, creating it on the session's first message.
 
     Args:
         user_id: User identifier
         session_id: Session identifier
 
     Returns:
-        AtomicAgent configured for synchronous chat operations
+        The AtomicAgent that holds this session's conversation
+
+    Raises:
+        HTTPException: If the session is not found
     """
-    _ensure_user_exists(user_id)
-    if session_id not in sessions[user_id]:
-        sessions[user_id][session_id] = create_chat_agent()
-        if session_id not in session_metadata[user_id]:
-            session_metadata[user_id][session_id] = datetime.now().isoformat()
-    return sessions[user_id][session_id]
-
-
-def get_or_create_async_agent(user_id: str, session_id: str) -> AtomicAgent[ChatRequest, ChatResponse]:
-    """Get existing agent or create new asynchronous agent for the session.
-
-    Args:
-        user_id: User identifier
-        session_id: Session identifier
-
-    Returns:
-        AtomicAgent configured for asynchronous streaming operations
-    """
-    _ensure_user_exists(user_id)
-    if session_id not in async_sessions[user_id]:
-        async_sessions[user_id][session_id] = create_async_chat_agent()
-        if session_id not in session_metadata[user_id]:
-            session_metadata[user_id][session_id] = datetime.now().isoformat()
-    return async_sessions[user_id][session_id]
+    _require_session(user_id, session_id)
+    if session_id not in session_agents[user_id]:
+        session_agents[user_id][session_id] = create_async_chat_agent()
+    return session_agents[user_id][session_id]
 
 
 @asynccontextmanager
@@ -143,9 +137,8 @@ async def lifespan(app: FastAPI):
         None
     """
     yield
-    sessions.clear()
-    async_sessions.clear()
     session_metadata.clear()
+    session_agents.clear()
     conversation_history.clear()
 
 
@@ -176,12 +169,12 @@ async def chat(request: ChatRequest) -> ChatResponse:
                 status_code=400, detail="session_id is required. Create a session first using POST /users/{user_id}/sessions"
             )
 
+        agent = get_or_create_agent(request.user_id, request.session_id)
+
         # Store user message in history
         _add_message_to_history(request.user_id, request.session_id, "user", request.message)
 
-        agent = get_or_create_agent(request.user_id, request.session_id)
-
-        result = agent.run(ChatRequest(message=request.message, user_id=request.user_id))
+        result = await agent.run_async(ChatRequest(message=request.message, user_id=request.user_id))
 
         # Store assistant response in history
         _add_message_to_history(
@@ -198,6 +191,8 @@ async def chat(request: ChatRequest) -> ChatResponse:
             suggested_questions=getattr(result, "suggested_questions", None),
         )
 
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -226,10 +221,10 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
                 status_code=400, detail="session_id is required. Create a session first using POST /users/{user_id}/sessions"
             )
 
+        agent = get_or_create_agent(request.user_id, request.session_id)
+
         # Store user message in history
         _add_message_to_history(request.user_id, request.session_id, "user", request.message)
-
-        agent = get_or_create_async_agent(request.user_id, request.session_id)
 
         async def generate():
             """Generate Server-Sent Events stream."""
@@ -270,6 +265,8 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
 
         return StreamingResponse(generate(), media_type="text/event-stream")
 
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -310,16 +307,10 @@ async def get_user_sessions(user_id: str) -> UserSessionsResponse:
     Returns:
         UserSessionsResponse with list of user's sessions
     """
-    _ensure_user_exists(user_id)
-
-    # Collect all unique session IDs for this user from both dicts
-    sync_sessions = set(sessions.get(user_id, {}).keys())
-    async_session_ids = set(async_sessions.get(user_id, {}).keys())
-    all_session_ids = sync_sessions | async_session_ids
-
-    # Build session info list
+    created_at_by_session_id = session_metadata.get(user_id, {})
     session_list = [
-        SessionInfo(session_id=sid, created_at=session_metadata.get(user_id, {}).get(sid)) for sid in sorted(all_session_ids)
+        SessionInfo(session_id=session_id, created_at=created_at_by_session_id[session_id])
+        for session_id in sorted(created_at_by_session_id)
     ]
 
     return UserSessionsResponse(user_id=user_id, sessions=session_list)
@@ -339,7 +330,7 @@ async def get_conversation_history(user_id: str, session_id: str) -> Conversatio
     Raises:
         HTTPException: If session is not found
     """
-    _ensure_session_history_exists(user_id, session_id)
+    _require_session(user_id, session_id)
 
     messages = conversation_history.get(user_id, {}).get(session_id, [])
 
@@ -360,24 +351,11 @@ async def delete_session(user_id: str, session_id: str) -> SessionDeleteResponse
     Raises:
         HTTPException: If session is not found
     """
-    found = False
+    _require_session(user_id, session_id)
 
-    if user_id in sessions and session_id in sessions[user_id]:
-        del sessions[user_id][session_id]
-        found = True
-
-    if user_id in async_sessions and session_id in async_sessions[user_id]:
-        del async_sessions[user_id][session_id]
-        found = True
-
-    if user_id in session_metadata and session_id in session_metadata[user_id]:
-        del session_metadata[user_id][session_id]
-
-    if user_id in conversation_history and session_id in conversation_history[user_id]:
-        del conversation_history[user_id][session_id]
-
-    if not found:
-        raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found for user '{user_id}'")
+    del session_metadata[user_id][session_id]
+    session_agents[user_id].pop(session_id, None)
+    conversation_history[user_id].pop(session_id, None)
 
     return SessionDeleteResponse(message=f"Session '{session_id}' deleted successfully")
 

@@ -155,6 +155,8 @@ The example demonstrates several key architectural patterns:
 
 1. **Multi-User Session Management**:
    - Data structure: `user_id → session_id → agent_instance`
+   - One agent per session answers both `/chat` and `/chat/stream`, so switching modes keeps the conversation
+   - A session exists from the moment it is created, so it is listed and can be deleted before its first message
    - Each user can have unlimited independent chat sessions
    - Sessions are isolated - no data leakage between users or sessions
 
@@ -182,6 +184,10 @@ The example demonstrates several key architectural patterns:
 6. **Type Safety**:
    - Pydantic schemas validate all requests/responses
    - Clear API contracts with automatic documentation
+
+Create a session before chatting: a missing `session_id` returns 400, and an unknown or deleted session (or another user's) returns 404.
+
+To keep the example short, sessions live in memory in one server process, and two requests to the same session at the same time are not serialized. A real deployment needs a shared store and a per-session lock.
 
 ### Client Architecture
 
@@ -214,6 +220,7 @@ fastapi-memory/
 ├── .env.example                # Environment variable template
 ├── README.md                   # This file
 ├── test_api.py                 # API testing script
+├── tests/                      # Offline session tests
 └── fastapi_memory/
     ├── __init__.py
     ├── main.py                 # FastAPI server
@@ -223,6 +230,14 @@ fastapi-memory/
         │   └── chat_agent.py   # Agent configuration
         ├── config.py           # Configuration constants
         └── schemas.py          # Pydantic schemas
+```
+
+## Tests
+
+From the repository root, without an API key or a running server:
+
+```bash
+uv run --package fastapi-memory --with pytest pytest atomic-examples/fastapi-memory/tests
 ```
 
 ## Related Examples
