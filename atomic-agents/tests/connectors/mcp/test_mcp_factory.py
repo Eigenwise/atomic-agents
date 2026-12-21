@@ -3452,7 +3452,7 @@ async def test_tool_sends_explicit_nullable_arguments(monkeypatch, borrowed):
     definition = MCPToolDefinition(name="SearchTool", description="Search", input_schema=schema)
     tool = MCPFactory("http://example.com")._create_tool_classes([definition])[0]()
     session = AsyncMock(spec=ClientSession)
-    session.call_tool.return_value = CallToolResult(content=[])
+    session.call_tool.return_value = CallToolResult(content=[TextContent(type="text", text="ok")])
     if borrowed:
         tool._client_session = session
     else:
@@ -3486,7 +3486,7 @@ async def test_tool_keeps_best_effort_arguments_for_malformed_schemas(prop, valu
     definition = MCPToolDefinition(name="SearchTool", description="Search", input_schema=schema)
     tool = MCPFactory("http://example.com")._create_tool_classes([definition])[0]()
     session = AsyncMock(spec=ClientSession)
-    session.call_tool.return_value = CallToolResult(content=[])
+    session.call_tool.return_value = CallToolResult(content=[TextContent(type="text", text="ok")])
     tool._client_session = session
     await tool.arun(tool.input_schema(tool_name="SearchTool", value=value))
     session.call_tool.assert_awaited_once_with(name="SearchTool", arguments=expected)
@@ -3508,7 +3508,7 @@ async def test_tool_nullable_references_do_not_depend_on_union_order(keyword, or
     definition = MCPToolDefinition(name="SearchTool", description="Search", input_schema=schema)
     tool = MCPFactory("http://example.com")._create_tool_classes([definition])[0]()
     session = AsyncMock(spec=ClientSession)
-    session.call_tool.return_value = CallToolResult(content=[])
+    session.call_tool.return_value = CallToolResult(content=[TextContent(type="text", text="ok")])
     tool._client_session = session
     params = tool.input_schema(tool_name="SearchTool", config={"name": None}, configs=[{"name": None, "offset": None}])
     await tool.arun(params)
