@@ -3421,3 +3421,97 @@ async def test_typed_tool_rejects_model_adapter_without_output_fields(named_outp
         await tool_class().arun(tool_class.input_schema(tool_name="EchoTool", query="hello"))
     assert isinstance(failure.value.__cause__, ValueError)
     named_output_tool_session.call_tool.assert_awaited_once_with(name="EchoTool", arguments={"query": "hello"})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("borrowed", [False, True], ids=["owned", "borrowed"])
+async def test_tool_sends_explicit_nullable_arguments(monkeypatch, borrowed):
+    schema = {
+        "type": "object",
+        "properties": {
+            "query": {"type": ["string", "null"]},
+            "filters": {"type": "array", "items": {"$ref": "#/$defs/Filter"}},
+            "limit": {"type": "integer", "default": 10},
+            "offset": {"type": "integer"},
+            "pair": {
+                "type": "array",
+                "prefixItems": [{"type": "integer"}, {"type": "boolean"}],
+                "minItems": 2,
+                "maxItems": 2,
+            },
+            "unused": {"type": ["string", "null"]},
+        },
+        "required": ["query"],
+        "$defs": {
+            "Filter": {
+                "type": "object",
+                "properties": {"_id": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
+            }
+        },
+    }
+    definition = MCPToolDefinition(name="SearchTool", description="Search", input_schema=schema)
+    tool = MCPFactory("http://example.com")._create_tool_classes([definition])[0]()
+    session = AsyncMock(spec=ClientSession)
+    session.call_tool.return_value = CallToolResult(content=[])
+    if borrowed:
+        tool._client_session = session
+    else:
+        transport = MagicMock()
+        transport.__aenter__.return_value = (None, None, None)
+        monkeypatch.setattr(
+            "atomic_agents.connectors.mcp.mcp_factory.streamablehttp_client", MagicMock(return_value=transport)
+        )
+        monkeypatch.setattr("atomic_agents.connectors.mcp.mcp_factory.ClientSession", MagicMock(return_value=session))
+        session.__aenter__.return_value = session
+
+    params = tool.input_schema(tool_name="SearchTool", query=None, filters=[{"_id": None}, {}], offset=None, pair=[0, False])
+    await tool.arun(params)
+    session.call_tool.assert_awaited_once_with(
+        name="SearchTool", arguments={"query": None, "filters": [{"_id": None}, {}], "limit": 10, "pair": (0, False)}
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("prop", "value", "expected"),
+    [
+        ({"allOf": None}, {}, {"value": {}}),
+        ({"type": "exotic"}, None, {}),
+        ({"enum": None}, None, {}),
+        ({"$ref": "https://example.invalid/unknown.json"}, None, {}),
+    ],
+)
+async def test_tool_keeps_best_effort_arguments_for_malformed_schemas(prop, value, expected):
+    schema = {"type": "object", "properties": {"value": prop}}
+    definition = MCPToolDefinition(name="SearchTool", description="Search", input_schema=schema)
+    tool = MCPFactory("http://example.com")._create_tool_classes([definition])[0]()
+    session = AsyncMock(spec=ClientSession)
+    session.call_tool.return_value = CallToolResult(content=[])
+    tool._client_session = session
+    await tool.arun(tool.input_schema(tool_name="SearchTool", value=value))
+    session.call_tool.assert_awaited_once_with(name="SearchTool", arguments=expected)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("keyword", ["oneOf", "anyOf"])
+@pytest.mark.parametrize("order", [("Text", "Nullable"), ("Nullable", "Text")])
+async def test_tool_nullable_references_do_not_depend_on_union_order(keyword, order):
+    choice = {keyword: [{"$ref": f"#/$defs/{name}"} for name in order]}
+    schema = {
+        "type": "object",
+        "properties": {"config": choice, "configs": {"type": "array", "items": choice}},
+        "$defs": {
+            name: {"type": "object", "properties": {"name": {"type": kind}, "offset": {"type": "integer"}}}
+            for name, kind in [("Text", "string"), ("Nullable", ["string", "null"])]
+        },
+    }
+    definition = MCPToolDefinition(name="SearchTool", description="Search", input_schema=schema)
+    tool = MCPFactory("http://example.com")._create_tool_classes([definition])[0]()
+    session = AsyncMock(spec=ClientSession)
+    session.call_tool.return_value = CallToolResult(content=[])
+    tool._client_session = session
+    params = tool.input_schema(tool_name="SearchTool", config={"name": None}, configs=[{"name": None, "offset": None}])
+    await tool.arun(params)
+    session.call_tool.assert_awaited_once_with(
+        name="SearchTool", arguments={"config": {"name": None}, "configs": [{"name": None}]}
+    )

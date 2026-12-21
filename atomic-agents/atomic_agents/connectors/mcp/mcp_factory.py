@@ -6,6 +6,9 @@ from contextlib import AsyncExitStack
 import shlex
 import types
 
+from jsonschema import Draft202012Validator
+from referencing import Registry
+from pydantic_core import to_jsonable_python
 from pydantic import create_model, Field, BaseModel, JsonValue, ValidationError
 
 from mcp import ClientSession, StdioServerParameters
@@ -110,16 +113,71 @@ _ToolContent = BaseModel | JsonValue | tuple[_ToolContentItem, ...] | list[_Tool
 
 class _GeneratedMCPTool(Protocol):
     mcp_tool_name: str
+    mcp_input_schema: dict[str, Any]
     mcp_endpoint: str | None
     transport_type: MCPTransportType
     output_schema: type[BaseIOSchema]
 
 
-def _mcp_arguments(params: BaseIOSchema, identifier_name: str) -> dict[str, Any]:
+def _restore_explicit_nulls(arguments: Any, supplied: Any) -> bool:
+    """Restore explicit object members without disturbing defaults or array positions."""
+    changed = False
+    if isinstance(arguments, dict) and isinstance(supplied, dict):
+        for key, item in supplied.items():
+            if item is None and key not in arguments:
+                arguments[key] = None
+                changed = True
+            elif key in arguments:
+                changed |= _restore_explicit_nulls(arguments[key], item)
+    elif isinstance(arguments, (list, tuple)) and isinstance(supplied, (list, tuple)):
+        for item, original in zip(arguments, supplied):
+            changed |= _restore_explicit_nulls(item, original)
+    return changed
+
+
+def _rejected_nulls(error: Any) -> set[tuple]:
+    """Only remove null members rejected by every alternative of a union."""
+    if error.instance is None and error.absolute_path and isinstance(error.absolute_path[-1], str):
+        return {tuple(error.absolute_path)}
+    if error.validator in ("oneOf", "anyOf") and error.context:
+        branches = [set() for _ in error.validator_value]
+        for child in error.context:
+            branches[child.schema_path[0]].update(_rejected_nulls(child))
+        return set.intersection(*branches)
+    return set()
+
+
+def _mcp_arguments(params: BaseIOSchema, identifier_name: str, schema: dict | None = None) -> dict[str, Any]:
     """Remove routing metadata and restore any conflicting server argument names."""
-    arguments = params.model_dump(exclude={identifier_name}, exclude_none=True)
     argument_names = getattr(type(params), "__mcp_argument_names__", {})
-    return {argument_names.get(name, name): value for name, value in arguments.items()}
+
+    def dump(*, exclude_none: bool = False, exclude_unset: bool = False) -> dict[str, Any]:
+        values = params.model_dump(exclude={identifier_name}, exclude_none=exclude_none, exclude_unset=exclude_unset)
+        return {argument_names.get(name, name): value for name, value in values.items()}
+
+    arguments = dump(exclude_none=True)
+    if schema is not None and _restore_explicit_nulls(arguments, dump(exclude_unset=True)):
+        try:
+            # The chosen Pydantic union member may be narrower than the server's schema.
+            validator = Draft202012Validator(schema, registry=Registry())
+            # Check the wire representation (e.g. tuples become arrays), but
+            # keep the original Python values for the MCP client.
+            errors = list(validator.iter_errors(to_jsonable_python(arguments)))
+            paths = {path for error in errors for path in _rejected_nulls(error)}
+            for *parents, key in paths:
+                target = arguments
+                for parent in parents:
+                    target = target[parent]
+                del target[key]
+            # A combination of constraints can reject the object as a whole.
+            # Preserve the previous payload if we cannot safely repair it.
+            if errors and (not paths or not validator.is_valid(to_jsonable_python(arguments))):
+                return dump(exclude_none=True)
+        except Exception:
+            # Malformed or unresolved server schemas must not prevent a tool call.
+            logger.debug("Could not check nullable MCP arguments", exc_info=True)
+            return dump(exclude_none=True)
+    return arguments
 
 
 def _validated_tool_envelope(tool_result: _ToolResult) -> mcp.types.CallToolResult | None:
@@ -399,7 +457,7 @@ class MCPFactory:
                     bound_working_directory = getattr(self, "working_directory", None)
 
                     # Get arguments, excluding tool_name
-                    arguments = _mcp_arguments(params, "tool_name")
+                    arguments = _mcp_arguments(params, "tool_name", self.mcp_input_schema)
 
                     async def _connect_and_call():
                         stack = AsyncExitStack()
@@ -490,6 +548,7 @@ class MCPFactory:
                     "run": run_tool_sync,
                     "__doc__": tool_description,
                     "mcp_tool_name": tool_name,
+                    "mcp_input_schema": input_schema_dict,
                     "mcp_endpoint": self.mcp_endpoint,
                     "transport_type": self.transport_type,
                     "_client_session": self.client_session,
