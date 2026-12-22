@@ -46,13 +46,13 @@ from openai import OpenAI
 from instructor import Mode
 
 client = instructor.from_openai(OpenAI(api_key=os.environ["OPENAI_API_KEY"]))
-model = "gpt-5.6-terra"   # also: "gpt-5", "gpt-5-nano", and reasoning variants
+model = "gpt-5.6-terra"
 api_params = {"reasoning_effort": "none", "max_completion_tokens": 2048}
 ```
 
 Since GPT-5.4, OpenAI takes tool calls on Chat Completions only with `"reasoning_effort": "none"`, and `Mode.TOOLS` sends the output schema as a tool. Anything else is a 400 about `reasoning_effort`. An agent that leaves `model` out gets the setting along with the default model.
 
-To let the model reason, use the Responses API:
+To let the model reason, use the Responses API. GPT-6 Astra and GPT-6.1 Sol take tools only there:
 
 ```python
 client = instructor.from_openai(OpenAI(api_key=os.environ["OPENAI_API_KEY"]), mode=Mode.RESPONSES_TOOLS)
@@ -169,7 +169,7 @@ Common keys:
 - `max_tokens` — Anthropic requires it. OpenAI's reasoning models refuse it on Chat Completions: use `max_completion_tokens` there.
 - `temperature` — all providers.
 - `top_p` — most providers.
-- `reasoning_effort` — OpenAI reasoning models only. With `Mode.TOOLS`, models since GPT-5.4 accept only `"none"`.
+- `reasoning_effort` — OpenAI reasoning models only. With `Mode.TOOLS`, models since GPT-5.4 accept only `"none"`; models before GPT-5.1 don't know that value.
 - `frequency_penalty`, `presence_penalty` — OpenAI/OpenRouter.
 
 Unknown keys are forwarded verbatim; the provider raises if it dislikes them.

@@ -481,7 +481,7 @@ config = AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters=
 
 An agent that leaves `model` out gets this setting along with the default model.
 
-To let the model reason, use OpenAI's Responses API instead:
+To let the model reason, use OpenAI's Responses API instead. GPT-6 Astra and GPT-6.1 Sol take tools only there:
 
 ```python
 client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.RESPONSES_TOOLS)

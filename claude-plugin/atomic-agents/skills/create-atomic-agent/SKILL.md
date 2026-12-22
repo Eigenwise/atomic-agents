@@ -102,7 +102,7 @@ agent = AtomicAgent[MyInput, MyOutput](
         # mode=Mode.TOOLS,                         # OpenAI / Anthropic / OpenRouter
         # mode=Mode.JSON,                          # Groq / Ollama / MiniMax
         # mode=Mode.GENAI_TOOLS, assistant_role="model",  # Gemini
-        model_api_parameters=api_params or {"temperature": 0.2},
+        model_api_parameters=api_params,
     )
 )
 ```
