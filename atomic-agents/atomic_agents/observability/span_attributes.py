@@ -52,6 +52,11 @@ ATTR_OUTPUT = "atomic_agents.output"
 ATTR_AGENT_CLASS = "atomic_agents.agent.class"
 ATTR_ERROR_TYPE = "error.type"
 ATTR_TOOL_CLASS = "atomic_agents.tool.class"
+ATTR_DECISION_ANSWERS = "atomic_agents.decision.answers"
+ATTR_OI_MODEL_NAME = "llm.model_name"
+ATTR_OI_TOKEN_COUNT_PROMPT = "llm.token_count.prompt"
+ATTR_OI_TOKEN_COUNT_COMPLETION = "llm.token_count.completion"
+ATTR_OI_TOKEN_COUNT_TOTAL = "llm.token_count.total"
 PROVIDER_NAMES = {
     "azure_openai": "azure.ai.openai",
     "vertexai": "gcp.vertex_ai",

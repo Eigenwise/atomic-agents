@@ -1,13 +1,44 @@
-from typing import TypedDict
+from typing import Annotated, Literal, TypedDict, assert_type
 
+import httpx
 import instructor
+from instructor.decisions import Choice
 from openai import OpenAI
+from pydantic import Field
 
-from atomic_agents import AgentConfig
+from atomic_agents import AgentConfig, AtomicDecision, BaseIOSchema, DecisionConfig
 
 
 class ModelSettings(TypedDict):
     model: str
+
+
+class Question(BaseIOSchema):
+    """A question to route."""
+
+    chat_message: str
+
+
+class Route(BaseIOSchema):
+    """Where the question goes."""
+
+    team: Annotated[Literal["billing", "technical"], Choice()] = Field(..., description="Which team should answer?")
+
+
+def test_decision_results_keep_the_decision_schema() -> None:
+    reply = {"answers": {"team": {"type": "choice", "choice": "billing", "confidence": 1, "probabilities": {"billing": 1}}}}
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=reply))
+    client = instructor.from_provider(
+        "typesafe/jev-1.14.0",
+        mode=instructor.Mode.DECISIONS,
+        api_key="synthetic-test-key",
+        http_client=httpx.Client(transport=transport),
+    )
+    router = AtomicDecision[Question, Route](DecisionConfig(client=client))
+    question = Question(chat_message="I was charged twice.")
+
+    assert_type(router.run(question), Route)
+    assert_type(router.run_with_probabilities(question).output, Route)
 
 
 def test_optional_agent_settings_have_defaults() -> None:

@@ -82,6 +82,7 @@ atomic  # Launch interactive TUI
 - `rag-chatbot/` - RAG (Retrieval Augmented Generation)
 - `youtube-summarizer/` - Video transcript summarization
 - `orchestration-agent/` - Multi-agent orchestration patterns
+- `decision-routing/` - Support desk routed by a decision and its probabilities
 - `mcp-agent/` - Model Context Protocol integration
 - `fastapi-memory/` - API with memory/state management
 - And 5+ more examples...
