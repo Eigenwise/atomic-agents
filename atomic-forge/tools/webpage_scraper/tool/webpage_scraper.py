@@ -237,17 +237,20 @@ class WebpageScraperTool(BaseTool[WebpageScraperToolInputSchema, WebpageScraperT
             *soup.find_all("article"),
         ]
 
-        # Empty skip targets and placeholders are not article containers.
-        # Media-only containers still carry content even without text.
         media_tags = {"img", "audio", "video", "iframe", "object", "embed", "svg", "canvas"}
-        main_content = next(
-            (
-                candidate
-                for candidate in content_candidates
-                if candidate.get_text(strip=True) or candidate.name in media_tags or candidate.find(media_tags)
-            ),
-            None,
-        )
+        page_text_length = len((soup.find("body") or soup).get_text(strip=True))
+
+        def holds_main_content(candidate) -> bool:
+            text_length = len(candidate.get_text(strip=True))
+            if not text_length:
+                # Empty skip targets and placeholders are not article containers.
+                # Media-only containers still carry content even without text.
+                return candidate.name in media_tags or candidate.find(media_tags) is not None
+            # Menus, banners, skip links and tables of contents match "main" or "content"
+            # too, but hold little of the page's text. <main> is explicit, so trust it.
+            return candidate.name == "main" or text_length >= page_text_length * 0.25
+
+        main_content = next(filter(holds_main_content, content_candidates), None)
 
         if not main_content:
             main_content = soup.find("body")
