@@ -368,6 +368,7 @@ Atomic Forge is a collection of tools that can be used with Atomic Agents to ext
 - Tavily Search
 - Webpage Scraper
 - Weather
+- WebRouter Search
 - Wikipedia Search
 - YouTube Transcript Scraper
 

@@ -31,6 +31,7 @@ The Atomic Forge project includes the following tools:
 - [Tavily Search](/atomic-forge/tools/tavily_search/README.md)
 - [Webpage Scraper](/atomic-forge/tools/webpage_scraper/README.md)
 - [Weather](/atomic-forge/tools/weather/README.md) — current conditions and forecast via the free Open-Meteo API.
+- [WebRouter Search](/atomic-forge/tools/webrouter_search/README.md) — keyless web search through WebRouter's search backends (no API key).
 - [Wikipedia Search](/atomic-forge/tools/wikipedia_search/README.md) — search Wikipedia in any language edition (no API key).
 - [YouTube Transcript Scraper](/atomic-forge/tools/youtube_transcript_scraper/README.md)
 

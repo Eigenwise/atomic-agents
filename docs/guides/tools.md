@@ -163,6 +163,7 @@ The Atomic Forge ships with several pre-built tools:
 - **Tavily Search**: AI-powered web search
 - **Weather**: Current conditions and daily/hourly forecasts via Open-Meteo (no key required)
 - **Webpage Scraper**: Extract content from web pages
+- **WebRouter Search**: Keyless web search through WebRouter's search backends (no key required)
 - **Wikipedia Search**: Search Wikipedia in any language edition (no key required)
 - **YouTube Transcript Scraper**: Extract transcripts from YouTube videos
 

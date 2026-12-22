@@ -43,6 +43,7 @@ members = [
     "weather-tool",
     "web-search-agent",
     "webpage-scraper",
+    "webrouter-search",
     "wikipedia-search",
     "youtube-summarizer",
     "youtube-to-recipe",
@@ -5096,6 +5097,55 @@ dev = [
     { name = "coverage", specifier = ">=7.6.1,<8.0.0" },
     { name = "pytest", specifier = ">=8.3.3,<9.0.0" },
     { name = "pytest-cov", specifier = ">=5.0.0,<6.0.0" },
+]
+
+[[package]]
+name = "webrouter"
+version = "0.19.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+    { name = "pydantic" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4c/1f/77b116fec57c726cca9498c45ff09e3e5099ab04474d8801ea54a1ef94f2/webrouter-0.19.0.tar.gz", hash = "sha256:c3d077dc6dcce5fcce587fe49708071e42ee30e42c033b355baaba84ce7a27bb", size = 3246527, upload-time = "2026-12-16T15:22:29.654Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/38/4a/179f6fd9217b6f4a0b3c185111ec5c75dc44eefcc9d59691b5e1cbc95428/webrouter-0.19.0-py3-none-any.whl", hash = "sha256:872bea79de040f4338715ce4185c72cf35e357733b3f341074a8f40bae9cb5a7", size = 2666768, upload-time = "2026-12-16T15:22:27.505Z" },
+]
+
+[[package]]
+name = "webrouter-search"
+version = "1.0.0"
+source = { editable = "atomic-forge/tools/webrouter_search" }
+dependencies = [
+    { name = "atomic-agents" },
+    { name = "pydantic" },
+    { name = "webrouter" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "coverage" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
+    { name = "rich" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "atomic-agents", editable = "." },
+    { name = "pydantic", specifier = ">=2.10.3,<3.0.0" },
+    { name = "webrouter", specifier = "==0.19.0" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "coverage", specifier = ">=7.6.1,<8.0.0" },
+    { name = "pytest", specifier = ">=8.3.3,<9.0.0" },
+    { name = "pytest-asyncio", specifier = ">=0.23.5,<1.0.0" },
+    { name = "pytest-cov", specifier = ">=5.0.0,<6.0.0" },
+    { name = "rich", specifier = ">=13.7.0,<14.0.0" },
 ]
 
 [[package]]

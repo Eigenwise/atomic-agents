@@ -113,6 +113,7 @@ Each example is self-contained and demonstrates specific patterns and capabiliti
 - `tavily_search/` - Tavily API search tool
 - `weather/` - Current conditions and daily/hourly forecast via Open-Meteo (no key)
 - `webpage_scraper/` - Web scraping capabilities
+- `webrouter_search/` - Keyless web search through WebRouter's search backends (no key)
 - `wikipedia_search/` - Wikipedia search in any language edition (no key)
 - `youtube_transcript_scraper/` - YouTube transcript extraction
 
