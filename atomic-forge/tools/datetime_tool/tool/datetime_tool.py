@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -113,8 +114,10 @@ class DateTimeTool(BaseTool[DateTimeToolInputSchema, DateTimeToolOutputSchema]):
         parsed value is naive (no tzinfo), `default_tz` is attached.
         """
         text = value.strip()
-        if text.endswith("Z"):
-            text = text[:-1] + "+00:00"
+        # fromisoformat accepts a sign as a date/time separator, so both
+        # 2026-04-29+05:30 and 2026-04-29-05:30 would become 05:30 local.
+        if re.fullmatch(r"\d{4}-?\d{2}-?\d{2}(?:Z|[+-]\d{2}(?::?\d{2}){0,2})", text):
+            raise ValueError(f"Could not parse datetime '{value}': include a clock time before the UTC offset.")
         try:
             dt = datetime.fromisoformat(text)
         except ValueError as e:
