@@ -3,7 +3,7 @@ from typing import Annotated, Literal, TypedDict, assert_type
 import httpx
 import instructor
 from instructor.decisions import Choice
-from openai import OpenAI
+from openai import AsyncOpenAI, OpenAI
 from pydantic import Field
 
 from atomic_agents import AgentConfig, AtomicDecision, BaseIOSchema, DecisionConfig
@@ -50,6 +50,13 @@ def test_optional_agent_settings_have_defaults() -> None:
 
     assert (direct_configuration.model_api_parameters, direct_configuration.max_context_tokens) == (None, None)
     assert (unpacked_configuration.model_api_parameters, unpacked_configuration.max_context_tokens) == (None, None)
+
+
+def test_agent_settings_accept_an_async_client() -> None:
+    client = instructor.from_openai(AsyncOpenAI(api_key="synthetic-test-key"))
+    configuration = AgentConfig(client=client, model="test-model")
+    client_read_back: instructor.Instructor = configuration.client
+    assert client_read_back is client
 
 
 def test_default_model_pins_string_gpt_5_6_terra() -> None:
