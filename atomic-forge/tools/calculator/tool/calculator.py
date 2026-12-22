@@ -142,13 +142,14 @@ class CalculatorTool(BaseTool[CalculatorToolInputSchema, CalculatorToolOutputSch
         self.safe_mode = config.safe_mode
         self.allowed_functions = config.allowed_functions
 
-    def _build_sympy_expression(self, node: ast.AST, expression: str) -> sympy.Expr:
+    def _build_sympy_expression(self, node: ast.AST, lines: list[bytes]) -> sympy.Expr:
         """Build a mathematical expression without evaluating Python source."""
         if isinstance(node, ast.Constant) and type(node.value) in (int, float, complex):
             if type(node.value) is int:
                 return sympy.Integer(node.value)
             # Source text preserves decimal precision before Python float rounding or overflow.
-            literal = ast.get_source_segment(expression, node).replace("_", "")
+            # Numeric tokens occupy one line. AST columns count UTF-8 bytes.
+            literal = lines[node.lineno - 1][node.col_offset : node.end_col_offset].decode().replace("_", "")
             if type(node.value) is complex:
                 return sympy.Float(literal[:-1]) * sympy.I
             return sympy.Float(literal)
@@ -156,14 +157,14 @@ class CalculatorTool(BaseTool[CalculatorToolInputSchema, CalculatorToolOutputSch
             return _MATH_CONSTANTS.get(node.id, sympy.Symbol(node.id))
         if isinstance(node, ast.BinOp) and type(node.op) in _BINARY_OPERATORS:
             return _BINARY_OPERATORS[type(node.op)](
-                self._build_sympy_expression(node.left, expression), self._build_sympy_expression(node.right, expression)
+                self._build_sympy_expression(node.left, lines), self._build_sympy_expression(node.right, lines)
             )
         if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY_OPERATORS:
-            return _UNARY_OPERATORS[type(node.op)](self._build_sympy_expression(node.operand, expression))
+            return _UNARY_OPERATORS[type(node.op)](self._build_sympy_expression(node.operand, lines))
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
             function = self.allowed_functions.get(node.func.id, _MATH_FUNCTIONS.get(node.func.id))
             if callable(function):
-                result = function(*(self._build_sympy_expression(arg, expression) for arg in node.args))
+                result = function(*(self._build_sympy_expression(arg, lines) for arg in node.args))
                 if type(result) in (int, float, complex):
                     return sympy.sympify(result)
                 if isinstance(result, sympy.Expr):
@@ -180,7 +181,9 @@ class CalculatorTool(BaseTool[CalculatorToolInputSchema, CalculatorToolOutputSch
             tree = ast.parse(expression, mode="eval")
         except SyntaxError as error:
             raise ValueError("Invalid expression in calculator safe mode") from error
-        return self._build_sympy_expression(tree.body, expression)
+        # Index source once instead of rescanning it for every decimal or imaginary literal.
+        lines = expression.encode().replace(b"\r\n", b"\n").replace(b"\r", b"\n").split(b"\n")
+        return self._build_sympy_expression(tree.body, lines)
 
     def run(self, params: CalculatorToolInputSchema) -> CalculatorToolOutputSchema:
         """
