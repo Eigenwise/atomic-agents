@@ -45,6 +45,7 @@ def build_planner(client: instructor.Instructor) -> AtomicAgent[BasicChatInputSc
         AgentConfig(
             client=client,
             model=os.getenv("OPENAI_MODEL", "gpt-5.6-terra"),
+            model_api_parameters={"reasoning_effort": "none"},
             system_prompt_generator=SystemPromptGenerator(
                 background=["You turn word problems into one arithmetic expression a calculator can evaluate."],
                 output_instructions=["Use only numbers and the operators + - * / ** ( )."],
@@ -58,6 +59,7 @@ def build_answerer(client: instructor.Instructor) -> AtomicAgent[CalculationResu
         AgentConfig(
             client=client,
             model=os.getenv("OPENAI_MODEL", "gpt-5.6-terra"),
+            model_api_parameters={"reasoning_effort": "none"},
             system_prompt_generator=SystemPromptGenerator(
                 background=["You explain a computed result to the user in one friendly sentence."],
             ),
