@@ -75,6 +75,25 @@ def test_build_search_query_field_prefix_and_category(tool):
     assert tool._build_search_query("ti:RAG", "cs.AI") == "(ti:RAG) AND cat:cs.AI"
 
 
+@pytest.mark.parametrize(
+    "query",
+    [
+        "valid: proof",
+        "multi: modal",
+        "small: language models",
+        "concat: tensors",
+    ],
+)
+def test_build_search_query_does_not_treat_word_suffix_colons_as_field_prefixes(tool, query):
+    assert tool._build_search_query(query, None) == f"all:{query}"
+    assert tool._build_search_query(query, "cs.AI") == f"(all:{query}) AND cat:cs.AI"
+
+
+@pytest.mark.parametrize("query", ["ti:RAG", "(ti:RAG OR abs:agents)"])
+def test_build_search_query_preserves_valid_field_prefixes(tool, query):
+    assert tool._build_search_query(query, None) == query
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("category", [None, "cs.AI"])
 @pytest.mark.parametrize(
