@@ -150,6 +150,26 @@ client = instructor.from_openai(
 )
 ```
 
+### Why does `Mode.JSON_SCHEMA` reject my output schema on OpenAI?
+
+From Instructor 1.18 on, `Mode.JSON_SCHEMA` sends OpenAI's strict format. Optional fields become required (they still accept `null`), and an output schema with a free-form `dict` field raises before the request is sent:
+
+```
+ValueError: Arbitrary mapping schemas are not supported by OpenAI strict mode; use a model with named fields or pass strict=False
+```
+
+Either give the field a model with named fields, or pass `strict: False` to get the previous format back:
+
+```python
+agent = AtomicAgent[BasicChatInputSchema, LabelsOutput](
+    AgentConfig(
+        client=instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA),
+        model="gpt-5-mini",
+        model_api_parameters={"strict": False},
+    )
+)
+```
+
 ### How do I customize the system prompt?
 
 Use `SystemPromptGenerator` to define agent behavior:
