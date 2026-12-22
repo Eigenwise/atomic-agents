@@ -99,6 +99,7 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",  # Use your provider's model
+        model_api_parameters={"reasoning_effort": "none"},
         history=history
     )
 )

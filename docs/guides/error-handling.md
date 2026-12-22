@@ -56,6 +56,7 @@ agent = AtomicAgent[ValidatedInputSchema, ValidatedOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
+        model_api_parameters={"reasoning_effort": "none"},
         history=ChatHistory()
     )
 )
@@ -129,7 +130,8 @@ def create_agent_with_retry(
             model="gpt-5.6-terra",
             history=ChatHistory(),
             model_api_parameters={
-                "max_tokens": 1000,
+                "reasoning_effort": "none",
+                "max_completion_tokens": 1000,
                 "temperature": 0.7
             }
         )
@@ -229,6 +231,7 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
+        model_api_parameters={"reasoning_effort": "none"},
         history=ChatHistory()
     )
 )
@@ -304,7 +307,8 @@ client = instructor.from_openai(openai.OpenAI())
 agent = AtomicAgent(
     config=AgentConfig(
         client=client,
-        model="gpt-5.6-terra"
+        model="gpt-5.6-terra",
+        model_api_parameters={"reasoning_effort": "none"},
     )
 )
 
@@ -367,6 +371,7 @@ def create_fallback_chain() -> FallbackAgentChain:
         config=AgentConfig(
             client=fallback_client,
             model="gpt-5.6-terra",
+            model_api_parameters={"reasoning_effort": "none"},
             history=ChatHistory()
         )
     )
@@ -447,7 +452,8 @@ agent = AtomicAgent(
         model="gpt-5.6-terra",
         history=ChatHistory(),
         model_api_parameters={
-            "max_tokens": 500  # Limit response length
+            "reasoning_effort": "none",
+            "max_completion_tokens": 500  # Limit response length
         }
     )
 )

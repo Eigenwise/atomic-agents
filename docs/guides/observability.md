@@ -364,7 +364,7 @@ Give each agent a stable name, so spans group the same way across deployments an
 
 ```python
 agent = AtomicAgent[InputSchema, OutputSchema](
-    config=AgentConfig(client=client, model="gpt-5.6-terra", name="orchestrator_planning")
+    config=AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"}, name="orchestrator_planning")
 )
 ```
 
