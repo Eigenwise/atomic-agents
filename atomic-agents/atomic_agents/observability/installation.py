@@ -2,7 +2,7 @@
 
 import logging
 from dataclasses import replace
-from typing import TYPE_CHECKING, Callable, Optional, Type
+from typing import TYPE_CHECKING, Callable, Mapping, Optional, Type
 
 from opentelemetry import trace as trace_api
 from opentelemetry.trace import Tracer
@@ -70,7 +70,7 @@ def install(
     tracer = trace_api.get_tracer(TRACER_NAME, __version__, tracer_provider)
     original_init_subclass = BaseTool.__dict__["__init_subclass__"]
     _installation = _Installation(tracer, tracer_provider, config, original_init_subclass, context_attributes)
-    _instrument_agent_class()
+    _instrument_methods(AtomicAgent, agent_spans._AGENT_WRAPPERS)
     tool_spans._instrument_existing_tool_classes()
     tool_spans._hook_future_tool_classes(original_init_subclass)
 
@@ -106,11 +106,11 @@ def _replace_installation(
     )
 
 
-def _instrument_agent_class() -> None:
-    for method_name, wrap in agent_spans._AGENT_WRAPPERS.items():
-        original = AtomicAgent.__dict__[method_name]
+def _instrument_methods(owner: Type, wrappers: Mapping[str, Callable[[Callable], Callable]]) -> None:
+    for method_name, wrap in wrappers.items():
+        original = owner.__dict__[method_name]
         if not getattr(original, TRACED_MARKER, False):
-            setattr(AtomicAgent, method_name, _mark_traced(wrap(original), original, False))
+            setattr(owner, method_name, _mark_traced(wrap(original), original, False))
 
 
 def _mark_traced(wrapper: Callable, original: Callable, inherited: bool) -> Callable:
