@@ -35,4 +35,12 @@ def _build_agent(client: instructor.Instructor, background: str) -> SupportAgent
         background=[background],
         output_instructions=["At most three sentences.", "When it is urgent, start with what they can do right now."],
     )
-    return SupportAgent(AgentConfig(client=client, model=MODEL, system_prompt_generator=prompt))
+    return SupportAgent(
+        AgentConfig(
+            client=client,
+            model=MODEL,
+            system_prompt_generator=prompt,
+            # OpenAI refuses tools in Chat Completions on this model with any other value, the default included.
+            model_api_parameters={"reasoning_effort": "none"},
+        )
+    )

@@ -142,6 +142,13 @@ def test_the_four_messages_each_take_their_next_step(monkeypatch, capsys, reques
     assert r"\"is_urgent\":false" in written[0]
 
 
+def test_the_writing_agents_turn_reasoning_off(requests_sent):
+    example.main()
+
+    written = [json.loads(request.content) for request in requests_sent if "chat/completions" in request.url.path]
+    assert [request["reasoning_effort"] for request in written] == ["none"] * 3
+
+
 def test_an_answer_never_carries_an_earlier_customers_message(monkeypatch, requests_sent):
     first = example.MESSAGES[0]
     second = first.model_copy(update={"chat_message": "I was charged twice as well, for another account."})
