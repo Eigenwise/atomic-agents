@@ -149,6 +149,16 @@ def test_the_writing_agents_turn_reasoning_off(requests_sent):
     assert [request["reasoning_effort"] for request in written] == ["none"] * 3
 
 
+def test_as_likely_urgent_as_not_is_not_urgent(monkeypatch, requests_sent):
+    team, team_confidence, _, *frustration_and_answer = REPLIES["charged twice"]
+    monkeypatch.setitem(REPLIES, "charged twice", (team, team_confidence, 0.5, *frustration_and_answer))
+    monkeypatch.setattr(example, "MESSAGES", example.MESSAGES[:1])
+
+    example.main()
+
+    assert r"\"is_urgent\":false" in requests_sent[-1].content.decode()
+
+
 def test_an_answer_never_carries_an_earlier_customers_message(monkeypatch, requests_sent):
     first = example.MESSAGES[0]
     second = first.model_copy(update={"chat_message": "I was charged twice as well, for another account."})

@@ -61,7 +61,7 @@ def handle(message: SupportMessage, triage: AtomicDecision[SupportMessage, Triag
     writer = result.output.team if next_step == "let_the_team_answer" else next_step
     # An agent remembers its earlier runs, and those were other customers.
     agents[writer].reset_history()
-    answer = agents[writer].run(TeamInput(**message.model_dump(), is_urgent=result.output.is_urgent >= URGENT))
+    answer = agents[writer].run(TeamInput(**message.model_dump(), is_urgent=result.output.is_urgent > URGENT))
     console.print(f"[bold green]{writer}:[/] {escape(answer.chat_message)}")
 
 

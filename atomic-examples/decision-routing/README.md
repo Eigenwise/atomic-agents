@@ -43,7 +43,7 @@ It runs four messages, which is four decisions and at most four short written an
    - frustration of 1.5 or higher, with a confidence of 0.5 or higher: it goes to a person and no agent answers
    - a probability under 0.75 for the picked team: an agent asks the customer what they mean
    - otherwise the picked team's agent answers
-3. The writing agent also hears whether it's urgent (a probability of 0.5 or higher), so it can start with what the customer can do right now.
+3. The writing agent also hears whether it's urgent (a probability above 0.5), so it can start with what the customer can do right now.
 
 ## Reading the printout
 
