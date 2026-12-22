@@ -29,7 +29,7 @@ config = AgentConfig(
     assistant_role="assistant",         # "model" for Gemini; default works for OpenAI/Anthropic
     tool_result_role=None,              # auto-detected; override for odd providers
     mode=Mode.TOOLS,                    # Instructor mode — TOOLS / JSON / GENAI_TOOLS / …
-    model_api_parameters={"temperature": 0.2, "max_tokens": 2048},
+    model_api_parameters={"reasoning_effort": "none", "temperature": 0.2, "max_completion_tokens": 2048},
 )
 ```
 

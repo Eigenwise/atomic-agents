@@ -58,7 +58,7 @@ The full per-provider matrix lives in `../framework/references/providers.md`. Qu
 import os, instructor, openai
 client = instructor.from_openai(openai.OpenAI(api_key=os.environ["OPENAI_API_KEY"]))
 model = "gpt-5.6-terra"
-api_params: dict = {}
+api_params = {"reasoning_effort": "none"}  # OpenAI refuses this model's tool calls without it
 
 # Anthropic — Mode.TOOLS, max_tokens REQUIRED in model_api_parameters
 import anthropic
@@ -116,7 +116,7 @@ agent = AtomicAgent[MyInput, MyOutput](
 - **Anthropic** without `max_tokens` in `model_api_parameters` → API rejects every call.
 - **Gemini** without `assistant_role="model"` → role mismatch on every turn.
 - **Groq / Ollama / MiniMax** with `Mode.TOOLS` → tools formatted in a way the provider does not accept; flip to `Mode.JSON`.
-- Reasoning models (o-series, GPT-5 reasoning variants) → often want `system_role=None` and `reasoning_effort` in `model_api_parameters`.
+- **OpenAI since GPT-5.4** with `Mode.TOOLS` → needs `"reasoning_effort": "none"` in `model_api_parameters`, and `max_completion_tokens` instead of `max_tokens`. To let the model reason, use `Mode.RESPONSES_TOOLS` with `{"reasoning": {"effort": "low"}}`.
 
 ## Phase 4 — Run and verify
 

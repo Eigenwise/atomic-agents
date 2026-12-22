@@ -47,10 +47,17 @@ from instructor import Mode
 
 client = instructor.from_openai(OpenAI(api_key=os.environ["OPENAI_API_KEY"]))
 model = "gpt-5.6-terra"   # also: "gpt-5", "gpt-5-nano", and reasoning variants
-api_params = {"reasoning_effort": "low", "max_tokens": 2048}
+api_params = {"reasoning_effort": "none", "max_completion_tokens": 2048}
 ```
 
-Reasoning models (o-series, GPT-5 reasoning variants) often prefer `system_role=None` on `AgentConfig`. Pass `reasoning_effort` through `model_api_parameters`.
+Since GPT-5.4, OpenAI takes tool calls on Chat Completions only with `"reasoning_effort": "none"`, and `Mode.TOOLS` sends the output schema as a tool. Anything else is a 400 about `reasoning_effort`. An agent that leaves `model` out gets the setting along with the default model.
+
+To let the model reason, use the Responses API:
+
+```python
+client = instructor.from_openai(OpenAI(api_key=os.environ["OPENAI_API_KEY"]), mode=Mode.RESPONSES_TOOLS)
+api_params = {"reasoning": {"effort": "low"}}
+```
 
 ## Anthropic
 
@@ -159,10 +166,10 @@ The framework is indifferent to provider choice — schemas and hooks behave the
 
 Common keys:
 
-- `max_tokens` — Anthropic requires it. Safe to set elsewhere too.
+- `max_tokens` — Anthropic requires it. OpenAI's reasoning models refuse it on Chat Completions: use `max_completion_tokens` there.
 - `temperature` — all providers.
 - `top_p` — most providers.
-- `reasoning_effort` — OpenAI reasoning models only (`"low"`, `"medium"`, `"high"`).
+- `reasoning_effort` — OpenAI reasoning models only. With `Mode.TOOLS`, models since GPT-5.4 accept only `"none"`.
 - `frequency_penalty`, `presence_penalty` — OpenAI/OpenRouter.
 
 Unknown keys are forwarded verbatim; the provider raises if it dislikes them.
