@@ -429,6 +429,11 @@ export OPENROUTER_API_KEY="your-openrouter-key"
 > providers reference (`claude-plugin/atomic-agents/skills/framework/references/providers.md`) for the
 > per-provider values.
 
+> **`JSON_SCHEMA` on OpenAI is strict:** since Instructor 1.18, `mode=instructor.Mode.JSON_SCHEMA` sends OpenAI's
+> strict format. Optional fields become required (`null` is still allowed), and an output schema with a free dictionary
+> such as `dict[str, str]` raises a `ValueError` before anything is sent. Pass
+> `AgentConfig(model_api_parameters={"strict": False})` to get the earlier format back.
+
 ## Running the Examples
 
 To run any of these examples:

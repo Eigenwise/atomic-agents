@@ -49,6 +49,9 @@ _TOOL_MODES = frozenset(
         Mode.FIREWORKS_TOOLS,
         Mode.WRITER_TOOLS,
         Mode.BEDROCK_TOOLS,
+        Mode.AZURE_TOOLS,
+        Mode.MINIMAX_TOOLS,
+        Mode.SARVAM_TOOLS,
     }
 )
 

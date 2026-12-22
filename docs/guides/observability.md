@@ -427,19 +427,10 @@ retaining the exception type and available error or attempt counts. Exceptions c
 as well as model output, so they follow both visibility settings. Successful output payloads remain governed by
 `hide_outputs`.
 
-Instructor's own logging is separate from Atomic Agents' tracing: in the installed Instructor 1.17.0 source,
-`instructor.v2.retry` (re-exported through `instructor.core.retry`) logs per-attempt validation failures at DEBUG
-and retry exhaustion's raw last error, including model output, at ERROR regardless of `hide_outputs`.
-Setting its level to ERROR does not silence exhaustion. To keep model output out of logs, use CRITICAL below
-or a filter/handler that drops those records. The logger name and levels may change in later Instructor versions.
-Anything that forwards ERROR log records off the host carries that text with it: Sentry's `LoggingIntegration`
-(`event_level=logging.ERROR` by default) turns the exhaustion record into a Sentry event, and OpenTelemetry or Datadog
-log handlers export it the same way. If `hide_outputs` matters to you, silence the logger before those handlers attach.
-
-```python
-import logging
-logging.getLogger("instructor.v2.retry").setLevel(logging.CRITICAL)
-```
+Instructor's own logging is separate from Atomic Agents' tracing. Its `instructor.v2.retry` logger names the attempt
+and the exception type, at DEBUG per failed attempt and at ERROR when the retries run out, without the model output.
+The `InstructorRetryException` that `run()` then raises does carry that output in its message, so logging the exception
+yourself, or letting Sentry capture it, sends it off the host regardless of `hide_outputs`.
 
 Not covered: tool names and descriptions, the system prompt hash, and whatever you put in `using_metadata`. A provider
 instrumentor and your own tracer apply their own settings, so configure them the same way if you want matching masking.
