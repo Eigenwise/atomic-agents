@@ -231,7 +231,7 @@ class PdfReaderTool(BaseTool[PdfReaderToolInputSchema, PdfReaderToolOutputSchema
             reader = PdfReader(io.BytesIO(data))
             total_pages = len(reader.pages)
 
-            if params.page_range:
+            if params.page_range is not None:
                 page_numbers = self.parse_page_range(params.page_range, total_pages)
             else:
                 page_numbers = list(range(1, total_pages + 1))

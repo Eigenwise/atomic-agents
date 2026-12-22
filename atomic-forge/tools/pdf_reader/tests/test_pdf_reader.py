@@ -130,6 +130,13 @@ def test_run_missing_local_file_returns_error(tool, tmp_path):
     assert "not found" in out.error.lower()
 
 
+def test_run_empty_page_range_returns_error(tool, sample_pdf):
+    out = tool.run(PdfReaderToolInputSchema(source=str(sample_pdf), page_range=""))
+    assert out.error == "page_range cannot be empty when provided."
+    assert out.pages == []
+    assert out.text == ""
+
+
 def test_run_invalid_page_range_returns_error(tool, sample_pdf):
     out = tool.run(PdfReaderToolInputSchema(source=str(sample_pdf), page_range="abc"))
     assert out.error is not None
