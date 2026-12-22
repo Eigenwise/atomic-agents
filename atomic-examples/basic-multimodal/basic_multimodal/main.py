@@ -63,7 +63,7 @@ nutrition_analyzer = AtomicAgent[NutritionAnalysisInput, NutritionAnalysisOutput
     config=AgentConfig(
         client=instructor.from_openai(openai.OpenAI(api_key=API_KEY)),
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "low"},
+        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=SystemPromptGenerator(
             background=[
                 "You are a specialized nutrition label analyzer.",
