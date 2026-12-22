@@ -2,6 +2,8 @@ import io
 
 import pytest
 import requests
+from pypdf import PdfWriter
+from pypdf.generic import NameObject, NullObject, TextStringObject
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
 
@@ -117,6 +119,25 @@ def test_run_metadata_present(tool, sample_pdf):
     assert out.metadata is not None
     assert out.metadata.title == "Test Doc"
     assert out.metadata.author == "tester"
+
+
+def test_metadata_resolves_indirect_strings_and_omits_pdf_null(tool, tmp_path):
+    path = tmp_path / "indirect.pdf"
+    writer = PdfWriter()
+    writer.add_blank_page(width=100, height=100)
+    writer.add_metadata({"/Author": "Direct author"})
+    writer._info[NameObject("/Title")] = writer._add_object(TextStringObject("Referenced title"))
+    writer._info[NameObject("/Subject")] = NullObject()
+    writer._info[NameObject("/Creator")] = writer._add_object(NullObject())
+    writer.write(path)
+
+    result = tool.run(PdfReaderToolInputSchema(source=str(path)))
+
+    assert result.error is None
+    assert result.metadata.title == "Referenced title"
+    assert result.metadata.author == "Direct author"
+    assert result.metadata.subject is None
+    assert result.metadata.creator is None
 
 
 def test_run_metadata_can_be_disabled(tool, sample_pdf):
