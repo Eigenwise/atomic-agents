@@ -1,5 +1,6 @@
 """What an agent on the default model sends to OpenAI, caught at the HTTP transport."""
 
+from collections.abc import Awaitable, Callable
 import json
 
 import httpx
@@ -9,6 +10,11 @@ import openai
 import pytest
 
 from atomic_agents import AgentConfig, AtomicAgent, BasicChatInputSchema, BasicChatOutputSchema
+
+
+type ChatAgent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema]
+
+QUESTION = BasicChatInputSchema(chat_message="hey")
 
 
 class ConfigWithItsOwnDefaultModel(AgentConfig):
@@ -25,13 +31,17 @@ class SentRequests:
         http_client = httpx.Client(transport=httpx.MockTransport(self._keep))
         return instructor.from_openai(openai.OpenAI(api_key="test", http_client=http_client, max_retries=0), mode=mode)
 
+    def async_client(self) -> instructor.AsyncInstructor:
+        http_client = httpx.AsyncClient(transport=httpx.MockTransport(self._keep))
+        return instructor.from_openai(openai.AsyncOpenAI(api_key="test", http_client=http_client, max_retries=0))
+
     def _keep(self, request: httpx.Request) -> httpx.Response:
         self.bodies.append(json.loads(request.content))
         return httpx.Response(400, json={"error": {"message": "kept"}})
 
-    def body_from(self, agent: AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema]) -> dict[str, object]:
+    def body_from(self, agent: ChatAgent) -> dict[str, object]:
         with pytest.raises(Exception, match="kept"):
-            agent.run(BasicChatInputSchema(chat_message="hey"))
+            agent.run(QUESTION)
         return self.bodies[-1]
 
 
@@ -40,7 +50,7 @@ def openai_endpoint() -> SentRequests:
     return SentRequests()
 
 
-def build_agent(config: AgentConfig) -> AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema]:
+def build_agent(config: AgentConfig) -> ChatAgent:
     return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](config)
 
 
@@ -48,6 +58,37 @@ def test_the_default_model_is_sent_with_reasoning_off(openai_endpoint: SentReque
     body = openai_endpoint.body_from(build_agent(AgentConfig(client=openai_endpoint.client())))
 
     assert (body["model"], body["reasoning_effort"]) == ("gpt-5.6-terra", "none")
+
+
+def test_streaming_is_sent_with_reasoning_off(openai_endpoint: SentRequests) -> None:
+    agent = build_agent(AgentConfig(client=openai_endpoint.client()))
+
+    with pytest.raises(Exception, match="kept"):
+        list(agent.run_stream(QUESTION))
+
+    assert openai_endpoint.bodies[-1]["reasoning_effort"] == "none"
+
+
+async def ask_async(agent: ChatAgent) -> None:
+    await agent.run_async(QUESTION)
+
+
+async def ask_async_streaming(agent: ChatAgent) -> None:
+    async for _ in agent.run_async_stream(QUESTION):
+        pass
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ask", [ask_async, ask_async_streaming])
+async def test_async_calls_are_sent_with_reasoning_off(
+    openai_endpoint: SentRequests, ask: Callable[[ChatAgent], Awaitable[None]]
+) -> None:
+    agent = build_agent(AgentConfig(client=openai_endpoint.async_client()))
+
+    with pytest.raises(Exception, match="kept"):
+        await ask(agent)
+
+    assert openai_endpoint.bodies[-1]["reasoning_effort"] == "none"
 
 
 def test_other_parameters_go_along_with_reasoning_off(openai_endpoint: SentRequests) -> None:
