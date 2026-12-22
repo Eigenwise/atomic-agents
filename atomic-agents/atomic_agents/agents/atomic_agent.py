@@ -68,6 +68,10 @@ def _is_instructor_hook(event: str) -> bool:
 # Instructor multimodal objects that can be lowered to a chat-format content part.
 _InstructorMedia = Union[Image, Audio, PDF]
 
+# AsyncInstructor subclasses Instructor[AsyncResponse], which a plain Instructor annotation rejects.
+# A union would accept it, but then sync code reading `config.client` no longer gets an Instructor.
+_InstructorClient = instructor.Instructor[Any]
+
 
 def model_from_chunks_patched(cls, json_chunks, **kwargs):
     kwargs.setdefault("strict", None)
@@ -117,7 +121,7 @@ class BasicChatOutputSchema(BaseIOSchema):
 
 
 class AgentConfig(BaseModel):
-    client: instructor.Instructor = Field(..., description="Client for interacting with the language model.")
+    client: _InstructorClient = Field(..., description="Client for interacting with the language model.")
     name: Optional[str] = Field(
         default=None,
         description=(
@@ -287,7 +291,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         self.history = self.initial_history.copy()
 
     @staticmethod
-    def _client_mode(client: instructor.Instructor) -> Optional[Mode]:
+    def _client_mode(client: _InstructorClient) -> Optional[Mode]:
         """
         The mode of an Instructor client, when it exposes one.
 
