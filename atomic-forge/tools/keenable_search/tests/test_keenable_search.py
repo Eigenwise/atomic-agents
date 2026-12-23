@@ -108,11 +108,7 @@ def test_keyed_uses_v1_search_and_api_key_header():
     FakeSession.recorded_calls = []
     FakeSession.responses = {
         "python": FakeResponse(
-            json_data={
-                "results": [
-                    {"title": "Python Docs", "url": "https://docs.python.org", "snippet": "Official docs."}
-                ]
-            }
+            json_data={"results": [{"title": "Python Docs", "url": "https://docs.python.org", "snippet": "Official docs."}]}
         )
     }
 
@@ -131,9 +127,7 @@ def test_keyed_uses_v1_search_and_api_key_header():
 def test_partial_failure_records_failure_and_keeps_other_results():
     FakeSession.recorded_calls = []
     FakeSession.responses = {
-        "good": FakeResponse(
-            json_data={"results": [{"title": "Good", "url": "https://example.com/good", "snippet": "OK"}]}
-        ),
+        "good": FakeResponse(json_data={"results": [{"title": "Good", "url": "https://example.com/good", "snippet": "OK"}]}),
         "bad": FakeResponse(status=429, reason="Too Many Requests", text_data="rate limit exceeded"),
     }
 
