@@ -689,3 +689,63 @@ class TestCreateModelFromSchema:
 
         assert "resource_name" not in model.model_fields
         assert "data" in model.model_fields
+
+
+class TestInlineNestedObjectSchema:
+    def test_inline_object_fields_are_validated_and_advertised(self):
+        schema = {
+            "type": "object",
+            "properties": {
+                "config": {
+                    "type": "object",
+                    "properties": {
+                        "retries": {"type": "integer", "minimum": 0},
+                        "host": {"type": "string"},
+                    },
+                    "required": ["retries"],
+                    "additionalProperties": False,
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {"name": {"type": "string"}},
+                        "required": ["name"],
+                    },
+                },
+            },
+            "required": ["config"],
+        }
+        model = SchemaTransformer.create_model_from_schema(schema, "InlineObjectInput", "configure")
+
+        assert model.model_validate({"tool_name": "configure", "config": {"retries": 2}}).config.retries == 2
+        emitted = model.model_json_schema()
+        config_schema = emitted["$defs"][emitted["properties"]["config"]["$ref"].rsplit("/", 1)[-1]]
+        assert config_schema["required"] == ["retries"]
+        assert config_schema["properties"]["retries"]["minimum"] == 0
+
+        for payload in [
+            {"tool_name": "configure", "config": {}},
+            {"tool_name": "configure", "config": {"retries": "many"}},
+            {"tool_name": "configure", "config": {"retries": -1}},
+            {"tool_name": "configure", "config": {"retries": 1}, "items": [{}]},
+        ]:
+            with pytest.raises(ValidationError):
+                model.model_validate(payload)
+
+    def test_properties_without_type_still_describe_an_object(self):
+        schema = {
+            "type": "object",
+            "properties": {
+                "config": {
+                    "properties": {"enabled": {"type": "boolean"}},
+                    "required": ["enabled"],
+                }
+            },
+            "required": ["config"],
+        }
+        model = SchemaTransformer.create_model_from_schema(schema, "UntypedObjectInput", "configure")
+
+        assert model.model_validate({"tool_name": "configure", "config": {"enabled": True}}).config.enabled is True
+        with pytest.raises(ValidationError):
+            model.model_validate({"tool_name": "configure", "config": {}})
