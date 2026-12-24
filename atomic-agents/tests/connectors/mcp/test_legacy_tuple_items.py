@@ -1,10 +1,11 @@
 """Draft-07 tuple validation: an array-form `items` with an optional `additionalItems`."""
 
 import json
+from typing import Union
 
 import pytest
 from jsonschema import Draft7Validator, Draft202012Validator
-from pydantic import ValidationError
+from pydantic import ValidationError, create_model
 
 from atomic_agents.connectors.mcp import MCPFactory, MCPToolDefinition, SchemaTransformer
 
@@ -174,3 +175,84 @@ def test_tool_with_open_legacy_tuple_argument_is_generated():
     assert json.loads(value.model_dump_json()) == {"point": [7, "east", 1.5], "tool_name": "select_range"}
     with pytest.raises(ValidationError):
         input_schema.model_validate({"point": [7, "east", "bad"], "tool_name": "select_range"})
+
+
+def reference_tuple_schema(spelling):
+    """An open tuple whose first position is a `$ref` into the document's own definitions."""
+    definitions_key = "$defs" if spelling == "2020-12" else "definitions"
+    position = {"$ref": f"#/{definitions_key}/Point"}
+    if spelling == "2020-12":
+        field_schema = {"type": "array", "prefixItems": [position, {"type": "string"}], "items": {"type": "number"}}
+    else:
+        field_schema = {
+            "type": "array",
+            "items": [position, {"type": "string"}],
+            "additionalItems": {"type": "number"},
+        }
+    return {
+        "type": "object",
+        "properties": {"point": field_schema},
+        "required": ["point"],
+        definitions_key: {"Point": {"type": "object", "properties": {"x": {"type": "integer"}}, "required": ["x"]}},
+    }
+
+
+@pytest.mark.parametrize("output", [False, True])
+@pytest.mark.parametrize("spelling", ["draft-07", "2020-12"])
+def test_open_tuple_with_reference_position_advertises_the_resolved_schema(output, spelling):
+    schema = reference_tuple_schema(spelling)
+    model = SchemaTransformer.create_model_from_schema(schema, "ReferencedLocation", "locate", is_output_schema=output)
+    payload = {"point": [{"x": 1}, "e", 1.5]}
+    if not output:
+        payload["tool_name"] = "locate"
+
+    assert json.loads(model.model_validate(payload).model_dump_json()) == payload
+
+    point_schema = model.model_json_schema()["properties"]["point"]
+    assert "$ref" not in json.dumps(point_schema)
+    assert point_schema["prefixItems"][0]["properties"]["x"]["type"] == "integer"
+    assert point_schema["items"] == {"type": "number"}
+
+
+@pytest.mark.parametrize("output", [False, True])
+@pytest.mark.parametrize("point", [[{"y": 1}, "e", 1.5], [{"x": "bad"}, "e", 1.5], [{"x": 1}, "e", "bad"]])
+def test_open_tuple_with_reference_position_still_checks_every_position(output, point):
+    schema = reference_tuple_schema("draft-07")
+    model = SchemaTransformer.create_model_from_schema(schema, "ReferencedLocation", "locate", is_output_schema=output)
+    payload = {"point": point}
+    if not output:
+        payload["tool_name"] = "locate"
+
+    assert not Draft7Validator(schema).is_valid(payload)
+    with pytest.raises(ValidationError):
+        model.model_validate(payload)
+
+
+def test_union_containing_an_open_tuple_reference_tool_builds():
+    referenced = SchemaTransformer.create_model_from_schema(reference_tuple_schema("draft-07"), "ReferencedLocation", "locate")
+    plain = SchemaTransformer.create_model_from_schema(
+        {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}, "Search", "search"
+    )
+    combined = create_model("Combined", request=(Union[referenced, plain], ...))
+
+    assert "anyOf" in json.dumps(combined.model_json_schema())
+
+
+def test_open_tuple_with_recursive_reference_builds_and_validates():
+    schema = {
+        "type": "object",
+        "properties": {
+            "chain": {
+                "type": "array",
+                "prefixItems": [{"$ref": "#/$defs/Node"}],
+                "items": {"type": "integer"},
+            }
+        },
+        "required": ["chain"],
+        "$defs": {"Node": {"type": "object", "properties": {"next": {"$ref": "#/$defs/Node"}}}},
+    }
+    model = SchemaTransformer.create_model_from_schema(schema, "Chain", "chain")
+    payload = {"tool_name": "chain", "chain": [{"next": {"next": {}}}, 1]}
+
+    assert json.loads(model.model_validate(payload).model_dump_json()) == payload
+    assert "$defs" not in json.dumps(model.model_json_schema()["properties"]["chain"])
