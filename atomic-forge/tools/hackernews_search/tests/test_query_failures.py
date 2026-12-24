@@ -10,9 +10,7 @@ from tool.hackernews_search import HackerNewsSearchTool, HackerNewsSearchToolCon
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "failure", ["http", "missing", "null", "array", "invalid_json", "comment_without_id", "bad_id"]
-)
+@pytest.mark.parametrize("failure", ["http", "missing", "null", "array", "invalid_json", "comment_without_id", "bad_id"])
 async def test_failed_query_is_preserved_alongside_successful_results(failure):
     async def respond(request):
         if request.query["query"] == "good":
