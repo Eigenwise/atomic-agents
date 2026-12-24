@@ -116,3 +116,61 @@ def test_tool_with_legacy_tuple_argument_is_generated():
     input_schema = tools[0].input_schema
     value = input_schema.model_validate({"point": [7, "east"], "tool_name": "select_range"})
     assert json.loads(value.model_dump_json()) == {"point": [7, "east"], "tool_name": "select_range"}
+
+
+@pytest.mark.parametrize("output", [False, True])
+@pytest.mark.parametrize("point", [[7, "east"], [7, "east", 1.5], [7, "east", 1.5, 2.5], [7], []])
+def test_open_legacy_tuple_with_additional_items_schema_accepts_prefix_and_typed_extras(output, point):
+    field_schema = legacy_tuple_schema(additionalItems={"type": "number"})
+    del field_schema["minItems"], field_schema["maxItems"]
+    schema, model = make_model(field_schema, output)
+    payload = {"point": point}
+    if not output:
+        payload["tool_name"] = "locate"
+
+    assert Draft7Validator(schema).is_valid(payload)
+    assert json.loads(model.model_validate(payload).model_dump_json()) == payload
+
+    emitted = model.model_json_schema()
+    assert Draft202012Validator(emitted).is_valid(payload)
+    assert emitted["properties"]["point"]["prefixItems"][0]["type"] == "integer"
+    assert emitted["properties"]["point"]["items"] == {"type": "number"}
+
+
+@pytest.mark.parametrize("output", [False, True])
+@pytest.mark.parametrize("point", [[7, "east", "bad"], [7, "east", 1.5, "bad"], ["invalid", "east"], [7, "west"]])
+def test_open_legacy_tuple_with_additional_items_schema_rejects_wrong_position_and_wrong_extra(output, point):
+    field_schema = legacy_tuple_schema(additionalItems={"type": "number"})
+    del field_schema["minItems"], field_schema["maxItems"]
+    schema, model = make_model(field_schema, output)
+    payload = {"point": point}
+    if not output:
+        payload["tool_name"] = "locate"
+
+    assert not Draft7Validator(schema).is_valid(payload)
+    with pytest.raises(ValidationError):
+        model.model_validate(payload)
+
+
+def test_tool_with_open_legacy_tuple_argument_is_generated():
+    field_schema = legacy_tuple_schema(additionalItems={"type": "number"})
+    del field_schema["minItems"], field_schema["maxItems"]
+    definition = MCPToolDefinition(
+        name="select_range",
+        description="Select a range",
+        input_schema={
+            "type": "object",
+            "properties": {"point": field_schema},
+            "required": ["point"],
+        },
+    )
+    factory = MCPFactory(mcp_endpoint="http://example.invalid/mcp")
+
+    tools = factory._create_tool_classes([definition])
+
+    assert [tool.mcp_tool_name for tool in tools] == ["select_range"]
+    input_schema = tools[0].input_schema
+    value = input_schema.model_validate({"point": [7, "east", 1.5], "tool_name": "select_range"})
+    assert json.loads(value.model_dump_json()) == {"point": [7, "east", 1.5], "tool_name": "select_range"}
+    with pytest.raises(ValidationError):
+        input_schema.model_validate({"point": [7, "east", "bad"], "tool_name": "select_range"})
