@@ -393,6 +393,26 @@ class TestCreateModelFromSchema:
         with pytest.raises(ValidationError):
             model.model_validate({"tool_name": "count_items", "count": "invalid"})
 
+    def test_single_member_allof_resolves_reference(self) -> None:
+        # Pydantic v1 wraps the $ref of a described or defaulted model field in allOf.
+        schema = {
+            "type": "object",
+            "properties": {
+                "address": {"title": "Address", "description": "Where to ship", "allOf": [{"$ref": "#/definitions/Address"}]}
+            },
+            "required": ["address"],
+            "definitions": {"Address": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}},
+        }
+        model = SchemaTransformer.create_model_from_schema(schema, "ShipInput", "ship")
+
+        instance = model.model_validate({"tool_name": "ship", "address": {"city": "Ghent"}})
+        assert instance.model_dump()["address"] == {"city": "Ghent"}
+        assert "city" in model.model_json_schema()["$defs"]["Address"]["properties"]
+        assert model.model_fields["address"].description == "Where to ship"
+        with pytest.raises(ValidationError) as error:
+            model.model_validate({"tool_name": "ship", "address": {}})
+        assert error.value.errors()[0]["loc"] == ("address", "city")
+
     @pytest.mark.parametrize("definitions_key", ["$defs", "definitions"])
     @pytest.mark.parametrize(
         "name, reference_token",

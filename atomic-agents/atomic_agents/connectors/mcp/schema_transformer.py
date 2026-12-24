@@ -287,6 +287,9 @@ class SchemaTransformer:
                     python_type = union_types[0]
                 else:
                     python_type = Union[tuple(union_types)]
+        # A single-member allOf is that member; Pydantic v1 wraps a described $ref this way.
+        elif isinstance(prop_schema.get("allOf"), list) and len(prop_schema["allOf"]) == 1:
+            python_type, _ = SchemaTransformer.json_to_pydantic_field(prop_schema["allOf"][0], True, root_schema, model_cache)
         # A JSON Schema type array is a union of its listed types.
         elif isinstance(prop_schema.get("type"), list):
             union_types = [
