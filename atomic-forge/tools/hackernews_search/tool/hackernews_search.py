@@ -117,13 +117,16 @@ class HackerNewsSearchTool(BaseTool[HackerNewsSearchToolInputSchema, HackerNewsS
 
     @classmethod
     def _to_item(cls, hit: dict, query: str) -> HackerNewsItem:
-        object_id = str(hit.get("objectID") or hit.get("story_id") or "")
+        # A comment's story_id points to the enclosing submission, not the comment.
+        object_id = str(hit.get("objectID", ""))
+        if not object_id.isascii() or not object_id.isdecimal() or not object_id.strip("0"):
+            raise ValueError("HN search returned a hit without a valid item ID")
         return HackerNewsItem(
             query=query,
             object_id=object_id,
             title=hit.get("title") or hit.get("story_title"),
             url=hit.get("url") or hit.get("story_url"),
-            hn_url=f"{cls.HN_ITEM_BASE}{object_id}" if object_id else "https://news.ycombinator.com/",
+            hn_url=f"{cls.HN_ITEM_BASE}{object_id}",
             author=hit.get("author"),
             points=hit.get("points"),
             num_comments=hit.get("num_comments"),

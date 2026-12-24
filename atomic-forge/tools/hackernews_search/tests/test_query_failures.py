@@ -10,11 +10,17 @@ from tool.hackernews_search import HackerNewsSearchTool, HackerNewsSearchToolCon
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failure", ["http", "missing", "null", "array", "invalid_json"])
+@pytest.mark.parametrize(
+    "failure", ["http", "missing", "null", "array", "invalid_json", "comment_without_id", "bad_id"]
+)
 async def test_failed_query_is_preserved_alongside_successful_results(failure):
     async def respond(request):
         if request.query["query"] == "good":
             return web.json_response({"hits": [{"objectID": "123", "title": "Result"}]})
+        if failure == "comment_without_id":
+            return web.json_response({"hits": [{"story_id": 123, "comment_text": "Reply", "parent_id": 122}]})
+        if failure == "bad_id":
+            return web.json_response({"hits": [{"objectID": "123&other=1"}]})
         if failure == "http":
             return web.json_response({"message": "rate limited"}, status=429)
         if failure == "invalid_json":
