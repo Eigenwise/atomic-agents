@@ -177,6 +177,20 @@ def test_tool_with_open_legacy_tuple_argument_is_generated():
         input_schema.model_validate({"point": [7, "east", "bad"], "tool_name": "select_range"})
 
 
+def resolve_ref(document, node):
+    """Follow local `$ref` pointers in an emitted schema until a concrete schema is reached."""
+    seen = set()
+    while isinstance(node, dict) and "$ref" in node:
+        ref = node["$ref"]
+        assert ref not in seen, ref
+        seen.add(ref)
+        target = document
+        for token in ref.lstrip("#/").split("/"):
+            target = target[token]
+        node = target
+    return node
+
+
 def reference_tuple_schema(spelling):
     """An open tuple whose first position is a `$ref` into the document's own definitions."""
     definitions_key = "$defs" if spelling == "2020-12" else "definitions"
@@ -208,10 +222,15 @@ def test_open_tuple_with_reference_position_advertises_the_resolved_schema(outpu
 
     assert json.loads(model.model_validate(payload).model_dump_json()) == payload
 
-    point_schema = model.model_json_schema()["properties"]["point"]
-    assert "$ref" not in json.dumps(point_schema)
-    assert point_schema["prefixItems"][0]["properties"]["x"]["type"] == "integer"
+    emitted = model.model_json_schema()
+    point_schema = emitted["properties"]["point"]
+    position_schema = resolve_ref(emitted, point_schema["prefixItems"][0])
+    assert position_schema["properties"]["x"]["type"] == "integer"
     assert point_schema["items"] == {"type": "number"}
+
+    advertised = Draft202012Validator(emitted)
+    assert advertised.is_valid(payload)
+    assert not advertised.is_valid({**payload, "point": [{"y": 1}, "e", 1.5]})
 
 
 @pytest.mark.parametrize("output", [False, True])
@@ -255,4 +274,34 @@ def test_open_tuple_with_recursive_reference_builds_and_validates():
     payload = {"tool_name": "chain", "chain": [{"next": {"next": {}}}, 1]}
 
     assert json.loads(model.model_validate(payload).model_dump_json()) == payload
-    assert "$defs" not in json.dumps(model.model_json_schema()["properties"]["chain"])
+
+    emitted = model.model_json_schema()
+    assert emitted["properties"]["chain"]["prefixItems"][0] == {"$ref": "#/$defs/Node"}
+    assert "Node" in emitted["$defs"]
+    advertised = Draft202012Validator(emitted)
+    assert advertised.is_valid(payload)
+    assert not advertised.is_valid({"tool_name": "chain", "chain": [{"next": 3}, 1]})
+    assert not advertised.is_valid({"tool_name": "chain", "chain": [{"next": {}}, "bad"]})
+
+
+def test_open_tuple_with_shared_definitions_advertises_them_once():
+    definitions = {
+        f"T{level}": {
+            "type": "object",
+            "properties": {f"f{index}": {"$ref": f"#/$defs/T{level + 1}"} for index in range(8)},
+        }
+        for level in range(5)
+    }
+    definitions["T5"] = {"type": "string"}
+    schema = {
+        "type": "object",
+        "properties": {"point": {"type": "array", "prefixItems": [{"$ref": "#/$defs/T0"}], "items": {"type": "number"}}},
+        "required": ["point"],
+        "$defs": definitions,
+    }
+    model = SchemaTransformer.create_model_from_schema(schema, "Nested", "nested")
+
+    emitted = json.dumps(model.model_json_schema())
+    assert len(emitted) < 20000
+    for level in range(5):
+        assert emitted.count(f'"T{level}": {{') == 1
