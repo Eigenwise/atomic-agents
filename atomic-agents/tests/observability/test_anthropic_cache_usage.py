@@ -2,7 +2,6 @@
 
 from types import SimpleNamespace
 
-import httpx
 import instructor
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
@@ -78,6 +77,7 @@ def exporter():
 @pytest.mark.parametrize("retry", [False, True])
 async def test_real_anthropic_transport_records_per_attempt_and_total_cache_usage(exporter, asynchronous, retry):
     anthropic = pytest.importorskip("anthropic")
+    httpx2 = pytest.importorskip("httpx2")
     counts = [(10, 100, 50, 4), (20, 200, 0, 5)] if retry else [(10, 100, 50, 4)]
     requests = []
 
@@ -87,7 +87,7 @@ async def test_real_anthropic_transport_records_per_attempt_and_total_cache_usag
         requests.append(request)
         uncached, read, write, output = counts[number]
         answer = {"invalid": "retry"} if retry and number == 0 else "42"
-        return httpx.Response(
+        return httpx2.Response(
             200,
             json={
                 "id": "msg_test",
@@ -107,9 +107,9 @@ async def test_real_anthropic_transport_records_per_attempt_and_total_cache_usag
         )
 
     if asynchronous:
-        sdk = anthropic.AsyncAnthropic(api_key="test", http_client=httpx.AsyncClient(transport=httpx.MockTransport(respond)))
+        sdk = anthropic.AsyncAnthropic(api_key="test", http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(respond)))
     else:
-        sdk = anthropic.Anthropic(api_key="test", http_client=httpx.Client(transport=httpx.MockTransport(respond)))
+        sdk = anthropic.Anthropic(api_key="test", http_client=httpx2.Client(transport=httpx2.MockTransport(respond)))
     client = instructor.from_anthropic(sdk, mode=instructor.Mode.ANTHROPIC_TOOLS)
     agent = AtomicAgent[Question, Answer](
         AgentConfig(client=client, model="test-model", model_api_parameters={"max_tokens": 64, "max_retries": 2})

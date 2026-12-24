@@ -124,6 +124,7 @@ agent = AtomicAgent[BasicChatInputSchema, CustomOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
+        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=system_prompt_generator,
         history=ChatHistory(),
     )
@@ -231,6 +232,7 @@ query_agent = AtomicAgent[QueryAgentInputSchema, SearXNGSearchTool.input_schema]
     config=AgentConfig(
         client=instructor.from_openai(openai.OpenAI()),
         model="gpt-5.6-terra",
+        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=SystemPromptGenerator(
             background=[
                 "You are an intelligent query generation expert.",
@@ -291,6 +293,7 @@ In addition to the quickstart examples, we have more complex examples demonstrat
 - [Phoenix Tracing](/atomic-examples/phoenix-tracing/README.md): Traces agents and tools in Arize Phoenix with the OpenTelemetry instrumentor (`pip install "atomic-agents[phoenix]"`).
 - [Basic Multimodal](/atomic-examples/basic-multimodal/README.md): Demonstrates how to analyze images with text, focusing on extracting structured information from nutrition labels using GPT-4 Vision capabilities.
 - [Deep Research](/atomic-examples/deep-research/README.md): An advanced example showing how to perform deep research tasks.
+- [Decision Routing](/atomic-examples/decision-routing/README.md): A support desk where one decision picks the team, rates urgency and frustration, and code chooses the next step from the probabilities.
 - [Orchestration Agent](/atomic-examples/orchestration-agent/README.md): Shows how to create an Orchestrator Agent that intelligently decides between using different tools (search or calculator) based on user input.
 - [RAG Chatbot](/atomic-examples/rag-chatbot/README.md): A chatbot implementation using Retrieval-Augmented Generation (RAG) to provide context-aware responses.
 - [Web Search Agent](/atomic-examples/web-search-agent/README.md): An intelligent agent that performs web searches and answers questions based on the results.

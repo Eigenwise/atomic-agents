@@ -1,5 +1,5 @@
 import instructor
-from instructor import Mode
+from instructor import Mode, Provider
 from instructor.processing.multimodal import Image, Audio, PDF
 from pydantic import BaseModel, Field
 from typing import Optional, Type, Generator, AsyncGenerator, Dict, List, Callable, Union, Any
@@ -49,8 +49,13 @@ _TOOL_MODES = frozenset(
         Mode.FIREWORKS_TOOLS,
         Mode.WRITER_TOOLS,
         Mode.BEDROCK_TOOLS,
+        Mode.AZURE_TOOLS,
+        Mode.MINIMAX_TOOLS,
+        Mode.SARVAM_TOOLS,
     }
 )
+
+_DEFAULT_MODEL = "gpt-5.6-terra"
 
 # Events emitted by AtomicAgent itself, not accepted by Instructor's hook registry.
 _LOCAL_HOOK_EVENTS = frozenset({"token:counted"})
@@ -62,6 +67,10 @@ def _is_instructor_hook(event: str) -> bool:
 
 # Instructor multimodal objects that can be lowered to a chat-format content part.
 _InstructorMedia = Union[Image, Audio, PDF]
+
+# AsyncInstructor subclasses Instructor[AsyncResponse], which a plain Instructor annotation rejects.
+# A union would accept it, but then sync code reading `config.client` no longer gets an Instructor.
+_InstructorClient = instructor.Instructor[Any]
 
 
 def model_from_chunks_patched(cls, json_chunks, **kwargs):
@@ -112,14 +121,21 @@ class BasicChatOutputSchema(BaseIOSchema):
 
 
 class AgentConfig(BaseModel):
-    client: instructor.Instructor = Field(..., description="Client for interacting with the language model.")
+    client: _InstructorClient = Field(..., description="Client for interacting with the language model.")
     name: Optional[str] = Field(
         default=None,
         description=(
             "Stable name for this agent in logs and traces, for example the role it plays. Defaults to the class name."
         ),
     )
-    model: str = Field(default="gpt-5.6-terra", description="The model to use for generating responses.")
+    model: str = Field(
+        default=_DEFAULT_MODEL,
+        description=(
+            "The model to use for generating responses. When left out, an OpenAI client in TOOLS mode also sends "
+            "reasoning_effort='none', unless model_api_parameters sets it: OpenAI refuses the default model's tool "
+            "calls on Chat Completions otherwise."
+        ),
+    )
     history: Optional[BaseChatHistory] = Field(default=None, description="History component for storing chat history.")
     system_prompt_generator: Optional[BaseSystemPromptGenerator] = Field(
         default=None,
@@ -237,6 +253,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         self.name = config.name
         self.client = config.client
         self.model = config.model
+        self._model_was_left_out = "model" not in config.model_fields_set
         self.history = config.history if config.history is not None else ChatHistory()
         self.system_prompt_generator = config.system_prompt_generator or SystemPromptGenerator()
         self.system_role = config.system_role
@@ -274,7 +291,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         self.history = self.initial_history.copy()
 
     @staticmethod
-    def _client_mode(client: instructor.Instructor) -> Optional[Mode]:
+    def _client_mode(client: _InstructorClient) -> Optional[Mode]:
         """
         The mode of an Instructor client, when it exposes one.
 
@@ -470,7 +487,25 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """
         completion_kwargs = dict(self.model_api_parameters)
         completion_kwargs.setdefault("strict", None)
+        if self._default_model_needs_reasoning_off():
+            completion_kwargs.setdefault("reasoning_effort", "none")
         return completion_kwargs
+
+    def _default_model_needs_reasoning_off(self) -> bool:
+        """
+        Whether this call would be refused by OpenAI unless reasoning is off.
+
+        Since GPT-5.4, Chat Completions takes function tools only with
+        `reasoning_effort="none"`. That is settled here for the model this framework
+        picks; a caller who names a model also picks its parameters.
+        See https://developers.openai.com/api/docs/guides/migrate-to-responses
+        """
+        return (
+            self._model_was_left_out
+            and self.model == _DEFAULT_MODEL
+            and self._client_mode(self.client) is Mode.TOOLS
+            and getattr(self.client, "provider", None) is Provider.OPENAI
+        )
 
     def _build_tools_definition(self) -> Optional[List[Dict[str, Any]]]:
         """
@@ -1110,11 +1145,11 @@ if __name__ == "__main__":
         """
         if streaming:
             client = instructor.from_openai(AsyncOpenAI())
-            config = AgentConfig(client=client, model="gpt-5.6-terra")
+            config = AgentConfig(client=client)
             agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](config)
         else:
             client = instructor.from_openai(OpenAI())
-            config = AgentConfig(client=client, model="gpt-5.6-terra")
+            config = AgentConfig(client=client)
             agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](config)
 
         # Display agent information before starting the chat

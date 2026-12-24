@@ -2,7 +2,7 @@
 
 import logging
 from dataclasses import replace
-from typing import TYPE_CHECKING, Callable, Optional, Type
+from typing import TYPE_CHECKING, Callable, Mapping, Optional, Type
 
 from opentelemetry import trace as trace_api
 from opentelemetry.trace import Tracer
@@ -10,9 +10,10 @@ from opentelemetry.util.types import AttributeValue
 
 from atomic_agents import __version__
 from atomic_agents.agents.atomic_agent import AtomicAgent
+from atomic_agents.agents.atomic_decision import AtomicDecision
 from atomic_agents.base.base_tool import BaseTool
 
-from . import agent_spans, llm_attempt_spans, span_attributes, tool_spans
+from . import agent_spans, decision_spans, llm_attempt_spans, span_attributes, tool_spans
 from .tracing_config import PayloadVisibility, TracingConfig
 
 if TYPE_CHECKING:
@@ -70,7 +71,8 @@ def install(
     tracer = trace_api.get_tracer(TRACER_NAME, __version__, tracer_provider)
     original_init_subclass = BaseTool.__dict__["__init_subclass__"]
     _installation = _Installation(tracer, tracer_provider, config, original_init_subclass, context_attributes)
-    _instrument_agent_class()
+    _instrument_methods(AtomicAgent, agent_spans._AGENT_WRAPPERS)
+    _instrument_methods(AtomicDecision, decision_spans._DECISION_WRAPPERS)
     tool_spans._instrument_existing_tool_classes()
     tool_spans._hook_future_tool_classes(original_init_subclass)
 
@@ -84,6 +86,8 @@ def uninstall() -> None:
         tool_spans._restore_tool_class(tool_class)
     for method_name in agent_spans._AGENT_WRAPPERS:
         _restore_method(AtomicAgent, method_name)
+    for method_name in decision_spans._DECISION_WRAPPERS:
+        _restore_method(AtomicDecision, method_name)
     llm_attempt_spans.unregister_clients()
     _installation = None
 
@@ -106,11 +110,11 @@ def _replace_installation(
     )
 
 
-def _instrument_agent_class() -> None:
-    for method_name, wrap in agent_spans._AGENT_WRAPPERS.items():
-        original = AtomicAgent.__dict__[method_name]
+def _instrument_methods(owner: Type, wrappers: Mapping[str, Callable[[Callable], Callable]]) -> None:
+    for method_name, wrap in wrappers.items():
+        original = owner.__dict__[method_name]
         if not getattr(original, TRACED_MARKER, False):
-            setattr(AtomicAgent, method_name, _mark_traced(wrap(original), original, False))
+            setattr(owner, method_name, _mark_traced(wrap(original), original, False))
 
 
 def _mark_traced(wrapper: Callable, original: Callable, inherited: bool) -> Callable:

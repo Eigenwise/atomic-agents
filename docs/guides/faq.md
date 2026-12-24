@@ -84,6 +84,7 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
+        model_api_parameters={"reasoning_effort": "none"},
         history=ChatHistory()
     )
 )
@@ -178,6 +179,7 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
+        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=system_prompt
     )
 )
@@ -198,6 +200,7 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
+        model_api_parameters={"reasoning_effort": "none"},
         history=history
     )
 )
@@ -241,7 +244,7 @@ class CustomOutputSchema(BaseIOSchema):
 
 # Use with agent
 agent = AtomicAgent[CustomInputSchema, CustomOutputSchema](
-    config=AgentConfig(client=client, model="gpt-5.6-terra")
+    config=AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"})
 )
 
 response = agent.run(CustomInputSchema(question="What is Python?"))
@@ -390,6 +393,7 @@ async def main():
         config=AgentConfig(
             client=client,
             model="gpt-5.6-terra",
+            model_api_parameters={"reasoning_effort": "none"},
             history=ChatHistory()
         )
     )
@@ -463,6 +467,28 @@ except ValidationError as e:
     for error in e.errors():
         print(f"  {error['loc']}: {error['msg']}")
 ```
+
+### Why does OpenAI refuse my agent with an error about reasoning effort?
+
+The error is a 400 that says function tools conflict with the default (or the requested) `reasoning_effort` in Chat
+Completions. Instructor sends your output schema as a tool, and since GPT-5.4 OpenAI's Chat Completions API only takes
+tools when reasoning is off ([OpenAI's guide](https://developers.openai.com/api/docs/guides/migrate-to-responses)).
+Turn it off:
+
+```python
+config = AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"})
+```
+
+An agent that leaves `model` out gets this setting along with the default model.
+
+To let the model reason, use OpenAI's Responses API instead. GPT-6 Astra and GPT-6.1 Sol take tools only there:
+
+```python
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.RESPONSES_TOOLS)
+config = AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning": {"effort": "low"}})
+```
+
+`gpt-5.6-terra` also refuses `max_tokens` on Chat Completions. The setting is called `max_completion_tokens` there.
 
 ### How do I handle API rate limits?
 
@@ -561,7 +587,7 @@ agent = BaseAgent(BaseAgentConfig(
 
 # New
 agent = AtomicAgent[MyInput, MyOutput](
-    AgentConfig(client=client, model="gpt-5.6-terra")
+    AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"})
 )
 ```
 
