@@ -92,6 +92,37 @@ def _constrained_value_type(python_type: Type, json_type: str, prop_schema: Dict
     return python_type
 
 
+def _inline_local_refs(node: Any, root_schema: Dict[str, Any], resolving: frozenset = frozenset()) -> Any:
+    """Copy a schema with its local ``$ref``s replaced by the schemas they point at.
+
+    Pydantic resolves a ``$ref`` in an advertised schema against the model root, where a
+    definition carried by a single field is not registered, so a reference has to be
+    inlined before that schema is advertised. A reference that recurs while it is being
+    inlined is left open: validation still applies the real schema, and only the
+    advertised schema is wider for that position.
+    """
+    if isinstance(node, dict):
+        ref = node.get("$ref")
+        if isinstance(ref, str) and ref.startswith("#"):
+            if ref in resolving:
+                return {}
+            resource = Resource.from_contents(root_schema, default_specification=DRAFT202012)
+            try:
+                target = Registry().resolver_with_root(resource).lookup(ref).contents
+            except Unresolvable:
+                logger.warning(f"Could not resolve $ref {ref} while advertising a tuple schema")
+                return {}
+            inlined = _inline_local_refs(target, root_schema, resolving | {ref})
+            siblings = {key: value for key, value in node.items() if key != "$ref"}
+            if siblings and isinstance(inlined, dict):
+                inlined = {**inlined, **_inline_local_refs(siblings, root_schema, resolving)}
+            return inlined
+        return {key: _inline_local_refs(value, root_schema, resolving) for key, value in node.items()}
+    if isinstance(node, list):
+        return [_inline_local_refs(item, root_schema, resolving) for item in node]
+    return node
+
+
 def _open_tuple_type(
     prefix_items: List[Any],
     items_schema: Dict[str, Any],
@@ -106,17 +137,19 @@ def _open_tuple_type(
     lets the tail schema decide for the whole array. Validate the value against the
     normalized 2020-12 schema instead, and advertise that same schema.
     """
-    tuple_schema: Dict[str, Any] = {"type": "array", "prefixItems": list(prefix_items), "items": items_schema}
+    array_schema: Dict[str, Any] = {"type": "array", "prefixItems": list(prefix_items), "items": items_schema}
     for keyword in ("minItems", "maxItems"):
         if keyword in prop_schema:
-            tuple_schema[keyword] = prop_schema[keyword]
+            array_schema[keyword] = prop_schema[keyword]
+
     # Position schemas may reference the root document, so carry its definition blocks.
+    validator_schema: Dict[str, Any] = dict(array_schema)
     for definitions_key in ("$defs", "definitions"):
         if definitions_key in root_schema:
-            tuple_schema[definitions_key] = root_schema[definitions_key]
+            validator_schema[definitions_key] = root_schema[definitions_key]
 
     # Bind local references to this document and never retrieve remote schemas.
-    validator = _ScalarChoiceValidator(root_schema, registry=Registry()).evolve(schema=tuple_schema)
+    validator = _ScalarChoiceValidator(root_schema, registry=Registry()).evolve(schema=validator_schema)
 
     def validate_open_tuple(value: Any) -> Any:
         errors = sorted(validator.iter_errors(value), key=lambda error: list(error.path))
@@ -124,7 +157,9 @@ def _open_tuple_type(
             raise ValueError(errors[0].message)
         return value
 
-    return Annotated[List[Any], BeforeValidator(validate_open_tuple), WithJsonSchema(tuple_schema)]
+    return Annotated[
+        List[Any], BeforeValidator(validate_open_tuple), WithJsonSchema(_inline_local_refs(array_schema, root_schema))
+    ]
 
 
 class SchemaTransformer:
