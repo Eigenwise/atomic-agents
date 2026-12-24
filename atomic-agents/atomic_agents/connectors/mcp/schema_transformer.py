@@ -126,6 +126,7 @@ def _open_tuple_type(
 
     return Annotated[List[Any], BeforeValidator(validate_open_tuple), WithJsonSchema(tuple_schema)]
 
+
 class SchemaTransformer:
     """Class for transforming JSON schemas to Pydantic models."""
 
@@ -373,8 +374,6 @@ class SchemaTransformer:
                     else:
                         item_type, _ = SchemaTransformer.json_to_pydantic_field(items_schema, True, root_schema, model_cache)
                         python_type = List[item_type]
-
-
                 elif json_type == "object":
                     python_type = Dict[str, Any]
                     value_schema = prop_schema.get("additionalProperties", {})
