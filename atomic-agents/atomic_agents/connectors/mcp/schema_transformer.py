@@ -92,6 +92,40 @@ def _constrained_value_type(python_type: Type, json_type: str, prop_schema: Dict
     return python_type
 
 
+def _open_tuple_type(
+    prefix_items: List[Any],
+    items_schema: Dict[str, Any],
+    prop_schema: Dict[str, Any],
+    root_schema: Dict[str, Any],
+) -> Type:
+    """Pydantic type for a tuple that types its positions and still accepts further items.
+
+    Draft-07 spells this as an array-form ``items`` plus ``additionalItems``, 2020-12 as
+    ``prefixItems`` plus ``items``. A fixed ``Tuple`` cannot express it, because the array
+    may stop before the last position, and a plain ``List`` drops every position type and
+    lets the tail schema decide for the whole array. Validate the value against the
+    normalized 2020-12 schema instead, and advertise that same schema.
+    """
+    tuple_schema: Dict[str, Any] = {"type": "array", "prefixItems": list(prefix_items), "items": items_schema}
+    for keyword in ("minItems", "maxItems"):
+        if keyword in prop_schema:
+            tuple_schema[keyword] = prop_schema[keyword]
+    # Position schemas may reference the root document, so carry its definition blocks.
+    for definitions_key in ("$defs", "definitions"):
+        if definitions_key in root_schema:
+            tuple_schema[definitions_key] = root_schema[definitions_key]
+
+    # Bind local references to this document and never retrieve remote schemas.
+    validator = _ScalarChoiceValidator(root_schema, registry=Registry()).evolve(schema=tuple_schema)
+
+    def validate_open_tuple(value: Any) -> Any:
+        errors = sorted(validator.iter_errors(value), key=lambda error: list(error.path))
+        if errors:
+            raise ValueError(errors[0].message)
+        return value
+
+    return Annotated[List[Any], BeforeValidator(validate_open_tuple), WithJsonSchema(tuple_schema)]
+
 class SchemaTransformer:
     """Class for transforming JSON schemas to Pydantic models."""
 
@@ -332,9 +366,14 @@ class SchemaTransformer:
                             for item in prefix_items
                         ]
                         python_type = Annotated[List[Union[tuple(item_types)]], Field(max_length=len(prefix_items))]
+                    elif isinstance(prefix_items, list) and prefix_items and isinstance(items_schema, dict):
+                        # An open tuple: the prefix keeps its per-position types and
+                        # `items`/`additionalItems` applies to the items after it.
+                        python_type = _open_tuple_type(prefix_items, items_schema, prop_schema, root_schema)
                     else:
                         item_type, _ = SchemaTransformer.json_to_pydantic_field(items_schema, True, root_schema, model_cache)
                         python_type = List[item_type]
+
 
                 elif json_type == "object":
                     python_type = Dict[str, Any]
