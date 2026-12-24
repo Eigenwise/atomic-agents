@@ -92,35 +92,26 @@ def _constrained_value_type(python_type: Type, json_type: str, prop_schema: Dict
     return python_type
 
 
-def _inline_local_refs(node: Any, root_schema: Dict[str, Any], resolving: frozenset = frozenset()) -> Any:
-    """Copy a schema with its local ``$ref``s replaced by the schemas they point at.
+class _OpenTupleSchema:
+    """Advertise an open tuple's positions and tail through Pydantic's schema handler.
 
-    Pydantic resolves a ``$ref`` in an advertised schema against the model root, where a
-    definition carried by a single field is not registered, so a reference has to be
-    inlined before that schema is advertised. A reference that recurs while it is being
-    inlined is left open: validation still applies the real schema, and only the
-    advertised schema is wider for that position.
+    Building the schema through the handler keeps a shared definition shared: Pydantic
+    registers it once in the model's definitions and every use stays a ``$ref``. Inlining
+    the definitions instead would copy them at every reference, which grows exponentially
+    for nested definitions and turns a recursive position into an open schema.
     """
-    if isinstance(node, dict):
-        ref = node.get("$ref")
-        if isinstance(ref, str) and ref.startswith("#"):
-            if ref in resolving:
-                return {}
-            resource = Resource.from_contents(root_schema, default_specification=DRAFT202012)
-            try:
-                target = Registry().resolver_with_root(resource).lookup(ref).contents
-            except Unresolvable:
-                logger.warning(f"Could not resolve $ref {ref} while advertising a tuple schema")
-                return {}
-            inlined = _inline_local_refs(target, root_schema, resolving | {ref})
-            siblings = {key: value for key, value in node.items() if key != "$ref"}
-            if siblings and isinstance(inlined, dict):
-                inlined = {**inlined, **_inline_local_refs(siblings, root_schema, resolving)}
-            return inlined
-        return {key: _inline_local_refs(value, root_schema, resolving) for key, value in node.items()}
-    if isinstance(node, list):
-        return [_inline_local_refs(item, root_schema, resolving) for item in node]
-    return node
+
+    def __init__(self, array_schema: Dict[str, Any], prefix_types: List[Any], items_type: Any) -> None:
+        self.array_schema = array_schema
+        self.prefix_types = prefix_types
+        self.items_type = items_type
+
+    def __get_pydantic_json_schema__(self, core_schema: Any, handler: Any) -> Dict[str, Any]:
+        return {
+            **self.array_schema,
+            "prefixItems": [handler(TypeAdapter(item).core_schema) for item in self.prefix_types],
+            "items": handler(TypeAdapter(self.items_type).core_schema),
+        }
 
 
 def _open_tuple_type(
@@ -128,6 +119,8 @@ def _open_tuple_type(
     items_schema: Dict[str, Any],
     prop_schema: Dict[str, Any],
     root_schema: Dict[str, Any],
+    prefix_types: List[Any],
+    items_type: Any,
 ) -> Type:
     """Pydantic type for a tuple that types its positions and still accepts further items.
 
@@ -137,13 +130,13 @@ def _open_tuple_type(
     lets the tail schema decide for the whole array. Validate the value against the
     normalized 2020-12 schema instead, and advertise that same schema.
     """
-    array_schema: Dict[str, Any] = {"type": "array", "prefixItems": list(prefix_items), "items": items_schema}
+    array_schema: Dict[str, Any] = {"type": "array"}
     for keyword in ("minItems", "maxItems"):
         if keyword in prop_schema:
             array_schema[keyword] = prop_schema[keyword]
 
     # Position schemas may reference the root document, so carry its definition blocks.
-    validator_schema: Dict[str, Any] = dict(array_schema)
+    validator_schema: Dict[str, Any] = {"type": "array", "prefixItems": list(prefix_items), "items": items_schema}
     for definitions_key in ("$defs", "definitions"):
         if definitions_key in root_schema:
             validator_schema[definitions_key] = root_schema[definitions_key]
@@ -158,7 +151,9 @@ def _open_tuple_type(
         return value
 
     return Annotated[
-        List[Any], BeforeValidator(validate_open_tuple), WithJsonSchema(_inline_local_refs(array_schema, root_schema))
+        List[Any],
+        BeforeValidator(validate_open_tuple),
+        _OpenTupleSchema(array_schema, prefix_types, items_type),
     ]
 
 
@@ -405,7 +400,14 @@ class SchemaTransformer:
                     elif isinstance(prefix_items, list) and prefix_items and isinstance(items_schema, dict):
                         # An open tuple: the prefix keeps its per-position types and
                         # `items`/`additionalItems` applies to the items after it.
-                        python_type = _open_tuple_type(prefix_items, items_schema, prop_schema, root_schema)
+                        prefix_types = [
+                            SchemaTransformer.json_to_pydantic_field(item, True, root_schema, model_cache)[0]
+                            for item in prefix_items
+                        ]
+                        items_type, _ = SchemaTransformer.json_to_pydantic_field(items_schema, True, root_schema, model_cache)
+                        python_type = _open_tuple_type(
+                            prefix_items, items_schema, prop_schema, root_schema, prefix_types, items_type
+                        )
                     else:
                         item_type, _ = SchemaTransformer.json_to_pydantic_field(items_schema, True, root_schema, model_cache)
                         python_type = List[item_type]
