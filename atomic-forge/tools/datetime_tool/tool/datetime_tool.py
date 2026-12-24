@@ -204,11 +204,12 @@ class DateTimeTool(BaseTool[DateTimeToolInputSchema, DateTimeToolOutputSchema]):
             if params.operation == "diff":
                 if not params.input or not params.input_2:
                     raise ValueError("'diff' operation requires `input` and `input_2`.")
-                # Subtract in UTC: Python subtracts datetimes that share a tzinfo by wall clock,
-                # which ignores a DST change between them.
-                a = self._parse(params.input, params.timezone).astimezone(timezone.utc)
-                b = self._parse(params.input_2, params.timezone).astimezone(timezone.utc)
-                delta = b - a
+                a = self._parse(params.input, params.timezone)
+                b = self._parse(params.input_2, params.timezone)
+                # Correct the wall-clock difference for DST without constructing UTC
+                # datetimes, which can overflow at either end of the supported range.
+                wall = b.replace(tzinfo=None) - a.replace(tzinfo=None)
+                delta = wall + a.utcoffset() - b.utcoffset()
                 return DateTimeToolOutputSchema(
                     operation="diff",
                     diff_seconds=delta.total_seconds(),

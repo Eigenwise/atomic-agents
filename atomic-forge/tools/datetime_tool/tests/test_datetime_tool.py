@@ -126,6 +126,20 @@ def test_diff_human_preserves_fractional_seconds(start, end, seconds, human):
     assert out.diff_human == human
 
 
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [
+        ("0001-01-01T00:00:00+01:00", "0001-01-01T00:00:00Z", 3600),
+        ("9999-12-31T23:59:59.999999-01:00", "9999-12-31T23:59:59.999999Z", -3600),
+        ("9999-12-31T23:59:59.999998-01:00", "9999-12-31T23:59:59.999999-01:00", 0.000001),
+    ],
+)
+def test_diff_at_datetime_bounds(start, end, expected):
+    out = DateTimeTool().run(DateTimeToolInputSchema(operation="diff", input=start, input_2=end))
+    assert out.error is None
+    assert out.diff_seconds == expected
+
+
 def test_diff_counts_elapsed_time_across_a_dst_change():
     tool = DateTimeTool()
     # Clocks in New York go forward an hour on 2026-03-08, and in Brussels back an hour on 2026-10-25.
