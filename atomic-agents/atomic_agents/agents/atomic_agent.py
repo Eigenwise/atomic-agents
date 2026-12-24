@@ -432,30 +432,41 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                 turn_ids_ordered.append(msg.turn_id)
                 seen.add(msg.turn_id)
 
-        # Remove oldest turns until within limit
-        for turn_id in turn_ids_ordered:
-            if total_tokens <= self.max_context_tokens:
-                break
-            if turn_id == self.history.current_turn_id:
-                continue
+        # Remove oldest turns until within limit. Plan the trim on a copy so that when even
+        # the current turn alone can't fit, the ValueError leaves the history untouched.
+        history = self.history
+        current_turn_id = history.current_turn_id
+        trimmed = []
+        self.history = history.copy()
+        try:
+            for turn_id in turn_ids_ordered:
+                if total_tokens <= self.max_context_tokens:
+                    break
+                if turn_id == current_turn_id:
+                    continue
 
-            self.history.delete_turn_id(turn_id)
-            new_result = self.get_context_token_count()
-            removed = total_tokens - new_result.total
-            total_tokens = new_result.total
-            logger.warning(
-                "Context exceeded max_context_tokens (%d). " "Trimmed turn '%s' (%d tokens). New total: %d.",
-                self.max_context_tokens,
-                turn_id,
-                removed,
-                total_tokens,
-            )
+                self.history.delete_turn_id(turn_id)
+                new_total = self.get_context_token_count().total
+                trimmed.append((turn_id, total_tokens - new_total, new_total))
+                total_tokens = new_total
+        finally:
+            self.history = history
 
         if total_tokens > self.max_context_tokens:
             raise ValueError(
                 f"max_context_tokens ({self.max_context_tokens}) is smaller than the "
                 f"minimum required for a single turn ({total_tokens} tokens). "
                 "Increase max_context_tokens or reduce system prompt size."
+            )
+
+        for turn_id, removed, new_total in trimmed:
+            history.delete_turn_id(turn_id)
+            logger.warning(
+                "Context exceeded max_context_tokens (%d). " "Trimmed turn '%s' (%d tokens). New total: %d.",
+                self.max_context_tokens,
+                turn_id,
+                removed,
+                new_total,
             )
 
     def _prepare_messages(self):
