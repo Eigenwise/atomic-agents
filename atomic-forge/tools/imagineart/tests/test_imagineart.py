@@ -52,7 +52,7 @@ def test_image_generation_polls_until_completed():
     assert output.urls == ["https://cdn.example/a.png"]
     submit = request.call_args_list[0]
     assert submit.args == ("POST", BASE + "/image/generate")
-    assert submit.kwargs["json"] == {"model": "imagineart-2.0", "prompt": "a lighthouse", "aspect_ratio": "16:9"}
+    assert submit.kwargs["json"] == {"model": "imagineart-2.0", "input": {"prompt": "a lighthouse", "aspect_ratio": "16:9"}}
     assert submit.kwargs["headers"]["Authorization"] == "Bearer test-key"
     assert submit.kwargs["allow_redirects"] is False
     poll = request.call_args_list[1]
@@ -70,7 +70,7 @@ def test_video_defaults_and_duration():
     assert output.urls == ["https://cdn.example/v.mp4"]
     assert output.model == "happy-wan"
     assert request.call_args_list[0].args == ("POST", BASE + "/video/generate")
-    assert request.call_args_list[0].kwargs["json"] == {"model": "happy-wan", "prompt": "waves", "duration": 5}
+    assert request.call_args_list[0].kwargs["json"] == {"model": "happy-wan", "input": {"prompt": "waves", "duration": 5}}
 
 
 def test_model_override():
@@ -180,3 +180,5 @@ def test_blank_prompt_and_bad_base_url_rejected():
         ImagineArtToolInputSchema(prompt="   ")
     with pytest.raises(ValidationError):
         ImagineArtToolConfig(base_url="http://api.imagine.art/v1")
+    with pytest.raises(ValidationError):
+        ImagineArtToolInputSchema(prompt="x", kind="video", duration=46)

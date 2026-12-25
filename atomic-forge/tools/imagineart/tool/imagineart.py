@@ -43,7 +43,9 @@ class ImagineArtToolInputSchema(BaseIOSchema):
     aspect_ratio: Optional[str] = Field(
         None, description="Optional aspect ratio such as '1:1', '16:9' or '9:16'. Supported values depend on the model."
     )
-    duration: Optional[int] = Field(None, ge=1, le=60, description="Video length in seconds. Only sent for video generations.")
+    duration: Optional[int] = Field(
+        None, ge=2, le=45, description="Video length in seconds (2 to 45). Only sent for video generations."
+    )
 
     @field_validator("prompt", "model", "aspect_ratio")
     @classmethod
@@ -178,11 +180,13 @@ class ImagineArtTool(BaseTool[ImagineArtToolInputSchema, ImagineArtToolOutputSch
         if not self.api_key:
             raise ImagineArtError("No ImagineArt API key: pass api_key in the tool config or set IMAGINE_API_KEY.")
         model = params.model or DEFAULT_MODELS[params.kind]
-        payload = {"model": model, "prompt": params.prompt}
+        # The API takes model at the top level and every generation field under "input".
+        generation_input = {"prompt": params.prompt}
         if params.aspect_ratio:
-            payload["aspect_ratio"] = params.aspect_ratio
+            generation_input["aspect_ratio"] = params.aspect_ratio
         if params.kind == "video" and params.duration:
-            payload["duration"] = params.duration
+            generation_input["duration"] = params.duration
+        payload = {"model": model, "input": generation_input}
 
         submitted = self.request("POST", f"/{params.kind}/generate", payload)
         generation_id = submitted.get("id")

@@ -3,7 +3,7 @@
 ## Overview
 Generates images and short videos from a text prompt with [ImagineArt](https://imagine.art). The forge had search, scraping and data tools but nothing that makes media, so an agent that needs a picture for a post, a slide or a product mock has to leave the framework. This tool fills that gap: give it a prompt, it submits the generation, waits for it to finish, and returns the URL of the finished image or video.
 
-ImagineArt generations are asynchronous and paid: each one spends credits from your account, and the returned URLs are signed and temporary, so download anything you want to keep.
+ImagineArt generations are asynchronous and paid: each one spends credits from your account, and the returned URLs are signed and temporary, so download anything you want to keep. At the public prices checked on 2026-12-25, the default image model (`imagineart-2.0`) is $0.045 per image and the default video model (`happy-wan`, 720P unless the model default changes) is $0.063 per second, so a 5-second clip is $0.315. Prices can change; check `GET https://api.imagine.art/v1/cost` before generating.
 
 ## Prerequisites and Dependencies
 - Python 3.12 or later
@@ -30,7 +30,7 @@ ImagineArt generations are asynchronous and paid: each one spends credits from y
 - `kind` (str): `image` (default) or `video`.
 - `model` (str, optional): ImagineArt model ID. Defaults to `imagineart-2.0` for images and `happy-wan` for video.
 - `aspect_ratio` (str, optional): such as `1:1`, `16:9` or `9:16`. Supported values depend on the model.
-- `duration` (int, optional): video length in seconds, 1 to 60. Only sent for video.
+- `duration` (int, optional): video length in seconds, 2 to 45. Only sent for video.
 
 ### Output Schema
 - `kind` (str): what was generated.
