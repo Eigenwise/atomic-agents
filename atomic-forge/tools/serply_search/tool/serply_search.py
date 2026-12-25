@@ -51,10 +51,20 @@ class SerplySearchResultItem(BaseIOSchema):
     citations: Optional[int] = Field(None, description="Citation count (scholar only).")
 
 
+class SerplySearchFailure(BaseIOSchema):
+    """A query that could not be completed, distinct from a successful empty search."""
+
+    query: str = Field(..., description="The query that failed.")
+    error: str = Field(..., description="Reason the query could not be completed.")
+
+
 class SerplySearchToolOutputSchema(BaseIOSchema):
     """Output of the Serply search tool."""
 
     results: List[SerplySearchResultItem] = Field(..., description="Matching results across all queries.")
+    failures: List[SerplySearchFailure] = Field(
+        default_factory=list, description="Queries that failed; an empty results list is conclusive only when this is empty."
+    )
 
 
 #################
@@ -148,12 +158,14 @@ class SerplySearchTool(BaseTool[SerplySearchToolInputSchema, SerplySearchToolOut
             grouped = await asyncio.gather(*tasks, return_exceptions=True)
 
         results: List[SerplySearchResultItem] = []
+        failures: List[SerplySearchFailure] = []
         for query, group in zip(params.queries, grouped):
             if isinstance(group, Exception):
                 logger.warning("Serply query '%s' failed: %s", query, group)
+                failures.append(SerplySearchFailure(query=query, error=str(group) or type(group).__name__))
                 continue
             results.extend(group)
-        return SerplySearchToolOutputSchema(results=results)
+        return SerplySearchToolOutputSchema(results=results, failures=failures)
 
     def run(self, params: SerplySearchToolInputSchema) -> SerplySearchToolOutputSchema:
         with ThreadPoolExecutor() as executor:
