@@ -3,7 +3,7 @@ import contextvars
 import logging
 import os
 from concurrent.futures import ThreadPoolExecutor
-from typing import List, Optional, Union
+from typing import List, Literal, Optional, Union
 
 import aiohttp
 from pydantic import Field
@@ -83,7 +83,7 @@ class KeenableSearchToolConfig(BaseToolConfig):
         default="atomic-agents-keenable-tool",
         description="Application identifier sent in the X-Keenable-Title header on keyless requests.",
     )
-    mode: str = Field(default="pro", description="Keenable search mode ('pro' or 'realtime').")
+    mode: Literal["pro", "realtime"] = Field(default="pro", description="Keenable search mode ('pro' or 'realtime').")
     user_agent: str = Field(
         default="atomic-agents-keenable-tool/1.0 (+https://github.com/eigenwise/atomic-agents)",
         description="User agent for HTTP requests.",

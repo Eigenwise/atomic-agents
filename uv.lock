@@ -2352,8 +2352,8 @@ wheels = [
 
 [[package]]
 name = "keenable-search"
-version = "0.1.0"
-source = { virtual = "atomic-forge/tools/keenable_search" }
+version = "1.0.0"
+source = { editable = "atomic-forge/tools/keenable_search" }
 dependencies = [
     { name = "aiohttp" },
     { name = "atomic-agents" },
@@ -2362,8 +2362,12 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "coverage" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
+    { name = "python-dotenv" },
+    { name = "rich" },
 ]
 
 [package.metadata]
@@ -2375,8 +2379,12 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "pytest", specifier = ">=8.0.0" },
-    { name = "pytest-asyncio", specifier = ">=0.24.0" },
+    { name = "coverage", specifier = ">=7.6.1,<8.0.0" },
+    { name = "pytest", specifier = ">=8.3.3,<9.0.0" },
+    { name = "pytest-asyncio", specifier = ">=0.23.5,<1.0.0" },
+    { name = "pytest-cov", specifier = ">=5.0.0,<6.0.0" },
+    { name = "python-dotenv", specifier = ">=1.0.0,<2.0.0" },
+    { name = "rich", specifier = ">=13.7.0,<14.0.0" },
 ]
 
 [[package]]

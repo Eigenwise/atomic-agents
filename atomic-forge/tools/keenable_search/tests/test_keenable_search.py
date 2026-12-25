@@ -3,6 +3,7 @@ import sys
 from unittest.mock import patch
 
 import pytest
+from pydantic import ValidationError
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
@@ -122,6 +123,11 @@ def test_keyed_uses_v1_search_and_api_key_header():
     assert "X-Keenable-Title" not in FakeSession.recorded_headers
     assert FakeSession.recorded_calls[0][0] == "https://api.keenable.ai/v1/search"
     assert FakeSession.recorded_calls[0][1]["mode"] == "realtime"
+
+
+def test_unknown_mode_is_rejected():
+    with pytest.raises(ValidationError):
+        KeenableSearchToolConfig(mode="fast")
 
 
 def test_partial_failure_records_failure_and_keeps_other_results():
