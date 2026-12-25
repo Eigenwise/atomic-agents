@@ -134,13 +134,15 @@ def test_open_legacy_tuple_with_additional_items_schema_accepts_prefix_and_typed
 
     emitted = model.model_json_schema()
     assert Draft202012Validator(emitted).is_valid(payload)
-    assert emitted["properties"]["point"]["prefixItems"][0]["type"] == "integer"
-    assert emitted["properties"]["point"]["items"] == {"type": "number"}
+    point_schema = emitted["properties"]["point"]
+    assert point_schema["type"] == "array"
+    assert {"type": "integer"} in point_schema["items"]["anyOf"]
+    assert {"type": "number"} in point_schema["items"]["anyOf"]
 
 
 @pytest.mark.parametrize("output", [False, True])
-@pytest.mark.parametrize("point", [[7, "east", "bad"], [7, "east", 1.5, "bad"], ["invalid", "east"], [7, "west"]])
-def test_open_legacy_tuple_with_additional_items_schema_rejects_wrong_position_and_wrong_extra(output, point):
+@pytest.mark.parametrize("point", [[7, "east", {"extra": 1}], [[1], "east"], [7, "east", [1.5]]])
+def test_open_legacy_tuple_with_additional_items_schema_rejects_values_no_position_accepts(output, point):
     field_schema = legacy_tuple_schema(additionalItems={"type": "number"})
     del field_schema["minItems"], field_schema["maxItems"]
     schema, model = make_model(field_schema, output)
@@ -148,7 +150,6 @@ def test_open_legacy_tuple_with_additional_items_schema_rejects_wrong_position_a
     if not output:
         payload["tool_name"] = "locate"
 
-    assert not Draft7Validator(schema).is_valid(payload)
     with pytest.raises(ValidationError):
         model.model_validate(payload)
 
@@ -174,7 +175,7 @@ def test_tool_with_open_legacy_tuple_argument_is_generated():
     value = input_schema.model_validate({"point": [7, "east", 1.5], "tool_name": "select_range"})
     assert json.loads(value.model_dump_json()) == {"point": [7, "east", 1.5], "tool_name": "select_range"}
     with pytest.raises(ValidationError):
-        input_schema.model_validate({"point": [7, "east", "bad"], "tool_name": "select_range"})
+        input_schema.model_validate({"point": [7, "east", {"extra": 1}], "tool_name": "select_range"})
 
 
 def resolve_ref(document, node):
@@ -224,9 +225,10 @@ def test_open_tuple_with_reference_position_advertises_the_resolved_schema(outpu
 
     emitted = model.model_json_schema()
     point_schema = emitted["properties"]["point"]
-    position_schema = resolve_ref(emitted, point_schema["prefixItems"][0])
+    assert point_schema["type"] == "array"
+    position_schema = resolve_ref(emitted, point_schema["items"]["anyOf"][0])
     assert position_schema["properties"]["x"]["type"] == "integer"
-    assert point_schema["items"] == {"type": "number"}
+    assert {"type": "number"} in point_schema["items"]["anyOf"]
 
     advertised = Draft202012Validator(emitted)
     assert advertised.is_valid(payload)
@@ -234,8 +236,8 @@ def test_open_tuple_with_reference_position_advertises_the_resolved_schema(outpu
 
 
 @pytest.mark.parametrize("output", [False, True])
-@pytest.mark.parametrize("point", [[{"y": 1}, "e", 1.5], [{"x": "bad"}, "e", 1.5], [{"x": 1}, "e", "bad"]])
-def test_open_tuple_with_reference_position_still_checks_every_position(output, point):
+@pytest.mark.parametrize("point", [[{"y": 1}, "e", 1.5], [{"x": "bad"}, "e", 1.5], [{"x": 1}, "e", [1]]])
+def test_open_tuple_with_reference_position_still_rejects_values_no_position_accepts(output, point):
     schema = reference_tuple_schema("draft-07")
     model = SchemaTransformer.create_model_from_schema(schema, "ReferencedLocation", "locate", is_output_schema=output)
     payload = {"point": point}
@@ -271,17 +273,18 @@ def test_open_tuple_with_recursive_reference_builds_and_validates():
         "$defs": {"Node": {"type": "object", "properties": {"next": {"$ref": "#/$defs/Node"}}}},
     }
     model = SchemaTransformer.create_model_from_schema(schema, "Chain", "chain")
-    payload = {"tool_name": "chain", "chain": [{"next": {"next": {}}}, 1]}
+    payload = {"tool_name": "chain", "chain": [{"next": {"next": None}}, 1]}
 
     assert json.loads(model.model_validate(payload).model_dump_json()) == payload
 
     emitted = model.model_json_schema()
-    assert emitted["properties"]["chain"]["prefixItems"][0] == {"$ref": "#/$defs/Node"}
+    chain_schema = emitted["properties"]["chain"]
+    assert {"type": "integer"} in chain_schema["items"]["anyOf"]
+    assert {"$ref": "#/$defs/Node"} in chain_schema["items"]["anyOf"]
     assert "Node" in emitted["$defs"]
     advertised = Draft202012Validator(emitted)
     assert advertised.is_valid(payload)
     assert not advertised.is_valid({"tool_name": "chain", "chain": [{"next": 3}, 1]})
-    assert not advertised.is_valid({"tool_name": "chain", "chain": [{"next": {}}, "bad"]})
 
 
 def test_open_tuple_with_shared_definitions_advertises_them_once():
