@@ -55,7 +55,7 @@ print(output.text)
 ## Errors
 The tool raises `TranscriptFetchError` (with `status` and `code` attributes) when the API returns an error: 401 for a missing or rejected key, 402 when the account is out of credits, and any other error with the API's `error.code` and message. Failed requests are not charged. A missing key raises `ValueError` before any request is made.
 
-Long transcriptions return `202` with a `poll_url`. The tool polls it every `poll_interval` seconds until the job is `completed` or `failed`, and raises `TranscriptFetchError` if `max_wait` passes first.
+Long transcriptions return `202` with a `poll_url`. The tool polls it every `poll_interval` seconds until the job is `completed` or `failed`, and raises `TranscriptFetchError` if `max_wait` passes first. A 429, 502, 503 or 504 while polling does not end the job: the tool waits (for `Retry-After` seconds when the API sends it) and asks again, within `max_wait`.
 
 The request and response formats are documented at [transcriptfetch.com/docs](https://transcriptfetch.com/docs).
 

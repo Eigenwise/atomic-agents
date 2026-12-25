@@ -98,6 +98,8 @@ class TranscriptFetchTool(BaseTool[TranscriptFetchToolInputSchema, TranscriptFet
     """Tool for fetching video transcripts via the TranscriptFetch API."""
 
     ENDPOINT = "/api/v2/transcripts/video"
+    # Answers that say "not now" while a job is being polled. The job itself keeps running on the server.
+    BUSY_STATUSES = (429, 502, 503, 504)
 
     def __init__(self, config: TranscriptFetchToolConfig = TranscriptFetchToolConfig()):
         super().__init__(config)
@@ -163,12 +165,24 @@ class TranscriptFetchTool(BaseTool[TranscriptFetchToolInputSchema, TranscriptFet
             duration=data.get("duration"),
         )
 
+    @staticmethod
+    def _retry_after(response: aiohttp.ClientResponse) -> float:
+        """Seconds the server asked to wait, or 0 when it sent none (or a date instead of a number)."""
+        value = response.headers.get("Retry-After", "").strip()
+        return float(value) if value.isdecimal() else 0.0
+
     async def _poll(self, session: aiohttp.ClientSession, poll_url: str) -> Dict[str, Any]:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self.max_wait
         url = poll_url if poll_url.startswith("http") else f"{self.base_url}{poll_url}"
         while True:
             async with session.get(url) as response:
+                if response.status in self.BUSY_STATUSES:
+                    wait = max(self.poll_interval, self._retry_after(response))
+                    if loop.time() + wait > deadline:
+                        await self._raise_for_error(response)
+                    await asyncio.sleep(wait)
+                    continue
                 if response.status != 200:
                     await self._raise_for_error(response)
                 body = await self._read_json(response)

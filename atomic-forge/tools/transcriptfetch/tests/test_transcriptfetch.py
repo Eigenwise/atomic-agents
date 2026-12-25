@@ -35,9 +35,10 @@ TRANSCRIPT = {
 
 
 class FakeResponse:
-    def __init__(self, status, body=None, reason="OK"):
+    def __init__(self, status, body=None, reason="OK", headers=None):
         self.status = status
         self.reason = reason
+        self.headers = headers or {}
         self._body = body
 
     async def json(self, content_type=None):
@@ -152,6 +153,64 @@ def test_202_times_out_after_max_wait():
     )
     with pytest.raises(TranscriptFetchError, match="still running"):
         run_with(session, make_tool(max_wait=0), TranscriptFetchToolInputSchema(video=VIDEO))
+
+
+def poll_session(*get_responses):
+    return FakeSession([FakeResponse(202, {"poll_url": "/api/v2/transcripts/jobs/asr_4"})], get_responses)
+
+
+def run_recording_sleeps(session, tool):
+    sleeps = []
+
+    async def fake_sleep(seconds):
+        sleeps.append(seconds)
+
+    with patch("tool.transcriptfetch.asyncio.sleep", fake_sleep):
+        result = run_with(session, tool, TranscriptFetchToolInputSchema(video=VIDEO))
+    return result, sleeps
+
+
+@pytest.mark.parametrize("status", [429, 502, 503, 504])
+def test_busy_answer_while_polling_does_not_end_the_job(status):
+    session = poll_session(
+        FakeResponse(200, {"status": "processing"}),
+        FakeResponse(status, None, "Busy"),
+        FakeResponse(200, {"status": "completed", "data": TRANSCRIPT}),
+    )
+    result, _ = run_recording_sleeps(session, make_tool())
+
+    assert result.text == TRANSCRIPT["text"]
+    assert len(session.gets) == 3
+
+
+def test_retry_after_is_honoured_while_polling():
+    session = poll_session(
+        FakeResponse(429, None, "Too Many Requests", {"Retry-After": "30"}),
+        FakeResponse(503, None, "Service Unavailable", {"Retry-After": "0"}),
+        FakeResponse(503, None, "Service Unavailable", {"Retry-After": "Fri, 25 Dec 2026 12:00:00 GMT"}),
+        FakeResponse(200, {"status": "completed", "data": TRANSCRIPT}),
+    )
+    tool = TranscriptFetchTool(TranscriptFetchToolConfig(api_key="KEY", poll_interval=2))
+    _, sleeps = run_recording_sleeps(session, tool)
+
+    assert sleeps == [30, 2, 2]
+
+
+def test_busy_answers_stop_at_max_wait_with_the_api_error():
+    session = poll_session(
+        FakeResponse(429, {"error": {"code": "rate_limited", "message": "slow down"}}, headers={"Retry-After": "60"})
+    )
+    with pytest.raises(TranscriptFetchError, match="rate_limited.*slow down") as excinfo:
+        run_with(session, make_tool(max_wait=10), TranscriptFetchToolInputSchema(video=VIDEO))
+    assert excinfo.value.status == 429
+    assert len(session.gets) == 1
+
+
+def test_other_errors_while_polling_still_raise_at_once():
+    session = poll_session(FakeResponse(404, {"error": {"code": "job_not_found", "message": "No such job"}}))
+    with pytest.raises(TranscriptFetchError, match="job_not_found"):
+        run_with(session, make_tool(), TranscriptFetchToolInputSchema(video=VIDEO))
+    assert len(session.gets) == 1
 
 
 def test_401_raises_key_error():
