@@ -138,6 +138,12 @@ features. Errors from advertised tool, static-resource and prompt listings, and
 from continuation pages, still propagate to the caller. An unavailable initial
 resource-template listing retains its existing empty-list fallback.
 
+### Nullable tool arguments
+
+For a required tool argument that accepts a string or JSON null, pass
+`query=None` to send `"query": null`. Leaving an optional argument out still
+omits it unless the generated model supplies a non-null default.
+
 ### Parameters that match routing fields
 
 Generated input models use `tool_name`, `resource_name`, or `prompt_name` to select
