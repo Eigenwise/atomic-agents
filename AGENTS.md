@@ -99,6 +99,7 @@ Each example is self-contained and demonstrates specific patterns and capabiliti
 - `arxiv_search/` - Academic paper search via the public arXiv API
 - `bocha_search/` - BoCha web search
 - `calculator/` - Mathematical computation tool
+- `claude_mem/` - Project-isolated persistent memory tool via Claude-Mem (progressive disclosure recall + opt-in save, no key for local worker)
 - `datacircle/` - Datacircle's GTM API rankings and prices, each plan with Datacircle's score out of 100, via the Datacircle API (no key)
 - `datetime_tool/` - Timezone-aware now / parse / convert / shift / diff
 - `deed_page/` - Publish HTML files to a public URL via the deed.page API (no key)
