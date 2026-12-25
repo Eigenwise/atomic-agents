@@ -39,6 +39,7 @@ config = BoChaSearchToolConfig(
 
 ### Output Schema
 - `results` (List[BoChaSearchResultItemSchema]): List of search result items.
+- `failures` (List[BoChaSearchFailure]): One `query` and `error` for each query that failed, for example on a rejected API key. An empty `results` list means no matches only when `failures` is empty.
 
 Each `BoChaSearchResultItemSchema` contains:
 - `name` (str): The title of the search result.
