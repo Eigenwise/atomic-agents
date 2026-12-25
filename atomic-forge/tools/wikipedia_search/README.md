@@ -23,6 +23,9 @@ Searches Wikipedia and returns matching articles with titles, URLs, summaries, a
 
 ### Output Schema
 - `results`: a list of `WikipediaArticle` items. Each item has `query`, `title`, `page_url`, `summary`, `description`, `full_text` (optional), and `thumbnail_url` (optional).
+- `failures`: a list of `WikipediaSearchFailure` items, one per query that could not be completed, each with `query` and `error`. A query fails when its search request fails (HTTP error, timeout, unreachable host or an API error response), or when it found titles but no summary loaded and at least one summary request failed. Failed queries are reported here, so they do not look like a search with no matches.
+
+If only some summaries fail, the query keeps the articles that loaded. Results from the other queries are kept. A successful empty search returns both `results=[]` and `failures=[]`.
 
 ## Usage
 
