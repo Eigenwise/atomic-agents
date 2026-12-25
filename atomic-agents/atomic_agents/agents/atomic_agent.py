@@ -411,7 +411,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         Turn-preserving: always removes complete turns, never individual messages.
 
         Raises:
-            ValueError: If a single turn itself exceeds max_context_tokens.
+            ValueError: If a single turn itself exceeds max_context_tokens. No turns are deleted then.
         """
         if self.max_context_tokens is None:
             return
@@ -432,12 +432,13 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                 turn_ids_ordered.append(msg.turn_id)
                 seen.add(msg.turn_id)
 
-        # Remove oldest turns until within limit. Plan the trim on a copy so that when even
-        # the current turn alone can't fit, the ValueError leaves the history untouched.
+        # Plan which oldest turns to remove by counting only: leave each one out of the message
+        # list in turn and restore the list afterwards. delete_turn_id() is not called until the
+        # context is known to fit, so a ValueError leaves the history and any store behind it intact.
         history = self.history
+        messages = history.history
         current_turn_id = history.current_turn_id
         trimmed = []
-        self.history = history.copy()
         try:
             for turn_id in turn_ids_ordered:
                 if total_tokens <= self.max_context_tokens:
@@ -445,12 +446,12 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                 if turn_id == current_turn_id:
                     continue
 
-                self.history.delete_turn_id(turn_id)
+                history.history = [msg for msg in history.history if msg.turn_id != turn_id]
                 new_total = self.get_context_token_count().total
                 trimmed.append((turn_id, total_tokens - new_total, new_total))
                 total_tokens = new_total
         finally:
-            self.history = history
+            history.history = messages
 
         if total_tokens > self.max_context_tokens:
             raise ValueError(
