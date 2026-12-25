@@ -3515,3 +3515,24 @@ async def test_tool_nullable_references_do_not_depend_on_union_order(keyword, or
     session.call_tool.assert_awaited_once_with(
         name="SearchTool", arguments={"config": {"name": None}, "configs": [{"name": None}]}
     )
+
+
+@pytest.mark.asyncio
+async def test_inline_reserved_and_extra_keys_survive_tool_round_trip(mocked_mcp_connection):
+    session, _ = mocked_mcp_connection
+    nested = {"type": "object", "properties": {"_id": {"type": "integer"}}, "required": ["_id"]}
+    schema = {
+        "type": "object",
+        "properties": {"payload": nested},
+        "required": ["payload"],
+    }
+    definition = session.list_tools.return_value.tools[0]
+    definition.inputSchema = schema
+    definition.outputSchema = schema
+    server_result = {"payload": {"_id": 5, "server_only": 7}}
+    session.call_tool.return_value = CallToolResult(content=[], structuredContent=server_result)
+    tool_class = (await fetch_mcp_tools_async(client_session=session))[0]
+    arguments = {"payload": {"_id": 5, "extra": 5}}
+    result = await tool_class().arun(tool_class.input_schema(tool_name=definition.name, **arguments))
+    session.call_tool.assert_awaited_once_with(name=definition.name, arguments=arguments)
+    assert result.model_dump() == server_result

@@ -444,6 +444,7 @@ class MCPConfig:
     mcp_server_url: str = "http://localhost:6969"
     openai_model: str = "gpt-5.6-terra"
     openai_api_key: str = os.getenv("OPENAI_API_KEY")
+    reasoning_effort: str = "none"
 ```
 
 For STDIO transport, additional options are available:
@@ -452,6 +453,7 @@ For STDIO transport, additional options are available:
 class MCPConfig:
     openai_model: str = "gpt-5.6-terra"
     openai_api_key: str = os.getenv("OPENAI_API_KEY")
+    reasoning_effort: str = "none"
     mcp_stdio_server_command: str = "uv run example-mcp-server --mode stdio"
 ```
 

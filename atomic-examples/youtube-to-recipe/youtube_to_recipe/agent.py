@@ -68,7 +68,7 @@ youtube_recipe_extraction_agent = AtomicAgent[YouTubeRecipeExtractionInputSchema
     config=AgentConfig(
         client=instructor.from_openai(openai.OpenAI()),
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "low"},
+        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=SystemPromptGenerator(
             background=[
                 "This Assistant is an expert at extracting detailed recipe information from cooking video transcripts.",

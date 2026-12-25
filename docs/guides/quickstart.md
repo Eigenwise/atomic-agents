@@ -46,7 +46,7 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         client=client,
         model="gpt-5.6-terra",  # Using the latest model
         history=history,
-        model_api_parameters={"max_tokens": 2048}
+        model_api_parameters={"reasoning_effort": "none", "max_completion_tokens": 2048}
     )
 )
 
@@ -66,6 +66,9 @@ while True:
     # Display the agent's response
     console.print("Agent: ", response.chat_message)
 ```
+
+OpenAI refuses this model's tool calls without `"reasoning_effort": "none"`. The [FAQ](faq.md#why-does-openai-refuse-my-agent-with-an-error-about-reasoning-effort) has
+the error message and the way to keep reasoning on.
 
 ## Token Counting
 
@@ -145,6 +148,7 @@ agent = AtomicAgent(
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
+        model_api_parameters={"reasoning_effort": "none"},
         history=history,
     )
 )
@@ -250,6 +254,7 @@ agent = AtomicAgent[BasicChatInputSchema, CustomOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
+        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=system_prompt_generator,
         history=history,
     )
@@ -318,11 +323,14 @@ history.add_message("assistant", initial_message)
 
 # Function to set up the client based on the chosen provider
 def setup_client(provider):
+    model_api_parameters = {"max_tokens": 2048}
+
     if provider == "openai":
         from openai import OpenAI
         api_key = os.getenv("OPENAI_API_KEY")
         client = instructor.from_openai(OpenAI(api_key=api_key))
         model = "gpt-5.6-terra"
+        model_api_parameters = {"reasoning_effort": "none", "max_completion_tokens": 2048}
 
     elif provider == "anthropic":
         from anthropic import Anthropic
@@ -376,13 +384,13 @@ def setup_client(provider):
     else:
         raise ValueError(f"Unsupported provider: {provider}")
 
-    return client, model
+    return client, model, model_api_parameters
 
 # Prompt for provider choice
 provider = console.input("Choose a provider (openai/anthropic/groq/ollama/gemini/openrouter): ").lower()
 
-# Set up client and model
-client, model = setup_client(provider)
+# Set up client, model and API parameters
+client, model, model_api_parameters = setup_client(provider)
 
 # Create agent with chosen provider
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
@@ -390,7 +398,7 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         client=client,
         model=model,
         history=history,
-        model_api_parameters={"max_tokens": 2048}
+        model_api_parameters=model_api_parameters
     )
 )
 ```
@@ -428,6 +436,11 @@ export OPENROUTER_API_KEY="your-openrouter-key"
 > enough; setting it explicitly to a mode from a different family than the client's logs a warning. See the
 > providers reference (`claude-plugin/atomic-agents/skills/framework/references/providers.md`) for the
 > per-provider values.
+
+> **`JSON_SCHEMA` on OpenAI is strict:** since Instructor 1.18, `mode=instructor.Mode.JSON_SCHEMA` sends OpenAI's
+> strict format. Optional fields become required (`null` is still allowed), and an output schema with a free dictionary
+> such as `dict[str, str]` raises a `ValueError` before anything is sent. Pass
+> `AgentConfig(model_api_parameters={"strict": False})` to get the earlier format back.
 
 ## Running the Examples
 

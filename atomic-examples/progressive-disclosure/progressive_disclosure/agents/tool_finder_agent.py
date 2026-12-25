@@ -115,6 +115,7 @@ def create_tool_finder_agent(
         config=AgentConfig(
             client=client,
             model=model,
+            model_api_parameters={"reasoning_effort": "none"},
             system_prompt_generator=SystemPromptGenerator(
                 background=[
                     "You are a Tool Finder Agent specialized in discovering relevant tools for user queries.",
