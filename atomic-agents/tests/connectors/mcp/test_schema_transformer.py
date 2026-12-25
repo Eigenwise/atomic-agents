@@ -775,3 +775,29 @@ def test_inline_properties_without_explicit_type_keep_named_constraints():
     for invalid in ({}, {"count": 0}):
         with pytest.raises(ValidationError):
             model(item=invalid)
+
+
+ADDRESS = {"type": "object", "properties": {"street": {"type": "string"}}, "required": ["street"]}
+
+
+@pytest.mark.parametrize(
+    ("prop_name", "prop_schema", "expected_name"),
+    [
+        ("address", ADDRESS, "Address"),
+        ("shipping_address", ADDRESS, "ShippingAddress"),
+        ("shippingAddress", ADDRESS, "ShippingAddress"),
+        ("address", {**ADDRESS, "title": "Postal"}, "Postal"),
+        ("address", {**ADDRESS, "type": ["object", "null"]}, "Address"),
+        ("address", {"anyOf": [ADDRESS, {"type": "null"}]}, "Address"),
+        ("addresses", {"type": "array", "items": ADDRESS}, "Addresses"),
+        ("addresses", {"type": "array", "prefixItems": [ADDRESS], "minItems": 1, "maxItems": 1}, "Addresses"),
+        ("addresses", {"type": "object", "additionalProperties": ADDRESS}, "Addresses"),
+    ],
+    ids=["plain", "snake", "camel", "own-title", "type-array", "union", "list", "tuple", "mapping"],
+)
+def test_untitled_nested_objects_are_named_after_their_property(prop_name, prop_schema, expected_name):
+    owner = {"type": "object", "properties": {"name": {"type": "string"}}}
+    model = SchemaTransformer.create_model_from_schema(
+        {"properties": {prop_name: prop_schema, "owner": owner}}, "Input", "run"
+    )
+    assert set(model.model_json_schema()["$defs"]) == {expected_name, "Owner"}
