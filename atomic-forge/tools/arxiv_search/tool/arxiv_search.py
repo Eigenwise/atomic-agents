@@ -71,10 +71,20 @@ class ArxivPaper(BaseIOSchema):
     journal_ref: Optional[str] = Field(None, description="Journal reference, if provided.")
 
 
+class ArxivSearchFailure(BaseIOSchema):
+    """A query that could not be completed, distinct from a successful empty search."""
+
+    query: str = Field(..., description="The query that failed.")
+    error: str = Field(..., description="Reason the query could not be completed.")
+
+
 class ArxivSearchToolOutputSchema(BaseIOSchema):
     """Output of the arXiv search tool."""
 
     results: List[ArxivPaper] = Field(..., description="Matching papers across all queries.")
+    failures: List[ArxivSearchFailure] = Field(
+        default_factory=list, description="Queries that failed; an empty results list is conclusive only when this is empty."
+    )
 
 
 #################
@@ -223,12 +233,14 @@ class ArxivSearchTool(BaseTool[ArxivSearchToolInputSchema, ArxivSearchToolOutput
             grouped = await asyncio.gather(*tasks, return_exceptions=True)
 
         results: List[ArxivPaper] = []
+        failures: List[ArxivSearchFailure] = []
         for query, group in zip(params.queries, grouped):
             if isinstance(group, Exception):
                 logger.warning("arXiv query '%s' failed: %s", query, group)
+                failures.append(ArxivSearchFailure(query=query, error=str(group) or type(group).__name__))
                 continue
             results.extend(group)
-        return ArxivSearchToolOutputSchema(results=results)
+        return ArxivSearchToolOutputSchema(results=results, failures=failures)
 
     def run(self, params: ArxivSearchToolInputSchema) -> ArxivSearchToolOutputSchema:
         with ThreadPoolExecutor() as executor:

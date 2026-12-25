@@ -186,6 +186,58 @@ async def test_run_async_skips_failed_query(tool):
     assert all(p.query == "good" for p in out.results)
 
 
+EMPTY_FEED = """<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <title>arXiv Query: search_query=all:nothing</title>
+</feed>
+"""
+
+
+async def _run_against(handler, queries):
+    app = web.Application()
+    app.router.add_get("/query", handler)
+    async with TestServer(app) as server:
+        tool = ArxivSearchTool(ArxivSearchToolConfig(base_url=str(server.make_url("/query"))))
+        return await tool.run_async(ArxivSearchToolInputSchema(queries=queries))
+
+
+@pytest.mark.asyncio
+async def test_rate_limited_query_is_reported_next_to_successful_results():
+    async def search(request):
+        if request.query["search_query"] == "all:graphs":
+            return web.Response(status=429, text="Rate exceeded.")
+        return web.Response(text=SAMPLE_FEED, content_type="application/atom+xml")
+
+    output = await _run_against(search, ["RAG", "graphs"])
+
+    assert [paper.query for paper in output.results] == ["RAG", "RAG"]
+    assert [failure.query for failure in output.failures] == ["graphs"]
+    assert "429" in output.failures[0].error
+
+
+@pytest.mark.asyncio
+async def test_rejected_query_is_reported_instead_of_returning_no_papers():
+    async def search(request):
+        return web.Response(status=400, text="Invalid query string: '('", content_type="application/atom+xml")
+
+    output = await _run_against(search, ["("])
+
+    assert output.results == []
+    assert [failure.query for failure in output.failures] == ["("]
+    assert "400" in output.failures[0].error
+
+
+@pytest.mark.asyncio
+async def test_successful_empty_search_has_no_failures():
+    async def search(request):
+        return web.Response(text=EMPTY_FEED, content_type="application/atom+xml")
+
+    output = await _run_against(search, ["nothing"])
+
+    assert output.results == []
+    assert output.failures == []
+
+
 def test_run_invokes_run_async(tool):
     sentinel = ArxivSearchToolOutputSchema(results=[])
     with patch.object(ArxivSearchTool, "run_async", AsyncMock(return_value=sentinel)):
