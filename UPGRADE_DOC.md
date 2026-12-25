@@ -227,6 +227,7 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     AgentConfig(
         client=client,
         model="gpt-5.6-terra",
+        model_api_parameters={"reasoning_effort": "none"},
         history=ChatHistory()
     )
 )
@@ -236,6 +237,7 @@ agent = AtomicAgent[CustomInputSchema, CustomOutputSchema](
     AgentConfig(
         client=client,
         model="gpt-5.6-terra",
+        model_api_parameters={"reasoning_effort": "none"},
         history=ChatHistory()
         # No schema parameters in config!
     )
@@ -274,6 +276,7 @@ agent = AtomicAgent[CustomInputSchema, CustomOutputSchema](
        AgentConfig(
            client=client,
            model="gpt-5.6-terra",
+           model_api_parameters={"reasoning_effort": "none"},
            history=ChatHistory()  # Note: memory → history
            # Schemas no longer in config!
        )
@@ -298,7 +301,8 @@ agent = AtomicAgent[CustomInputSchema, CustomOutputSchema](
        history=ChatHistory(),  # New field name
        model_api_parameters={  # Temperature and max_tokens moved here
            "temperature": 0.7,
-           "max_tokens": 1000,
+           "max_completion_tokens": 1000,  # What OpenAI calls max_tokens on this model
+           "reasoning_effort": "none",  # OpenAI refuses this model's tool calls without it
            "top_p": 0.9  # Can add any API parameters here
        }
    )
@@ -347,7 +351,7 @@ from atomic_agents.context import ChatHistory
 
 client = instructor.from_openai(OpenAI())
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
-    AgentConfig(client=client, model="gpt-5.6-terra", history=ChatHistory())
+    AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"}, history=ChatHistory())
 )
 
 # Non-streaming (same as v1.x) - Wait for complete response
@@ -372,7 +376,7 @@ import asyncio
 
 client = instructor.from_openai(AsyncOpenAI())
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
-    AgentConfig(client=client, model="gpt-5.6-terra", history=ChatHistory())
+    AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"}, history=ChatHistory())
 )
 
 # OLD (v1.x) - run_async was a streaming generator
@@ -669,7 +673,8 @@ agent = AtomicAgent[SupportTicketInput, SupportTicketOutput](  # Schemas as type
         # No input_schema or output_schema in config
         model_api_parameters={  # Temperature and max_tokens moved here
             "temperature": 0.7,
-            "max_tokens": 500
+            "max_completion_tokens": 500,
+            "reasoning_effort": "none"
         }
     )
 )

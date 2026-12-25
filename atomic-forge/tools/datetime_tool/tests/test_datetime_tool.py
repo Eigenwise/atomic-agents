@@ -36,6 +36,23 @@ def test_parse_iso_with_timezone():
     assert out.iso.startswith("2026-04-29T15:30:00")
 
 
+@pytest.mark.parametrize("suffix", ["Z", "+05:30", "-05:30", "+0530", "-04"])
+def test_date_with_offset_but_no_clock_is_not_a_local_time(suffix):
+    result = DateTimeTool().run(
+        DateTimeToolInputSchema(operation="parse", input=f"2026-04-29{suffix}", timezone="America/New_York")
+    )
+    assert result.error is not None
+    assert result.iso is None
+
+
+def test_date_and_explicit_midnight_are_distinct():
+    result = DateTimeTool().run(
+        DateTimeToolInputSchema(operation="diff", input="2026-04-29", input_2="2026-04-29T00:00:00-05:30", timezone="UTC")
+    )
+    assert result.error is None
+    assert result.diff_seconds == 19800
+
+
 def test_parse_naive_uses_default_tz():
     tool = DateTimeTool()
     out = tool.run(DateTimeToolInputSchema(operation="parse", input="2026-04-29T15:30:00", timezone="Europe/Brussels"))
@@ -124,6 +141,20 @@ def test_diff_human_preserves_fractional_seconds(start, end, seconds, human):
     assert out.error is None
     assert out.diff_seconds == pytest.approx(seconds)
     assert out.diff_human == human
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [
+        ("0001-01-01T00:00:00+01:00", "0001-01-01T00:00:00Z", 3600),
+        ("9999-12-31T23:59:59.999999-01:00", "9999-12-31T23:59:59.999999Z", -3600),
+        ("9999-12-31T23:59:59.999998-01:00", "9999-12-31T23:59:59.999999-01:00", 0.000001),
+    ],
+)
+def test_diff_at_datetime_bounds(start, end, expected):
+    out = DateTimeTool().run(DateTimeToolInputSchema(operation="diff", input=start, input_2=end))
+    assert out.error is None
+    assert out.diff_seconds == expected
 
 
 def test_diff_counts_elapsed_time_across_a_dst_change():

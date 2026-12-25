@@ -44,7 +44,7 @@ def create_async_chat_agent() -> AtomicAgent[ChatRequest, ChatResponse]:
     config = AgentConfig(
         client=client,
         model=MODEL_NAME,
-        model_api_parameters={"reasoning_effort": "minimal"},
+        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=_create_system_prompt(),
     )
     return AtomicAgent[ChatRequest, ChatResponse](config=config)

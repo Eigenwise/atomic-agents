@@ -240,6 +240,7 @@ agent = AtomicAgent[MovieReviewInput, MovieGenreOutput](
     config=AgentConfig(
         client=instructor.from_openai(openai.OpenAI()),
         model="gpt-5.6-terra",
+        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=system_prompt,
     )
 )

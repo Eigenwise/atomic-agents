@@ -1,14 +1,15 @@
 # Observability with OpenTelemetry
 
-Atomic Agents can turn every agent run, tool run and LLM attempt into an OpenTelemetry span. The spans follow the
+Atomic Agents can turn every agent run, tool run, decision and LLM attempt into an OpenTelemetry span. The spans follow the
 OpenTelemetry GenAI semantic conventions, so they show up on any OpenTelemetry backend: a plain OTLP collector,
 Grafana Tempo, Sentry, Jaeger, Honeycomb, Datadog, Arize Phoenix, Langfuse and so on. Only `opentelemetry-api` is
 required. Nothing changes for applications that do not opt in.
 
-You get three kinds of spans:
+You get four kinds of spans:
 
 - **AGENT**: one per `AtomicAgent` run (`run`, `run_async`, `run_stream`, `run_async_stream`).
 - **TOOL**: one per `BaseTool` run, including MCP tools.
+- **Decision**: one per `AtomicDecision` run, see "Decision spans".
 - **LLM attempt**: one per call Instructor makes to the model, so retries after a validation error are visible.
 
 ## Install
@@ -176,7 +177,7 @@ share one installation, so activating several does not duplicate spans. OpenTele
 provider, so calling Phoenix registration after launcher startup does not switch where spans are exported. See
 "Re-instrumentation" for what a second `instrument()` call does.
 
-The launcher adds AGENT, TOOL and LLM-attempt spans and no parent span. The example above disables Atomic Agents' LLM attempt
+The launcher adds AGENT, TOOL, decision and LLM-attempt spans and no parent span. The example above disables Atomic Agents' LLM attempt
 spans for applications that also use a provider instrumentor. Leave `ATOMIC_AGENTS_TRACE_LLM_SPANS` unset to keep
 attempt spans enabled. Use the grouping example below when you want several agent and tool calls in one trace.
 
@@ -207,7 +208,7 @@ Two things to know about the automatic path:
 
 - Phoenix imports `atomic_agents` to load the entry point. That import is the same as any `import atomic_agents` in
   your application, including the Instructor streaming patch the framework applies at import.
-- Existing `auto_instrument=True` users start exporting agent and tool payloads when they upgrade to a version with the
+- Existing `auto_instrument=True` users start exporting agent, tool and decision payloads when they upgrade to a version with the
   instrumentor. Use the privacy controls below if that is not wanted.
 
 Langfuse and other OpenInference-aware backends use the same OpenInference attributes, so the Phoenix-style setup, or
@@ -219,6 +220,7 @@ the manual setup with the `phoenix` extra installed, works for them too.
 |------|-----------|------|
 | `AtomicAgent.run`, `run_async`, `run_stream`, `run_async_stream` | `invoke_agent {agent name}` | AGENT |
 | `run`, `run_async`, `arun` on any `BaseTool` subclass | `execute_tool {tool name}` | TOOL |
+| `run`, `run_with_probabilities` and their async versions on `AtomicDecision` | `decide {decision name}` | LLM |
 | Each model call Instructor makes during an agent run | `chat {request model}` | LLM attempt |
 
 The agent name is `AgentConfig.name`, or the class name when you do not set one. The tool name is the name the model
@@ -231,7 +233,7 @@ Attributes, GenAI keys first. All of them are written whether or not the OpenInf
 
 | Key | On | Value |
 |-----|----|-------|
-| `gen_ai.operation.name` | all | `invoke_agent`, `execute_tool` or `chat` |
+| `gen_ai.operation.name` | all | `invoke_agent`, `execute_tool`, `decide` or `chat` |
 | `gen_ai.agent.name` | AGENT | Agent name |
 | `gen_ai.tool.name` | TOOL | Tool name the model sees |
 | `gen_ai.tool.description` | TOOL | Tool description |
@@ -287,6 +289,34 @@ when the packages are present.
 | `tool.parameters` | TOOL | The input JSON schema (size-capped, not hidden) |
 | `session.id` | all | The conversation id, plus anything from `using_session`, `using_user` and `using_metadata` |
 
+## Decision spans
+
+Every `run`, `run_with_probabilities` and their async versions on an [`AtomicDecision`](decisions.md) gives one
+`decide {name}` span. The name is `DecisionConfig.name`, or the class name when you do not set one:
+
+```python
+router = AtomicDecision[Question, Route](DecisionConfig(client=client, name="support_router"))
+```
+
+| Key | Value |
+|-----|-------|
+| `gen_ai.operation.name` | `decide` |
+| `gen_ai.request.model`, `atomic_agents.model` | The client's model |
+| `gen_ai.provider.name` | The client's provider, left out if Instructor does not expose it |
+| `atomic_agents.input_schema`, `atomic_agents.output_schema` | Schema class names |
+| `atomic_agents.input`, `atomic_agents.output` | Input and picked answers as JSON |
+| `atomic_agents.decision.answers` | Per field, the `probabilities` and `confidence` as JSON |
+| `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.cache_read.input_tokens` | Token counts, each only when the reply has it |
+
+`hide_inputs` hides the input. `hide_outputs` hides the picked answers and their probabilities. Both redact error
+messages, and `max_attribute_length` applies as it does for agents. A refused or missing answer marks the span as
+failed and you still get the `ValueError`. A failed decision has no token counts, because no reply reaches the span. A reply without
+probabilities gives a span that ends OK, without `atomic_agents.decision.answers`, also when `run_with_probabilities`
+then raises.
+
+With OpenInference keys on, the span has kind `LLM`, `llm.model_name`, `llm.token_count.prompt`,
+`llm.token_count.completion`, `llm.token_count.total` (when both counts are there), `input.value` and `output.value`.
+
 ## LLM attempt spans
 
 Instructor drives the model call and its retry loop, so the detail of each attempt only exists at the Atomic Agents
@@ -334,7 +364,7 @@ Give each agent a stable name, so spans group the same way across deployments an
 
 ```python
 agent = AtomicAgent[InputSchema, OutputSchema](
-    config=AgentConfig(client=client, model="gpt-5.6-terra", name="orchestrator_planning")
+    config=AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"}, name="orchestrator_planning")
 )
 ```
 
@@ -349,7 +379,7 @@ with using_conversation(conversation_id):
     response = agent.run(user_message)
 ```
 
-Every AGENT, TOOL and LLM attempt span started inside the block gets `gen_ai.conversation.id` (and `session.id` when
+Every AGENT, TOOL, decision and LLM attempt span started inside the block gets `gen_ai.conversation.id` (and `session.id` when
 OpenInference keys are on). With the `phoenix` extra installed, `using_session`, `using_user` and `using_metadata` from
 `openinference.instrumentation` keep working, and a `using_session` value is copied to `gen_ai.conversation.id` when you
 have not set one with `using_conversation`.
@@ -427,19 +457,10 @@ retaining the exception type and available error or attempt counts. Exceptions c
 as well as model output, so they follow both visibility settings. Successful output payloads remain governed by
 `hide_outputs`.
 
-Instructor's own logging is separate from Atomic Agents' tracing: in the installed Instructor 1.17.0 source,
-`instructor.v2.retry` (re-exported through `instructor.core.retry`) logs per-attempt validation failures at DEBUG
-and retry exhaustion's raw last error, including model output, at ERROR regardless of `hide_outputs`.
-Setting its level to ERROR does not silence exhaustion. To keep model output out of logs, use CRITICAL below
-or a filter/handler that drops those records. The logger name and levels may change in later Instructor versions.
-Anything that forwards ERROR log records off the host carries that text with it: Sentry's `LoggingIntegration`
-(`event_level=logging.ERROR` by default) turns the exhaustion record into a Sentry event, and OpenTelemetry or Datadog
-log handlers export it the same way. If `hide_outputs` matters to you, silence the logger before those handlers attach.
-
-```python
-import logging
-logging.getLogger("instructor.v2.retry").setLevel(logging.CRITICAL)
-```
+Instructor's own logging is separate from Atomic Agents' tracing. Its `instructor.v2.retry` logger names the attempt
+and the exception type, at DEBUG per failed attempt and at ERROR when the retries run out, without the model output.
+The `InstructorRetryException` that `run()` then raises does carry that output in its message, so logging the exception
+yourself, or letting Sentry capture it, sends it off the host regardless of `hide_outputs`.
 
 Not covered: tool names and descriptions, the system prompt hash, and whatever you put in `using_metadata`. A provider
 instrumentor and your own tracer apply their own settings, so configure them the same way if you want matching masking.
