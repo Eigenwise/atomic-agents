@@ -1,3 +1,5 @@
+import asyncio
+
 import instructor
 from instructor import Mode, Provider
 from instructor.processing.multimodal import Image, Audio, PDF
@@ -858,7 +860,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             response = await self.client.chat.completions.create(
                 model=self.model, messages=self.messages, response_model=self.output_schema, **self._get_completion_kwargs()
             )
-        except Exception:
+        except (Exception, asyncio.CancelledError):
             self._discard_turn(added_turn_id)
             raise
 
@@ -1061,7 +1063,6 @@ if __name__ == "__main__":
     from rich import box
     from openai import OpenAI, AsyncOpenAI
     import instructor
-    import asyncio
     from rich.live import Live
 
     def _create_schema_table(title: str, schema: Type[BaseModel]) -> Table:
