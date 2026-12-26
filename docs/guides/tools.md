@@ -161,6 +161,7 @@ The Atomic Forge ships with several pre-built tools:
 - **Serply Search**: Google web, news, and scholar search via the Serply API
 - **Sofya Search**: Web and news search via the Sofya API, with page text for each result
 - **Tavily Search**: AI-powered web search
+- **TranscriptFetch**: Transcripts for YouTube, TikTok and Instagram videos and audio files via the TranscriptFetch API
 - **Weather**: Current conditions and daily/hourly forecasts via Open-Meteo (no key required)
 - **Webpage Scraper**: Extract content from web pages
 - **Wikipedia Search**: Search Wikipedia in any language edition (no key required)

@@ -112,6 +112,7 @@ Each example is self-contained and demonstrates specific patterns and capabiliti
 - `serply_search/` - Google web, news, and scholar search via the Serply API
 - `sofya_search/` - Web and news search via the Sofya API, with page text for each result
 - `tavily_search/` - Tavily API search tool
+- `transcriptfetch/` - Video transcripts for YouTube, TikTok and Instagram URLs and audio files via the TranscriptFetch API
 - `weather/` - Current conditions and daily/hourly forecast via Open-Meteo (no key)
 - `webpage_scraper/` - Web scraping capabilities
 - `wikipedia_search/` - Wikipedia search in any language edition (no key)
