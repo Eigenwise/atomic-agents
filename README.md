@@ -363,6 +363,7 @@ Atomic Forge is a collection of tools that can be used with Atomic Agents to ext
 - Firecrawl Search
 - FXMacroData
 - Hacker News Search
+- ImagineArt
 - Outcrawl Search
 - PDF Reader
 - SearXNG Search
