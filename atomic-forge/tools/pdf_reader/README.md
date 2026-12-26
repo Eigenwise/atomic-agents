@@ -18,7 +18,7 @@ Extracts text and metadata from a PDF, given either a local file path or an HTTP
 
 ### Input Schema
 - `source` (str): a local file path or HTTP(S) URL pointing at a PDF.
-- `page_range` (str, optional): `'1'`, `'1-5'`, `'1,3,5-7'`, etc. (1-based). Out-of-range pages are silently skipped.
+- `page_range` (str, optional) accepts 1-based selections such as `'1'`, `'1-5'` or `'1,3,5-7'`. Omit it to read all pages. An empty or whitespace-only string returns an error. Out-of-range pages are silently skipped.
 - `include_metadata` (bool): default `True`.
 - `extraction_mode` (`"plain"` or `"layout"`): defaults to `"plain"`. Choose `"layout"` to preserve rendered row and column positions with fixed-width spacing, useful for reports and tables whose PDF text operators are stored column by column.
 - `include_links` (bool): extract embedded URI annotations for the selected pages; default `False`.
