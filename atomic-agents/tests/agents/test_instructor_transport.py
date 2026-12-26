@@ -137,6 +137,53 @@ async def test_closing_async_instructor_stream_keeps_only_completed_turns():
     assert agent.history.get_history() == completed
 
 
+def truncated_tool_call(request: httpx.Request) -> httpx.Response:
+    """A token limit cuts the JSON string short, but the HTTP stream finishes normally."""
+    assert json.loads(request.content)["stream"] is True
+    final_chunk = {
+        "id": "chunk",
+        "object": "chat.completion.chunk",
+        "created": 0,
+        "model": "m",
+        "choices": [{"index": 0, "delta": {}, "finish_reason": "length"}],
+    }
+    frames = tool_call_chunk('{"chat_message":"hi') + f"data: {json.dumps(final_chunk)}\n\ndata: [DONE]\n\n"
+    return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=frames.encode())
+
+
+def test_run_stream_does_not_commit_truncated_json() -> None:
+    with openai.OpenAI(
+        api_key="test", http_client=httpx.Client(transport=httpx.MockTransport(truncated_tool_call))
+    ) as raw_client:
+        agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
+            AgentConfig(client=instructor.from_openai(raw_client), model="m")
+        )
+        stream = agent.run_stream(BasicChatInputSchema(chat_message="hey"))
+
+        assert next(stream).chat_message == "hi"
+        with pytest.raises(ValueError):
+            next(stream)
+
+    assert agent.history.get_history() == []
+
+
+@pytest.mark.asyncio
+async def test_run_async_stream_does_not_commit_truncated_json() -> None:
+    async with openai.AsyncOpenAI(
+        api_key="test", http_client=httpx.AsyncClient(transport=httpx.MockTransport(truncated_tool_call))
+    ) as raw_client:
+        agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
+            AgentConfig(client=instructor.from_openai(raw_client), model="m")
+        )
+        stream = agent.run_async_stream(BasicChatInputSchema(chat_message="hey"))
+
+        assert (await anext(stream)).chat_message == "hi"
+        with pytest.raises(ValueError):
+            await anext(stream)
+
+    assert agent.history.get_history() == []
+
+
 class LabelsOutput(BaseIOSchema):
     """Labels by name."""
 

@@ -7,6 +7,7 @@ import instructor
 import openai
 import pytest
 from instructor.dsl.partial import Partial
+from pydantic import BaseModel
 
 from atomic_agents import AgentConfig, AtomicAgent, BasicChatInputSchema, BasicChatOutputSchema
 
@@ -102,3 +103,21 @@ def test_separate_whitespace_chunks_preserve_partial_validation(strict):
     partials = list(Partial[BasicChatOutputSchema].model_from_chunks(chunks, strict=strict))
 
     assert [part.chat_message for part in partials] == [None, None, None, "hel", "hello"]
+
+
+def test_whitespace_does_not_count_as_a_complete_object() -> None:
+    stream = Partial[BasicChatOutputSchema].model_from_chunks([" ", "\n"])
+
+    assert next(stream).chat_message is None
+    assert next(stream).chat_message is None
+    with pytest.raises(ValueError):
+        next(stream)
+
+
+def test_plain_instructor_partials_can_still_end_mid_string() -> None:
+    class Answer(BaseModel):
+        text: str
+
+    partials = list(Partial[Answer].model_from_chunks(['{"text":"part']))
+
+    assert partials[-1].text == "part"

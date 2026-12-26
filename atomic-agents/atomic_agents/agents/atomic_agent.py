@@ -73,26 +73,35 @@ _InstructorMedia = Union[Image, Audio, PDF]
 _InstructorClient = instructor.Instructor[Any]
 
 
+def _validate_stream_end(cls: type, text: str | None) -> None:
+    # Instructor's partial parser is patched globally. Only Atomic schemas need
+    # the original JSON checked before the last partial becomes a history entry.
+    if text is not None and issubclass(cls, BaseIOSchema):
+        from_json(text.encode())
+
+
 def model_from_chunks_patched(cls, json_chunks, **kwargs):
     kwargs.setdefault("strict", None)
-    potential_object = ""
+    potential_object = None
     partial_model = cls.get_partial_model()
     for chunk in json_chunks:
-        potential_object = (potential_object + chunk).lstrip(" \t\r\n")
+        potential_object = ((potential_object or "") + chunk).lstrip(" \t\r\n")
         obj = from_json((potential_object or "{}").encode(), partial_mode="trailing-strings")
         obj = partial_model.model_validate(obj, **kwargs)
         yield obj
+    _validate_stream_end(cls, potential_object)
 
 
 async def model_from_chunks_async_patched(cls, json_chunks, **kwargs):
     kwargs.setdefault("strict", None)
-    potential_object = ""
+    potential_object = None
     partial_model = cls.get_partial_model()
     async for chunk in json_chunks:
-        potential_object = (potential_object + chunk).lstrip(" \t\r\n")
+        potential_object = ((potential_object or "") + chunk).lstrip(" \t\r\n")
         obj = from_json((potential_object or "{}").encode(), partial_mode="trailing-strings")
         obj = partial_model.model_validate(obj, **kwargs)
         yield obj
+    _validate_stream_end(cls, potential_object)
 
 
 PartialBase.model_from_chunks = classmethod(model_from_chunks_patched)
