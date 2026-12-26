@@ -3,7 +3,6 @@ import json
 import logging
 from typing import Any, Dict, List, Type, Optional, Union, Tuple, Protocol, Callable, Coroutine, TypeVar
 from contextlib import AsyncExitStack
-import shlex
 import types
 
 from pydantic import create_model, Field, BaseModel, JsonValue, ValidationError
@@ -18,6 +17,7 @@ from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base import BaseTool, BaseResource, BasePrompt
 from atomic_agents.connectors.mcp.schema_transformer import SchemaTransformer
 from atomic_agents.connectors.mcp.mcp_definition_service import (
+    _split_stdio_command,
     _transport_endpoint,
     MCPAttributeType,
     MCPDefinitionService,
@@ -406,7 +406,7 @@ class MCPFactory:
                         try:
                             if bound_transport_type == MCPTransportType.STDIO:
                                 # Split the command string into the command and its arguments
-                                command_parts = shlex.split(bound_mcp_endpoint)
+                                command_parts = _split_stdio_command(bound_mcp_endpoint)
                                 if not command_parts:
                                     raise ValueError("STDIO command string cannot be empty.")
                                 command = command_parts[0]
@@ -682,7 +682,7 @@ class MCPFactory:
                         try:
                             if bound_transport_type == MCPTransportType.STDIO:
                                 # Split the command string into the command and its arguments
-                                command_parts = shlex.split(bound_mcp_endpoint)
+                                command_parts = _split_stdio_command(bound_mcp_endpoint)
                                 if not command_parts:
                                     raise ValueError("STDIO command string cannot be empty.")
                                 command = command_parts[0]
@@ -902,7 +902,7 @@ class MCPFactory:
                         try:
                             if bound_transport_type == MCPTransportType.STDIO:
                                 # Split the command string into the command and its arguments
-                                command_parts = shlex.split(bound_mcp_endpoint)
+                                command_parts = _split_stdio_command(bound_mcp_endpoint)
                                 if not command_parts:
                                     raise ValueError("STDIO command string cannot be empty.")
                                 command = command_parts[0]

@@ -3,6 +3,7 @@
 import logging
 import re
 import shlex
+import sys
 from contextlib import AsyncExitStack
 from typing import List, NamedTuple, Optional, Dict, Any, Callable, Awaitable, TypeVar, Union
 from enum import Enum
@@ -57,6 +58,18 @@ def _transport_endpoint(endpoint: Optional[str], suffix: str) -> str:
         return endpoint
     path = parts.path.rstrip("/") + suffix
     return urlunsplit((parts.scheme, parts.netloc, path, parts.query, parts.fragment))
+
+
+# Text in quotes, escaped characters, and any other backslash.
+_STDIO_BACKSLASHES = re.compile(r"""("(?:\\.|[^"\\])*"|'[^']*'|\\[\\\s"'])|\\""", re.DOTALL)
+
+
+def _split_stdio_command(command: str) -> List[str]:
+    """Split a STDIO command string into the program and its arguments, keeping unquoted Windows paths intact."""
+    if sys.platform == "win32":
+        # shlex would drop these backslashes, turning C:\tools\server.exe into C:toolsserver.exe.
+        command = _STDIO_BACKSLASHES.sub(lambda match: match[1] or r"\\", command)
+    return shlex.split(command)
 
 
 class MCPTransportType(Enum):
@@ -145,7 +158,7 @@ class MCPDefinitionService:
         try:
             if self.transport_type == MCPTransportType.STDIO:
                 # STDIO transport
-                command_parts = shlex.split(self.endpoint)
+                command_parts = _split_stdio_command(self.endpoint)
                 if not command_parts:
                     raise ValueError("STDIO command string cannot be empty.")
                 command = command_parts[0]
@@ -244,7 +257,7 @@ class MCPDefinitionService:
         stack = AsyncExitStack()
         try:
             if self.transport_type == MCPTransportType.STDIO:
-                command_parts = shlex.split(self.endpoint)
+                command_parts = _split_stdio_command(self.endpoint)
                 if not command_parts:
                     raise ValueError("STDIO command string cannot be empty.")
                 command = command_parts[0]
@@ -375,7 +388,7 @@ class MCPDefinitionService:
         stack = AsyncExitStack()
         try:
             if self.transport_type == MCPTransportType.STDIO:
-                command_parts = shlex.split(self.endpoint)
+                command_parts = _split_stdio_command(self.endpoint)
                 if not command_parts:
                     raise ValueError("STDIO command string cannot be empty.")
                 command = command_parts[0]
