@@ -413,6 +413,26 @@ class TestCreateModelFromSchema:
             model.model_validate({"tool_name": "ship", "address": {}})
         assert error.value.errors()[0]["loc"] == ("address", "city")
 
+    def test_single_member_allof_keeps_the_field_type(self) -> None:
+        schema = {
+            "type": "object",
+            "properties": {
+                "code": {"type": "string", "allOf": [{"pattern": "^a"}]},
+                "options": {"type": "object", "allOf": [{"if": {"required": ["a"]}, "then": {"required": ["b"]}}]},
+            },
+            "required": ["code", "options"],
+        }
+        model = SchemaTransformer.create_model_from_schema(schema, "CodeInput", "check")
+
+        instance = model.model_validate({"tool_name": "check", "code": "abc", "options": {"x": 1}})
+        assert instance.code == "abc"
+        properties = model.model_json_schema()["properties"]
+        assert properties["code"]["type"] == "string"
+        assert properties["options"]["type"] == "object"
+        for code, options in [(5, {}), ("abc", 5)]:
+            with pytest.raises(ValidationError):
+                model.model_validate({"tool_name": "check", "code": code, "options": options})
+
     @pytest.mark.parametrize("definitions_key", ["$defs", "definitions"])
     @pytest.mark.parametrize(
         "name, reference_token",
