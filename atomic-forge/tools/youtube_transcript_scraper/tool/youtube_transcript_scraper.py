@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 
 from googleapiclient.discovery import build
 from youtube_transcript_api import (
+    FetchedTranscript,
     NoTranscriptFound,
     TranscriptsDisabled,
     YouTubeTranscriptApi,
@@ -40,7 +41,13 @@ class YouTubeTranscriptToolInputSchema(BaseIOSchema):
             "(with or without https://), or a bare 11-character video ID."
         ),
     )
-    language: Optional[str] = Field(None, description="Language code for the transcript (e.g., 'en' for English).")
+    language: Optional[str] = Field(
+        None,
+        description=(
+            "Language code for the transcript (e.g., 'en' for English). "
+            "When omitted, English is used if available, otherwise the spoken language or another available one."
+        ),
+    )
 
 
 #################
@@ -116,12 +123,8 @@ class YouTubeTranscriptTool(BaseTool[YouTubeTranscriptToolInputSchema, YouTubeTr
             Exception: If fetching the transcript fails.
         """
         video_id = self.extract_video_id(params.video_url)
-        transcript_api = YouTubeTranscriptApi()
         try:
-            if params.language:
-                fetched_transcript = transcript_api.fetch(video_id, languages=[params.language])
-            else:
-                fetched_transcript = transcript_api.fetch(video_id)
+            fetched_transcript = self._fetch_transcript(video_id, params.language)
         except (NoTranscriptFound, TranscriptsDisabled) as e:
             raise Exception(f"Failed to fetch transcript for video '{video_id}': {str(e)}")
 
@@ -139,6 +142,21 @@ class YouTubeTranscriptTool(BaseTool[YouTubeTranscriptToolInputSchema, YouTubeTr
             comments=[],
             metadata=metadata,
         )
+
+    @staticmethod
+    def _fetch_transcript(video_id: str, language: Optional[str]) -> FetchedTranscript:
+        """Fetches the transcript in the given language, or in English or the spoken language when none is given."""
+        transcript_api = YouTubeTranscriptApi()
+        if language:
+            return transcript_api.fetch(video_id, languages=[language])
+        try:
+            return transcript_api.fetch(video_id)
+        except NoTranscriptFound:
+            # fetch() only looks for English. YouTube generates captions in the spoken language, so that one goes first.
+            transcripts = transcript_api.list(video_id)
+            spoken_languages = [transcript.language_code for transcript in transcripts if transcript.is_generated]
+            all_languages = [transcript.language_code for transcript in transcripts]
+            return transcripts.find_transcript(spoken_languages + all_languages).fetch()
 
     @staticmethod
     def extract_video_id(url: str) -> str:
