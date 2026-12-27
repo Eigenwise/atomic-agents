@@ -71,6 +71,25 @@ def test_build_search_query_groups_a_multi_word_query_before_the_category(tool):
     assert tool._build_search_query("ti:RAG OR abs:agents", "cs.AI") == "(ti:RAG OR abs:agents) AND cat:cs.AI"
 
 
+@pytest.mark.parametrize("sort_by", ["submittedDate", "lastUpdatedDate"])
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        ("RAG", "all:RAG"),
+        ("graph neural networks", "all:graph AND all:neural AND all:networks"),
+        ("What is chain-of-thought prompting?", "all:What AND all:chain-of-thought AND all:prompting"),
+        ('"graph neural networks" for molecules', 'all:"graph neural networks" AND all:molecules'),
+        ("LLM OR agents", "all:LLM OR agents"),
+        ("(LLM agents)", "all:(LLM agents)"),
+        ("to be or not to be", "all:to be or not to be"),
+        ("ti:RAG OR abs:agents", "ti:RAG OR abs:agents"),
+    ],
+)
+def test_build_search_query_requires_every_word_when_sorting_by_date(tool, query, expected, sort_by):
+    assert tool._build_search_query(query, None, sort_by) == expected
+    assert tool._build_search_query(query, "cs.AI", sort_by) == f"({expected}) AND cat:cs.AI"
+
+
 def test_build_search_query_field_prefix_and_category(tool):
     assert tool._build_search_query("ti:RAG", "cs.AI") == "(ti:RAG) AND cat:cs.AI"
 
@@ -103,6 +122,26 @@ async def test_metadata_and_date_queries_reach_http_endpoint_unchanged(query, ca
     assert received == [expected]
     assert len(output.results) == 2
     assert all(paper.query == query for paper in output.results)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "sort_by, expected", [("relevance", "all:diffusion model"), ("submittedDate", "all:diffusion AND all:model")]
+)
+async def test_sort_order_decides_how_keywords_reach_the_http_endpoint(sort_by, expected):
+    received = []
+
+    async def search(request):
+        received.append(request.query["search_query"])
+        return web.Response(text=SAMPLE_FEED, content_type="application/atom+xml")
+
+    app = web.Application()
+    app.router.add_get("/query", search)
+    async with TestServer(app) as server:
+        tool = ArxivSearchTool(ArxivSearchToolConfig(base_url=str(server.make_url("/query"))))
+        await tool.run_async(ArxivSearchToolInputSchema(queries=["diffusion model"], sort_by=sort_by))
+
+    assert received == [expected]
 
 
 def test_extract_id_strips_version_and_url(tool):
