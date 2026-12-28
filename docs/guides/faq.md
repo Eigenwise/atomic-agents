@@ -536,12 +536,14 @@ logging.basicConfig(level=logging.DEBUG)
 ### How do I connect to an MCP server?
 
 ```python
+import asyncio
+
 from atomic_agents.connectors.mcp import fetch_mcp_tools_async, MCPTransportType
 
 
 async def setup_mcp_tools():
     tools = await fetch_mcp_tools_async(
-        server_url="http://localhost:8000",
+        mcp_endpoint="http://localhost:8000",
         transport_type=MCPTransportType.HTTP_STREAM
     )
     return tools
