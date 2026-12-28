@@ -446,11 +446,11 @@ result = await tool.arun(params)  # Asynchronous (new in v2.0)
 
 #### Fetching Tools Without Event Loop
 ```python
-from atomic_agents.connectors.mcp import fetch_mcp_tools_async
+from atomic_agents.connectors.mcp import fetch_mcp_tools_async, MCPTransportType
 
 # New async fetcher that doesn't require an active event loop
 tools = await fetch_mcp_tools_async(
-    endpoint="http://localhost:3000",
+    mcp_endpoint="http://localhost:3000",
     transport_type=MCPTransportType.HTTP_STREAM
 )
 ```
