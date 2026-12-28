@@ -83,6 +83,7 @@ atomic  # Launch interactive TUI
 - `youtube-summarizer/` - Video transcript summarization
 - `orchestration-agent/` - Multi-agent orchestration patterns
 - `decision-routing/` - Support desk routed by a decision and its probabilities
+- `schema-diagram/` - Mermaid diagram of agents and tools drawn from their schemas
 - `mcp-agent/` - Model Context Protocol integration
 - `fastapi-memory/` - API with memory/state management
 - And 5+ more examples...

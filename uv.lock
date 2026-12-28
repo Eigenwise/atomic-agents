@@ -37,6 +37,7 @@ members = [
     "progressive-disclosure",
     "quickstart",
     "rag-chatbot",
+    "schema-diagram",
     "searxng-search",
     "serply-search",
     "sofya-search",
@@ -4315,6 +4316,25 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/da/8a/22b7beea3ee0d44b1916c0c1cb0ee3af23b700b6da9f04991899d0c555d4/rsa-4.9.1.tar.gz", hash = "sha256:e7bdbfdb5497da4c07dfd35530e1a902659db6ff241e39d9953cad06ebd0ae75", size = 29034, upload-time = "2025-04-16T09:51:18.218Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/64/8d/0133e4eb4beed9e425d9a98ed6e081a55d195481b7632472be1af08d2f6b/rsa-4.9.1-py3-none-any.whl", hash = "sha256:68635866661c6836b8d39430f97a996acbd61bfa49406748ea243539fe239762", size = 34696, upload-time = "2025-04-16T09:51:17.142Z" },
+]
+
+[[package]]
+name = "schema-diagram"
+version = "0.1.0"
+source = { editable = "atomic-examples/schema-diagram" }
+dependencies = [
+    { name = "atomic-agents" },
+    { name = "instructor" },
+    { name = "openai" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "atomic-agents", editable = "." },
+    { name = "instructor", specifier = ">=1.18.0,<2" },
+    { name = "openai", specifier = ">=2.0.0,<3.0.0" },
+    { name = "pydantic", specifier = ">=2.10.3,<3.0.0" },
 ]
 
 [[package]]

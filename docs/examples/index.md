@@ -126,6 +126,17 @@ Route support messages with a decision model:
 
 📂 **[View on GitHub](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/decision-routing)** - Browse the complete source code and run the examples
 
+## Schema Diagram
+
+Draw a Mermaid flowchart of an application from its schemas:
+
+- Every agent and tool with its input and output schema and their fields
+- One node for a schema that two components share
+- Dotted links for the code between components, labelled with the fields they share
+- No API key needed, drawing never calls a model
+
+📂 **[View on GitHub](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/schema-diagram)** - Browse the complete source code and run the examples
+
 ## Orchestration Agent
 
 Coordinate multiple agents for complex tasks:
