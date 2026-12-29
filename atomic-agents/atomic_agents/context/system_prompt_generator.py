@@ -16,7 +16,10 @@ class BaseDynamicContextProvider(ABC):
 
 class BaseSystemPromptGenerator(ABC):
     def __init__(self, context_providers: Optional[Dict[str, BaseDynamicContextProvider]] = None):
-        self.context_providers = context_providers or {}
+        # Copy so registering/unregistering providers on one generator does
+        # not mutate the caller's dict or leak into other generators built
+        # from the same dict.
+        self.context_providers = dict(context_providers) if context_providers else {}
 
     @abstractmethod
     def generate_prompt(self) -> str:
@@ -35,8 +38,10 @@ class SystemPromptGenerator(BaseSystemPromptGenerator):
         context_providers: Optional[Dict[str, BaseDynamicContextProvider]] = None,
     ):
         super().__init__(context_providers=context_providers)
-        self.background = background or ["This is a conversation with a helpful and friendly AI assistant."]
-        self.steps = steps or []
+        self.background = (
+            list(background) if background else ["This is a conversation with a helpful and friendly AI assistant."]
+        )
+        self.steps = list(steps) if steps else []
         self.output_instructions = list(output_instructions) if output_instructions else []
 
         self.output_instructions.extend(
