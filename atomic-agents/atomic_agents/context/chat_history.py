@@ -227,7 +227,7 @@ class ChatHistory(BaseChatHistory):
         """
         return self.current_turn_id
 
-    def delete_turn_id(self, turn_id: str):
+    def delete_turn_id(self, turn_id: str) -> None:
         """
         Delete messages from the history by its turn ID.
 

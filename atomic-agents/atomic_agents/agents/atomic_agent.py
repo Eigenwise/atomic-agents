@@ -286,7 +286,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """
         return "user" if assistant_role == "model" else "system"
 
-    def reset_history(self):
+    def reset_history(self) -> None:
         """
         Resets the history to its initial state.
         """
@@ -924,7 +924,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         if completed:
             self._prepare_messages()
 
-    def get_context_provider(self, provider_name: str) -> Type[BaseDynamicContextProvider]:
+    def get_context_provider(self, provider_name: str) -> BaseDynamicContextProvider:
         """
         Retrieves a context provider by name.
 
@@ -941,7 +941,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             raise KeyError(f"Context provider '{provider_name}' not found.")
         return self.system_prompt_generator.context_providers[provider_name]
 
-    def register_context_provider(self, provider_name: str, provider: BaseDynamicContextProvider):
+    def register_context_provider(self, provider_name: str, provider: BaseDynamicContextProvider) -> None:
         """
         Registers a new context provider.
 
@@ -951,7 +951,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """
         self.system_prompt_generator.context_providers[provider_name] = provider
 
-    def unregister_context_provider(self, provider_name: str):
+    def unregister_context_provider(self, provider_name: str) -> None:
         """
         Unregisters an existing context provider.
 

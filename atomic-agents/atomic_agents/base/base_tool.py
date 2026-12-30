@@ -1,4 +1,4 @@
-from typing import Optional, Type, get_args
+from typing import Any, Optional, Type, get_args
 from abc import ABC, abstractmethod
 from pydantic import BaseModel
 
@@ -49,7 +49,7 @@ class BaseTool[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema](ABC):
         """
         self.config = config if config is not None else BaseToolConfig()
 
-    def __init_subclass__(cls, **kwargs):
+    def __init_subclass__(cls, **kwargs: Any) -> None:
         """Keep the cooperative hook used by tracing without caching schema types."""
         super().__init_subclass__(**kwargs)
 

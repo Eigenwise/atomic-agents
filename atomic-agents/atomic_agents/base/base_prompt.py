@@ -1,4 +1,4 @@
-from typing import Optional, Type, get_args
+from typing import Any, Optional, Type, get_args
 from abc import ABC, abstractmethod
 from pydantic import BaseModel
 
@@ -50,7 +50,7 @@ class BasePrompt[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema](ABC):
         """
         self.config = config if config is not None else BasePromptConfig()
 
-    def __init_subclass__(cls, **kwargs):
+    def __init_subclass__(cls, **kwargs: Any) -> None:
         """Cooperate with other subclass hooks without caching schema types."""
         super().__init_subclass__(**kwargs)
 
