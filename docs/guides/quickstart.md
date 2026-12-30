@@ -9,10 +9,10 @@ This guide will help you get started with the Atomic Agents framework. We'll cov
 
 ## Installation
 
-First, install the package using pip:
+First, install the package using pip. You need Python 3.12 or newer:
 
 ```bash
-pip install atomic-agents
+pip install "atomic-agents>=2"
 ```
 
 ## Basic Chatbot

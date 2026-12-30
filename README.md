@@ -71,11 +71,13 @@ Built on [Instructor](https://github.com/jxnl/instructor) and [Pydantic](https:/
 ## Getting Started
 
 ### Installation
-To install Atomic Agents, you can use pip:
+Atomic Agents needs Python 3.12 or newer. To install it, you can use pip:
 
 ```bash
-pip install atomic-agents
+pip install "atomic-agents>=2"
 ```
+
+On Python 3.11 or older that line stops with an error. Without the `>=2`, pip quietly installs an old 1.x version there, and the examples below don't run on it.
 
 Make sure you also install the provider you want to use. Provider SDKs are available as instructor extras:
 
