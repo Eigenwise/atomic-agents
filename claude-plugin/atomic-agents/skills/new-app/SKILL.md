@@ -68,7 +68,7 @@ Use the template from `framework/references/project-structure.md`.
 
 ### `<project_name>/main.py`
 
-Produce a runnable REPL. Load `.env`, instantiate the provider client per `framework/references/providers.md`, build an agent, wire a `ChatHistory` with a seed assistant message, loop on `console.input(...)`.
+Produce a runnable REPL. Load `.env`, instantiate the provider client per `framework/references/providers.md`, build an agent, wire a `ChatHistory` with a seed assistant message, loop on `console.input(...)`. Put the loop under `if __name__ == "__main__":`, so importing the module builds the agent and returns.
 
 For the agent itself, follow the workflow from the `atomic-agents:create-atomic-agent` skill — same canonical imports, same provider wiring, same `SystemPromptGenerator` shape.
 
@@ -140,10 +140,10 @@ Execute the install step:
 - **uv**: `uv sync`
 - **pip**: `python -m venv .venv && .venv/bin/pip install -e ".[dev]"` (Windows: `.venv\Scripts\pip`)
 
-Verify imports without a live API key:
+Verify the import without a live API key. The client reads the key when it's built, so give it a stand-in (use the provider's variable; Ollama needs none):
 
 ```bash
-uv run python -c "from <project_name>.main import agent; print('ok')"
+uv run python -c "import os; os.environ.setdefault('OPENAI_API_KEY', 'not-a-real-key'); from <project_name>.main import agent; print('ok')"
 ```
 
 If that works, the scaffold is sound. Tell the user to drop their key into `.env` and run the REPL.
@@ -160,7 +160,7 @@ After scaffolding, tell the user:
    - Add a tool — use the `atomic-agents:create-atomic-tool` skill.
    - Add a context provider (time, user, RAG, session) — use the `atomic-agents:create-atomic-context-provider` skill.
    - Split into multiple agents — see `framework/references/orchestration.md`.
-4. A pointer to `framework` (auto-triggered) and `review` (auto-triggered before commit).
+4. A pointer to the `framework` skill (auto-triggered) and the `atomic-reviewer` subagent for a review before commit.
 
 ## Constraints
 

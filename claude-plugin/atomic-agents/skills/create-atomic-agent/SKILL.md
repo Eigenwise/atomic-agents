@@ -122,10 +122,10 @@ out = agent.run(MyInput(...))
 print(out)
 ```
 
-Quick smoke test without paying for a real call:
+Quick smoke test without paying for a real call. The client reads the key when it's built, so give it a stand-in (use the provider's variable):
 
 ```bash
-uv run python -c "from <project>.agents.<agent_name> import agent; print(type(agent).__name__, '->', agent.input_schema.__name__, '/', agent.output_schema.__name__)"
+uv run python -c "import os; os.environ.setdefault('OPENAI_API_KEY', 'not-a-real-key'); from <project>.agents.<agent_name> import agent; print(agent.input_schema.__name__, '->', agent.output_schema.__name__)"
 ```
 
 If output validation fails repeatedly, the `parse:error` hook has the details — see `../framework/references/hooks.md` for registration.
