@@ -270,6 +270,10 @@ uv run --frozen --isolated --package webpage-scraper pytest atomic-forge/tools/w
 
 # Build documentation
 cd docs && make html
+
+# Rewrite what the plugin skills and the docs copy from one source, between
+# their <!-- shared: ... --> markers. --check only reports, as CI does.
+uv run python scripts/sync_shared_facts.py
 ```
 
 ### Code Quality Standards
