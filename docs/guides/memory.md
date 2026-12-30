@@ -490,7 +490,7 @@ video through the framework's own `VideoURL` type.
 ### Adding Multimodal Messages
 
 ```python
-from instructor import Image, PDF, Audio
+from instructor.processing.multimodal import Image, PDF, Audio
 from atomic_agents import BaseIOSchema
 from pydantic import Field
 from typing import List
@@ -1122,8 +1122,6 @@ final = agent.run(Input(text="Synthesize all research into recommendations"))
 ### Managing Context Window Limits
 
 ```python
-from atomic_agents.utils import get_context_token_count
-
 # Monitor token usage
 token_info = agent.get_context_token_count()
 print(f"Total tokens: {token_info.total}")
