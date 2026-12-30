@@ -73,6 +73,7 @@ This also installs the CLI *Atomic Assembler*, which can be used to download Too
 
 ```{note}
 The framework supports multiple providers through Instructor, including **OpenAI**, **Anthropic**, **Groq**, **Ollama** (local models), **Gemini**, and more!
+Models differ in how Instructor has to ask them for your schema: see [Models and modes](guides/models-and-modes.md).
 For a full list of all supported providers and their setup instructions, have a look at the [Instructor Integrations documentation](https://python.useinstructor.com/integrations/).
 ```
 

@@ -430,17 +430,8 @@ export GEMINI_API_KEY="your-gemini-key"
 export OPENROUTER_API_KEY="your-openrouter-key"
 ```
 
-> **Instructor modes for OpenAI-compatible hosts:** hosts that do not speak the tools protocol — custom
-> `base_url` endpoints, local servers, and gateways — need `mode=instructor.Mode.JSON` on the Instructor
-> factory. `AgentConfig(mode=...)` follows the client automatically, so setting the factory mode alone is
-> enough; setting it explicitly to a mode from a different family than the client's logs a warning. See the
-> providers reference (`claude-plugin/atomic-agents/skills/framework/references/providers.md`) for the
-> per-provider values.
-
-> **`JSON_SCHEMA` on OpenAI is strict:** since Instructor 1.18, `mode=instructor.Mode.JSON_SCHEMA` sends OpenAI's
-> strict format. Optional fields become required (`null` is still allowed), and an output schema with a free dictionary
-> such as `dict[str, str]` raises a `ValueError` before anything is sent. Pass
-> `AgentConfig(model_api_parameters={"strict": False})` to get the earlier format back.
+Each model takes its own Instructor mode. [Models and modes](models-and-modes.md) lists them, with what to change when a
+model refuses.
 
 ## Running the Examples
 

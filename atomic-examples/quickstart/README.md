@@ -76,6 +76,8 @@ This example showcases:
 - Dynamically selecting a provider at runtime
 - Adapting the agent configuration based on the chosen provider
 
+Each provider and model takes its own mode: see [Models and modes](../../docs/guides/models-and-modes.md).
+
 ### 5. Custom System Role (5_custom_system_role_for_reasoning_models.py)
 
 This example showcases a usage of `system_role` parameter for a reasoning model.

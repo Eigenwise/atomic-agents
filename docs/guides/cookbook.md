@@ -289,6 +289,8 @@ if __name__ == "__main__":
 
 Switch between different LLM providers dynamically.
 
+Each provider and model takes its own mode: see [Models and modes](models-and-modes.md).
+
 ```python
 """
 Multi-Provider Agent Recipe
