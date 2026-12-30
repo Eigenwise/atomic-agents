@@ -159,6 +159,7 @@ The Atomic Forge ships with several pre-built tools:
 - **Outcrawl Search**: Web search via the Outcrawl API, with optional page content as Markdown
 - **PDF Reader**: Extract text and metadata from local or remote PDFs, with page-range filtering
 - **SearXNG Search**: Search the web using SearXNG
+- **SerpApi Search**: Google Maps places, Google Shopping products and Google Jobs postings via SerpApi
 - **Serply Search**: Google web, news, and scholar search via the Serply API
 - **Sofya Search**: Web and news search via the Sofya API, with page text for each result
 - **Tavily Search**: AI-powered web search

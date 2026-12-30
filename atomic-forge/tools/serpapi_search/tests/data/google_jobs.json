@@ -1,0 +1,67 @@
+{
+  "search_metadata": {
+    "status": "Success"
+  },
+  "jobs_results": [
+    {
+      "title": "Remote Python Developer",
+      "company_name": "Selby Jennings",
+      "location": "Austin, TX",
+      "via": "LinkedIn",
+      "extensions": [
+        "17 days ago",
+        "145K–200K a year",
+        "Full-time"
+      ],
+      "detected_extensions": {
+        "posted_at": "17 days ago",
+        "salary": "145K–200K a year",
+        "schedule_type": "Full-time"
+      },
+      "source_link": "https://www.linkedin.com/jobs/view/remote-python-developer-at-selby-jennings-4500837533",
+      "job_title": "Remote Python Developer",
+      "description": "Overview\n\n\n\nA leading quantitative investment management firm is seeking a Senior Python Engineer to join its Data Platform team. This team is responsible for building and maintaining enterprise data systems that support investment research, portfolio management, trading, analytics, and reporting fu",
+      "apply_options": [
+        {
+          "title": "LinkedIn",
+          "link": "https://www.linkedin.com/jobs/view/remote-python-developer-at-selby-jennings-4500837533?utm_campaign=google_jobs_apply&utm_source=google_jobs_apply&utm_medium=organic"
+        },
+        {
+          "title": "JobLeads",
+          "link": "https://www.jobleads.com/us/job/remote-python-developer--austin--e72ac1e2eb9f734d61e6a6811374b0ae2?utm_campaign=google_jobs_apply&utm_source=google_jobs_apply&utm_medium=organic"
+        }
+      ]
+    },
+    {
+      "title": "Principal Python Engineer — ML Infrastructure",
+      "company_name": "Alignerr",
+      "location": "Anywhere",
+      "via": "LinkedIn",
+      "extensions": [
+        "6 days ago",
+        "50–75 an hour",
+        "Work from home",
+        "Contractor"
+      ],
+      "detected_extensions": {
+        "posted_at": "6 days ago",
+        "salary": "50–75 an hour",
+        "work_from_home": true,
+        "schedule_type": "Contractor"
+      },
+      "source_link": "https://www.linkedin.com/jobs/view/principal-python-engineer-%E2%80%94-ml-infrastructure-at-alignerr-4505140460",
+      "job_title": "Principal Python Engineer — ML Infrastructure",
+      "description": "Principal Python Engineer — ML Infrastructure (AI Training)\n\nAbout The Role\n\nWhat if your Python expertise could directly shape the infrastructure that powers the most advanced AI systems in the world? We're looking for a Principal Python Engineer in Austin to design and build the data pipelines, an",
+      "apply_options": [
+        {
+          "title": "LinkedIn",
+          "link": "https://www.linkedin.com/jobs/view/principal-python-engineer-%E2%80%94-ml-infrastructure-at-alignerr-4505140460?utm_campaign=google_jobs_apply&utm_source=google_jobs_apply&utm_medium=organic"
+        },
+        {
+          "title": "Jobstore",
+          "link": "https://www.jobstore.com/us/job/l42705041/principal-python-engineer-%E2%80%94-ml-infrastructure-job?utm_campaign=google_jobs_apply&utm_source=google_jobs_apply&utm_medium=organic"
+        }
+      ]
+    }
+  ]
+}

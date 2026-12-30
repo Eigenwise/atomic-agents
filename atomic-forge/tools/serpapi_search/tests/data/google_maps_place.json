@@ -1,0 +1,47 @@
+{
+  "search_metadata": {
+    "status": "Success"
+  },
+  "place_results": {
+    "title": "Dear Diary Coffee",
+    "place_id": "ChIJ_UbNVbC1RIYRTavD-VMmvZA",
+    "rating": 4.8,
+    "reviews": 693,
+    "type": [
+      "Coffee shop",
+      "Art cafe",
+      "Vegan restaurant",
+      "Vegetarian restaurant"
+    ],
+    "address": "1212 Chicon St #103, Austin, TX 78702",
+    "phone": "(512) 489-6757",
+    "website": "https://deardiary.coffee/",
+    "gps_coordinates": {
+      "latitude": 30.2743717,
+      "longitude": -97.7201973
+    },
+    "hours": [
+      {
+        "sunday": "7 AM–7 PM"
+      },
+      {
+        "monday": "7 AM–2 PM"
+      },
+      {
+        "tuesday": "7 AM–2 PM"
+      },
+      {
+        "wednesday": "7 AM–2 PM"
+      },
+      {
+        "thursday": "7 AM–2 PM (New Year's Eve might affect these hours)"
+      },
+      {
+        "friday": "7 AM–7 PM (New Year's Day might affect these hours)"
+      },
+      {
+        "saturday": "7 AM–7 PM"
+      }
+    ]
+  }
+}

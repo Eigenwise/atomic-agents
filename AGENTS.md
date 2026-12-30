@@ -110,6 +110,7 @@ Each example is self-contained and demonstrates specific patterns and capabiliti
 - `outcrawl_search/` - Web search via the Outcrawl API, with optional page content as Markdown
 - `pdf_reader/` - PDF text + metadata extraction (local file or URL, page-range support)
 - `searxng_search/` - Privacy-focused search integration
+- `serpapi_search/` - Google Maps places, Google Shopping products and Google Jobs postings via SerpApi
 - `serply_search/` - Google web, news, and scholar search via the Serply API
 - `sofya_search/` - Web and news search via the Sofya API, with page text for each result
 - `tavily_search/` - Tavily API search tool
