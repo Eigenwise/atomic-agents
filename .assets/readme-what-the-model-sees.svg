@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 636" role="img">
+  <title>For every run the agent write_reply sends the model your instructions, the context, earlier runs, the input and the shape of the answer. It checks the answer: when it doesn't fit, the model tries again with the error. When it fits, you get a Reply</title>
+<style>
+    text { font: 15px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: #1f2328 }
+    .code { font: 14px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace }
+    .name { font: 600 16px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace }
+    .strong { font-weight: 600 }
+    .soft { fill: #59636e }
+    .end { text-anchor: end }
+    .middle { text-anchor: middle }
+    .page { fill: #ffffff; stroke: #d1d9e0 }
+    .data { fill: #f6f8fa; stroke: #afb8c1 }
+    .yours { fill: none; stroke: #59636e; stroke-dasharray: 5 4 }
+    .agent { fill: #1f62e0 }
+    .tool { fill: #1a7f37 }
+    .on, .on text { fill: #ffffff }
+    .arrow { fill: none; stroke: #59636e; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #f0f6fc }
+      .soft { fill: #9198a1 }
+      .page { fill: #0d1117; stroke: #3d444d }
+      .data { fill: #1c2430; stroke: #59636e }
+      .yours, .arrow { stroke: #9198a1 }
+    }
+  </style>
+  <rect class="page" x=".5" y=".5" width="439" height="635" rx="10"/>
+
+  <rect class="data" x="16" y="16" width="408" height="40" rx="8"/>
+  <text class="name" x="30" y="41">Stock</text>
+  <text class="code end" x="410" y="41">40 ordered, 25 on the shelf</text>
+
+  <path class="arrow" d="M220 61v11m-5-5 5 5 5-5"/>
+
+  <rect class="agent" x="16" y="77" width="408" height="487" rx="8"/>
+  <g class="on">
+    <text class="name" x="30" y="103">write_reply</text>
+    <text class="end" x="410" y="103">agent</text>
+  </g>
+
+  <rect class="page" x="28" y="117" width="384" height="284" rx="6"/>
+  <text class="strong" x="40" y="142">Your instructions</text>
+  <text class="code soft end" x="400" y="142">background</text>
+  <text x="40" y="163">You answer customers of a small pottery shop.</text>
+
+  <text class="strong" x="40" y="197">What's true right now</text>
+  <text class="code soft end" x="400" y="197">context_providers</text>
+  <text x="40" y="218">25 blue mugs arrive on Thursday.</text>
+
+  <text class="strong" x="40" y="252">Its earlier runs</text>
+  <text class="code soft end" x="400" y="252">history</text>
+  <text x="40" y="273">None yet.</text>
+
+  <text class="strong" x="40" y="307">What goes in</text>
+  <text class="code soft end" x="400" y="307">Stock</text>
+  <text class="code" x="40" y="328">{"product": "blue mug", "ordered": 40, …}</text>
+
+  <text class="strong" x="40" y="362">What has to come out</text>
+  <text class="code soft end" x="400" y="362">Reply</text>
+  <text x="40" y="383">One field, text. "One friendly sentence …"</text>
+
+  <g class="on">
+    <path class="arrow" style="stroke:#fff" d="M160 406v11m-5-5 5 5 5-5M160 467v11m-5-5 5 5 5-5"/>
+  </g>
+  <rect class="page" x="28" y="422" width="264" height="40" rx="6"/>
+  <text class="strong" x="40" y="447">The model answers</text>
+
+  <rect class="page" x="28" y="483" width="264" height="69" rx="6"/>
+  <text class="strong" x="40" y="508">Does the answer fit Reply?</text>
+  <text x="40" y="532">Yes: you get it.</text>
+
+  <path class="arrow" style="stroke:#fff" d="M297 517h20v-75h-20m5-5-5 5 5 5"/>
+  <g class="on">
+    <text x="326" y="463">No: again,</text>
+    <text x="326" y="484">with the</text>
+    <text x="326" y="505">error</text>
+  </g>
+
+  <path class="arrow" d="M220 566v10m-5-5 5 5 5-5"/>
+  <rect class="data" x="16" y="580" width="408" height="40" rx="8"/>
+  <text class="name" x="30" y="605">Reply</text>
+  <text class="code end" x="410" y="605">"… expected to arrive Thursday."</text>
+</svg>

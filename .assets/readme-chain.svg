@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 510" role="img">
+  <title>Email goes into read_order, which gives an Order. check_stock takes that Order and gives a Stock. write_reply takes that Stock and gives a Reply. Another tool that takes an Order and gives a Stock fits in the place of check_stock</title>
+<style>
+    text { font: 15px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: #1f2328 }
+    .code { font: 14px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace }
+    .name { font: 600 16px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace }
+    .strong { font-weight: 600 }
+    .soft { fill: #59636e }
+    .end { text-anchor: end }
+    .middle { text-anchor: middle }
+    .page { fill: #ffffff; stroke: #d1d9e0 }
+    .data { fill: #f6f8fa; stroke: #afb8c1 }
+    .yours { fill: none; stroke: #59636e; stroke-dasharray: 5 4 }
+    .agent { fill: #1f62e0 }
+    .tool { fill: #1a7f37 }
+    .on, .on text { fill: #ffffff }
+    .arrow { fill: none; stroke: #59636e; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #f0f6fc }
+      .soft { fill: #9198a1 }
+      .page { fill: #0d1117; stroke: #3d444d }
+      .data { fill: #1c2430; stroke: #59636e }
+      .yours, .arrow { stroke: #9198a1 }
+    }
+  </style>
+  <rect class="page" x=".5" y=".5" width="439" height="509" rx="10"/>
+
+  <rect class="data" x="16" y="16" width="408" height="40" rx="8"/>
+  <text class="name" x="30" y="41">Email</text>
+  <text class="code end" x="410" y="41">"Can we get 40 blue mugs? …"</text>
+
+  <path class="arrow" d="M131 61v11m-5-5 5 5 5-5"/>
+  <g class="on">
+    <rect class="agent" x="16" y="77" width="230" height="64" rx="8"/>
+    <text class="name" x="30" y="104">read_order</text>
+    <text x="30" y="127">agent, asks the model</text>
+  </g>
+  <path class="arrow" d="M131 146v11m-5-5 5 5 5-5"/>
+
+  <rect class="data" x="16" y="162" width="408" height="40" rx="8"/>
+  <text class="name" x="30" y="187">Order</text>
+  <text class="code end" x="410" y="187">blue mug, 40, rush</text>
+
+  <path class="arrow" d="M131 207v11m-5-5 5 5 5-5M342 207v11m-5-5 5 5 5-5"/>
+  <g class="on">
+    <rect class="tool" x="16" y="223" width="230" height="64" rx="8"/>
+    <text class="name" x="30" y="250">check_stock</text>
+    <text x="30" y="273">tool, plain Python</text>
+  </g>
+  <rect class="yours" x="260" y="223" width="164" height="64" rx="8"/>
+  <text class="middle" x="342" y="250">Order in, Stock out:</text>
+  <text class="middle" x="342" y="273">this fits here too</text>
+  <path class="arrow" d="M131 292v11m-5-5 5 5 5-5M342 292v11m-5-5 5 5 5-5"/>
+
+  <rect class="data" x="16" y="308" width="408" height="40" rx="8"/>
+  <text class="name" x="30" y="333">Stock</text>
+  <text class="code end" x="410" y="333">40 ordered, 25 on the shelf</text>
+
+  <path class="arrow" d="M131 353v11m-5-5 5 5 5-5"/>
+  <g class="on">
+    <rect class="agent" x="16" y="369" width="230" height="64" rx="8"/>
+    <text class="name" x="30" y="396">write_reply</text>
+    <text x="30" y="419">agent, asks the model</text>
+  </g>
+  <path class="arrow" d="M131 438v11m-5-5 5 5 5-5"/>
+
+  <rect class="data" x="16" y="454" width="408" height="40" rx="8"/>
+  <text class="name" x="30" y="479">Reply</text>
+  <text class="code end" x="410" y="479">"We can send 25 blue mugs …"</text>
+</svg>

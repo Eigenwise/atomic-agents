@@ -298,6 +298,6 @@ class MyTool(BaseTool[MyToolInputSchema, MyToolOutputSchema]):
 ## Next steps
 
 1. Browse available tools in the [Atomic Forge directory](https://github.com/eigenwise/atomic-agents/tree/main/atomic-forge).
-2. Try Pattern 1 by chaining a query agent into a search tool — the [README's "Chaining Schemas" example](https://github.com/eigenwise/atomic-agents#chaining-schemas-and-agents) is a good starting point.
+2. Try Pattern 1 by chaining an agent into a tool. The [README's order example](https://github.com/eigenwise/atomic-agents#snap-the-pieces-together) is a good starting point.
 3. Try Pattern 2 by running the [orchestration-agent example](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/orchestration-agent).
 4. Build your own tool and contribute it back via the Atomic Forge.

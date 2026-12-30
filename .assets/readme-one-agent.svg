@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 424" role="img">
+  <title>An Email goes into the agent read_order, an Order comes out, and your code decides what happens next</title>
+<style>
+    text { font: 15px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: #1f2328 }
+    .code { font: 14px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace }
+    .name { font: 600 16px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace }
+    .strong { font-weight: 600 }
+    .soft { fill: #59636e }
+    .end { text-anchor: end }
+    .middle { text-anchor: middle }
+    .page { fill: #ffffff; stroke: #d1d9e0 }
+    .data { fill: #f6f8fa; stroke: #afb8c1 }
+    .yours { fill: none; stroke: #59636e; stroke-dasharray: 5 4 }
+    .agent { fill: #1f62e0 }
+    .tool { fill: #1a7f37 }
+    .on, .on text { fill: #ffffff }
+    .arrow { fill: none; stroke: #59636e; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #f0f6fc }
+      .soft { fill: #9198a1 }
+      .page { fill: #0d1117; stroke: #3d444d }
+      .data { fill: #1c2430; stroke: #59636e }
+      .yours, .arrow { stroke: #9198a1 }
+    }
+  </style>
+  <rect class="page" x=".5" y=".5" width="439" height="423" rx="10"/>
+
+  <rect class="data" x="16" y="16" width="408" height="86" rx="8"/>
+  <text class="name" x="30" y="41">Email</text>
+  <text class="soft end" x="410" y="41">goes in</text>
+  <text class="code" x="30" y="66">"Hi! Can we get 40 blue mugs?</text>
+  <text class="code" x="30" y="87">We need them tomorrow, it's urgent."</text>
+
+  <path class="arrow" d="M220 107v14m-5-5 5 5 5-5"/>
+
+  <g class="on">
+    <rect class="agent" x="16" y="126" width="408" height="65" rx="8"/>
+    <text class="name" x="30" y="151">read_order</text>
+    <text class="end" x="410" y="151">agent</text>
+    <text x="30" y="175">Asks the model, checks that it got an Order.</text>
+  </g>
+
+  <path class="arrow" d="M220 196v14m-5-5 5 5 5-5"/>
+
+  <rect class="data" x="16" y="215" width="408" height="107" rx="8"/>
+  <text class="name" x="30" y="240">Order</text>
+  <text class="soft end" x="410" y="240">comes out</text>
+  <text class="code" x="30" y="265">product: "blue mug"</text>
+  <text class="code" x="30" y="286">quantity: 40</text>
+  <text class="code" x="30" y="307">rush: True</text>
+
+  <path class="arrow" d="M220 327v14m-5-5 5 5 5-5"/>
+
+  <rect class="yours" x="16" y="346" width="408" height="62" rx="8"/>
+  <text class="code" x="30" y="371">if order.quantity &gt; 25:</text>
+  <text class="code" x="64" y="392">print("Big order, …")</text>
+  <text class="soft end" x="410" y="371">your code</text>
+</svg>
