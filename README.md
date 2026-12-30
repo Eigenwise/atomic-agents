@@ -8,7 +8,11 @@
 
 # Write agents like you write code
 
-Atomic Agents is a Python framework. Each agent takes one typed object and gives you another. What happens between the steps is your own code.
+In Atomic Agents, an agent is a normal piece of Python: one thing in, one thing out. You snap the pieces together, and your own code decides what comes next.
+
+<img src="https://raw.githubusercontent.com/eigenwise/atomic-agents/main/.assets/readme-your-code-decides.svg" alt="AI reads and writes, your code decides. The agent read_order turns an Email into an Order. An if statement in your own code looks at the quantity and picks check_shelf or check_supplier. Both give a Stock, and the agent write_reply turns that into a Reply." width="440"/>
+
+That's a shop that answers its email. This is the first piece. It needs a [key from OpenAI](https://platform.openai.com/api-keys), or [another provider](#another-model-provider):
 
 ```bash
 pip install "atomic-agents>=2"    # Python 3.12 or newer
@@ -35,97 +39,126 @@ class Order(BaseIOSchema):
 client = instructor.from_openai(OpenAI())
 read_order = AtomicAgent[Email, Order](AgentConfig(client=client, model="gpt-6-luna"))
 
-email = Email(text="Hi! Can we get 40 blue mugs? We need them tomorrow, it's urgent.")
+email = Email(text="Hi! Can we get 40 blue mugs? We need them this week, it's urgent.")
 order = read_order.run(email)
 print(order)
-
-if order.quantity > 25:
-    print("Big order, let sales know")
 ```
 
 ```text
 {"product":"blue mug","quantity":40,"rush":true}
-Big order, let sales know
 ```
 
-`order` is a normal Python object. Your editor knows its fields, you can test the code around it, and the `if` is yours.
-
-<img src="https://raw.githubusercontent.com/eigenwise/atomic-agents/main/.assets/readme-one-agent.svg" alt="An Email goes into the agent read_order. It asks the model and checks that it got an Order. The Order comes out with a product, a quantity and rush, and your own code decides what happens next." width="520"/>
+`order` is a normal Python object. Your editor knows its fields, and you can test the code around it.
 
 [Documentation](https://eigenwise.github.io/atomic-agents/) · [Examples](https://eigenwise.github.io/atomic-agents/examples/index.html) · [Discord](https://discord.gg/J3W9b5AZJR) · [Reddit](https://www.reddit.com/r/AtomicAgents/) · [PyPI](https://pypi.org/project/atomic-agents/)
 
 ## Snap the pieces together
 
-Two pieces fit when one gives what the other takes. `read_order` gives an `Order`, so anything that takes an `Order` can come next: another agent, or a tool. A tool is plain Python with the same kind of input and output.
-
-<img src="https://raw.githubusercontent.com/eigenwise/atomic-agents/main/.assets/readme-chain.svg" alt="An Email goes into the agent read_order, which gives an Order. The tool check_stock takes that Order and gives a Stock. The agent write_reply takes that Stock and gives a Reply. Another tool that takes an Order and gives a Stock fits in the same place as check_stock." width="520"/>
+Not every piece needs AI. A tool is plain Python with the same kind of input and output as an agent. Here are two, the agent that writes the reply, and the `if` from the picture:
 
 ```python
 from atomic_agents import BaseTool
 
 class Stock(BaseIOSchema):
-    """What was ordered and what is on the shelf."""
+    """What was ordered and how much of it we can send."""
     product: str
     ordered: int
-    on_shelf: int
+    can_send: int
 
 class Reply(BaseIOSchema):
-    """One friendly sentence that tells the customer what we can send today."""
+    """One friendly sentence that says what we can send and, when we know it, on which day."""
     text: str
 
 SHELF = {"blue mug": 25, "red mug": 60, "teapot": 8}
+SUPPLIER = {"blue mug": 500, "red mug": 300, "teapot": 90}
 
-class CheckStock(BaseTool[Order, Stock]):
-    """Looks up how many are on the shelf."""
+class CheckShelf(BaseTool[Order, Stock]):
+    """Looks up how many are on our own shelf."""
 
     def run(self, params: Order) -> Stock:
-        on_shelf = SHELF[params.product]
-        return Stock(product=params.product, ordered=params.quantity, on_shelf=on_shelf)
+        can_send = min(params.quantity, SHELF[params.product])
+        return Stock(product=params.product, ordered=params.quantity, can_send=can_send)
 
-check_stock = CheckStock()
+class CheckSupplier(BaseTool[Order, Stock]):
+    """Looks up how many the supplier has. For real, you'd call their API here."""
+
+    def run(self, params: Order) -> Stock:
+        can_send = min(params.quantity, SUPPLIER[params.product])
+        return Stock(product=params.product, ordered=params.quantity, can_send=can_send)
+
+check_shelf = CheckShelf()
+check_supplier = CheckSupplier()
 write_reply = AtomicAgent[Stock, Reply](AgentConfig(client=client, model="gpt-6-luna"))
 
-stock = check_stock.run(order)
+if order.quantity > 25:
+    stock = check_supplier.run(order)
+else:
+    stock = check_shelf.run(order)
+
 print(write_reply.run(stock).text)
 ```
 
 ```text
-We can send 25 blue mugs today; the remaining 15 from your order are not currently on the shelf.
+We can send all 40 blue mugs.
 ```
 
-You call each step yourself, so you can look at what came out before you go on. Want to ask your supplier instead of the shelf? Write a tool that takes an `Order` and gives a `Stock`, and put it in the same place. The rest stays as it is.
+Two pieces fit when one gives what the other takes. Both tools take an `Order` and give a `Stock`, so `write_reply` never notices which one ran.
+
+A tool fits in the place of an agent too. Is one fixed sentence good enough for the reply? Then swap `write_reply` for a tool that takes a `Stock` and gives a `Reply`:
+
+<img src="https://raw.githubusercontent.com/eigenwise/atomic-agents/main/.assets/readme-swap-a-piece.svg" alt="Swap one piece, the rest stays the same. The same chain twice: Email, read_order, Order, check_shelf, Stock, write_reply, Reply. In the second one fill_template, plain Python, stands in the place of the agent write_reply." width="440"/>
+
+You call each step yourself, so you can print, test or stop at whatever came out before you go on.
 
 ## What the model gets to see
 
-An agent sends the model five things. You set each of them in code, so you always know what's in there.
-
-<img src="https://raw.githubusercontent.com/eigenwise/atomic-agents/main/.assets/readme-what-the-model-sees.svg" alt="A Stock goes into the agent write_reply. It sends the model your instructions, what is true right now, its earlier runs, the Stock and the shape of a Reply. When the answer doesn't fit Reply, the model tries again with the error. When it fits, the Reply comes out." width="520"/>
-
-`write_reply` doesn't know yet that more mugs are on the way. A context provider tells it. Its `get_info()` runs again for every call, so it can read a database, a file or the clock:
+`write_reply` doesn't know yet when the mugs go out. A context provider tells it. Its `get_info()` runs again for every call, so it can read a database, a file or the clock. And `show` prints the messages to the model, right before they're sent:
 
 ```python
 from atomic_agents.context import BaseDynamicContextProvider, SystemPromptGenerator
 
 class Deliveries(BaseDynamicContextProvider):
     def get_info(self) -> str:
-        return "25 blue mugs arrive on Thursday."
+        return "The next delivery leaves on Thursday."
 
 prompt = SystemPromptGenerator(
     background=["You answer customers of a small pottery shop."],
-    context_providers={"deliveries": Deliveries(title="Deliveries on the way")},
+    context_providers={"deliveries": Deliveries(title="Deliveries")},
 )
 write_reply = AtomicAgent[Stock, Reply](
     AgentConfig(client=client, model="gpt-6-luna", system_prompt_generator=prompt)
 )
 
+def show(**request):
+    for message in request["messages"]:
+        print(f"[{message['role']}]\n{message['content']}\n")
+
+client.on("completion:kwargs", show)
 print(write_reply.run(stock).text)
 ```
 
 ```text
-We can send 25 blue mugs today, and the remaining 15 are expected to arrive Thursday.
+[system]
+# IDENTITY and PURPOSE
+- You answer customers of a small pottery shop.
+
+# OUTPUT INSTRUCTIONS
+- Always respond using the proper JSON schema.
+- Always use the available additional information and context to enhance the response.
+
+# EXTRA INFORMATION AND CONTEXT
+## Deliveries
+The next delivery leaves on Thursday.
+
+[user]
+{"product":"blue mug","ordered":40,"can_send":40}
+
+We can send all 40 blue mugs, and the next delivery leaves on Thursday.
 ```
 
-An agent remembers its earlier runs. For a chatbot that's what you want. For one email after the other, call `write_reply.reset_history()` in between.
+One more thing goes along that `show` leaves out: `Reply` as a JSON schema, so the model knows what to fill in. When the answer doesn't fit that schema, the model gets the error back and tries again, three more times at most. After that you get an `InstructorRetryException`.
+
+An agent holds one conversation: on the next run, it sends this message and its answer along too. So give every customer their own agent, or call `write_reply.reset_history()` before the next one.
 
 ## Where to go next
 
@@ -142,7 +175,9 @@ The [Atomic Forge](https://github.com/eigenwise/atomic-agents/tree/main/atomic-f
 
 ## Another model provider
 
-Atomic Agents talks to models through [Instructor](https://github.com/567-labs/instructor), so Anthropic, Gemini, Groq, Mistral, Ollama and everything that speaks the OpenAI API work too. Install the provider and change the client:
+Atomic Agents talks to models through [Instructor](https://github.com/567-labs/instructor), which gets the model to fill in your class. The agents and tools that fit together, history, context providers, MCP and tracing come on top. With Instructor alone, you write those yourself.
+
+So Anthropic, Gemini, Groq, Mistral, Ollama and everything that speaks the OpenAI API work too. Install the provider and change the client:
 
 ```bash
 pip install "instructor[anthropic]"    # or [groq], [google-genai], ...
