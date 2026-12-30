@@ -1,6 +1,5 @@
 """The one place that opens a connection to an MCP server and says in words what goes wrong."""
 
-import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -39,16 +38,23 @@ async def run_in_mcp_session(connection: MCPConnection, operation: Callable[[Cli
     connection = _with_checked_keys(connection)
     lost_answers: list[Exception] = []
     logger.debug("Connecting to %s", connection.server)
+    # Only SSE waits for the server while it opens.
+    opening_limit = connection.timeout if connection.sse else None
     try:
-        async with asyncio.timeout(connection.timeout), _open_streams(connection) as (read_stream, write_stream):
+        with anyio.fail_after(opening_limit):
+            async with _open_streams(connection) as (read_stream, write_stream):
 
-            async def stop_waiting_for_a_lost_answer(message: object) -> None:
-                if isinstance(message, httpx.TransportError) or type(message) is ValueError:
-                    lost_answers.append(message)
-                    await read_stream.aclose()
+                async def stop_waiting_for_a_lost_answer(message: object) -> None:
+                    if isinstance(message, httpx.TransportError) or type(message) is ValueError:
+                        lost_answers.append(message)
+                        await read_stream.aclose()
 
-            async with ClientSession(read_stream, write_stream, message_handler=stop_waiting_for_a_lost_answer) as session:
-                return await operation(session)
+                # Ends before the streams close: a scope that ran out also cancels the awaits that stop a local server.
+                with anyio.fail_after(connection.timeout):
+                    async with ClientSession(
+                        read_stream, write_stream, message_handler=stop_waiting_for_a_lost_answer
+                    ) as session:
+                        return await operation(session)
     except Exception as error:
         failure = _failure_in_words(connection, [*lost_answers, *_single_errors(error)])
     # Raised out here, the new error doesn't carry the original one, whose request holds the headers.

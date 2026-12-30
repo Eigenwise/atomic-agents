@@ -2,7 +2,10 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 import logging
+from pathlib import Path
+import shlex
 import sys
 import time
 import traceback
@@ -155,6 +158,14 @@ async def broken(_: Request) -> Response:
     return PlainTextResponse("Oops", 500)
 
 
+async def silent_stream(_: Request) -> Response:
+    async def body():
+        yield ": nothing to say yet\n\n"
+        await asyncio.sleep(30)
+
+    return StreamingResponse(body(), media_type="text/event-stream")
+
+
 async def answer_that_breaks_off(_: Request) -> Response:
     async def body():
         yield "event: message\n"
@@ -188,6 +199,73 @@ async def test_a_local_server_that_stops(arguments, everything_shown):
     with pytest.raises(RuntimeError, match="stopped before it answered") as stopped:
         await call(connection, "dies")
     assert KEY not in everything_shown(stopped.value)
+
+
+@pytest.mark.asyncio
+async def test_an_sse_server_that_never_gives_its_endpoint_meets_the_time_limit():
+    async with serving(Starlette(routes=[Route("/sse", silent_stream)])) as address:
+        with pytest.raises(MCPConnectionError, match="didn't answer within 1 seconds"):
+            async with asyncio.timeout(10):
+                await fetch_mcp_tools_async(MCPConnection(url=address, sse=True, timeout=1))
+
+
+def test_a_server_that_starts_too_slowly_did_not_answer_in_time():
+    connection = MCPConnection(command=[sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.5)
+    with pytest.raises(MCPConnectionError, match="didn't answer within 0.5 seconds"):
+        fetch_mcp_tools(connection)
+
+
+def test_a_connection_works_on_trio():
+    trio = pytest.importorskip("trio")
+    connection = MCPConnection(command=COMMAND, env={"SHOP_KEY": KEY}, timeout=10)
+
+    assert trio.run(call, connection, "key_seen_by_the_server") == KEY
+    assert trio.run(fetch_mcp_tools_async, shlex.join(COMMAND).replace("'", '"'), MCPTransportType.STDIO)
+    with pytest.raises(RuntimeError, match="didn't answer within 3 seconds"):
+        trio.run(call, replace(connection, timeout=3), "never_answers")
+
+
+@pytest.fixture
+def server_behind_a_launcher(tmp_path: Path) -> tuple[list[str], Path]:
+    """A command that starts the server as a child, the way npx does, and the file the server writes to while it lives."""
+    heartbeat, server, launcher = tmp_path / "heartbeat", tmp_path / "server.py", tmp_path / "launcher.py"
+    server.write_text(
+        f"""
+import pathlib, runpy, threading, time
+
+def beat():
+    while True:
+        pathlib.Path({str(heartbeat)!r}).write_text(str(time.monotonic_ns()))
+        time.sleep(0.05)
+
+threading.Thread(target=beat, daemon=True).start()
+runpy.run_path({COMMAND[1]!r}, run_name="__main__")
+"""
+    )
+    launcher.write_text(f"import subprocess, sys\nsubprocess.run([sys.executable, {str(server)!r}])\n")
+    return [sys.executable, str(launcher)], heartbeat
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ended_by", ["cancelling", "time-limit"])
+async def test_an_ended_call_leaves_no_server_behind(ended_by, server_behind_a_launcher, tmp_path):
+    command, heartbeat = server_behind_a_launcher
+    call_received = tmp_path / "call-received"
+    connection = MCPConnection(command=command, env={"CALL_RECEIVED_FILE": str(call_received)}, timeout=4)
+    pending = asyncio.create_task(call(connection, "never_answers"))
+    if ended_by == "cancelling":
+        async with asyncio.timeout(10):
+            while not call_received.exists():
+                await asyncio.sleep(0.05)
+        pending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+    else:
+        with pytest.raises(RuntimeError, match="didn't answer within 4 seconds"):
+            await pending
+    last_beat = heartbeat.read_text()
+    await asyncio.sleep(0.5)
+    assert heartbeat.read_text() == last_beat
 
 
 async def never_answers_locally(started: Callable[[MCPConnection], Awaitable[None]]) -> None:

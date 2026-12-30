@@ -35,6 +35,8 @@ def shop() -> FastMCP:
     @server.tool()
     async def never_answers() -> str:
         """Wait for ever."""
+        if "CALL_RECEIVED_FILE" in os.environ:
+            Path(os.environ["CALL_RECEIVED_FILE"]).touch()
         await asyncio.Event().wait()
         return "unreachable"
 
