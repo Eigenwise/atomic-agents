@@ -13,12 +13,19 @@ The Atomic Agents hook system integrates with Instructor's event system to provi
 
 ## Supported Hook Events
 
-| Event | Description | When Triggered |
-|-------|-------------|----------------|
-| `parse:error` | Pydantic validation failures | When LLM output doesn't match schema |
-| `completion:kwargs` | Before API calls | Just before sending request to LLM |
-| `completion:response` | After API responses | When LLM returns a response |
-| `completion:error` | API or network errors | On connection failures, timeouts, etc. |
+| Event | Fires | The handler receives |
+|-------|-------|----------------------|
+| `completion:kwargs` | Before each request | The request as keyword arguments (`messages`, `model`, `tools`, `tool_choice`), so take `**kwargs` |
+| `completion:response` | After each answer, also one that then fails validation | The raw completion |
+| `completion:usage` | After an answer that reports token usage | The usage object |
+| `parse:error` | Each time an answer fails validation | The `ValidationError` |
+| `completion:error` | When the call to the provider fails | The exception |
+| `completion:last_attempt` | When the last attempt fails, before `run()` raises | The exception |
+| `token:counted` | Each time `get_context_token_count()` runs | The `TokenCountResult` |
+
+`parse:error`, `completion:error` and `completion:last_attempt` also pass `attempt_number`, `max_attempts` and
+`is_last_attempt` as keyword arguments, and `completion:usage` passes `attempt_number`. A handler that doesn't take
+them is called without them.
 
 ## Basic Hook Registration
 
@@ -327,7 +334,8 @@ def on_response_slow(response, **kwargs):
 
 ### 2. Handle Hook Exceptions
 
-Wrap hook logic to prevent failures from disrupting the agent:
+A handler that raises doesn't stop `run()`: you get a warning that names the event, without the traceback. Wrap the
+handler when you want the error in your own logs:
 
 ```python
 from functools import wraps
