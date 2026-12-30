@@ -15,7 +15,7 @@ import tomllib
 from pathlib import Path
 from typing import List, Tuple
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from markdownify import markdownify as md
 
 import atomic_agents
@@ -103,7 +103,24 @@ def extract_documentation_from_html() -> str:
     doc_main = soup.find("div", {"role": "main"})
     if doc_main is None:
         sys.exit(f'{html_file} has no element with role="main", so there is no telling where the documentation is.')
-    return md(str(doc_main))
+    return md(str(without_web_navigation(doc_main)), code_language_callback=code_language)
+
+
+def without_web_navigation(doc_main: Tag) -> Tag:
+    """Drop what only works on the website: the anchor beside each heading, and links to other places in it."""
+    for anchor in doc_main.select("a.headerlink"):
+        anchor.decompose()
+    for link in doc_main.select("a[href]"):
+        if "://" not in link["href"]:
+            link.unwrap()
+    return doc_main
+
+
+def code_language(pre: Tag) -> str:
+    """The language Sphinx put on the block around a `<pre>`, or nothing."""
+    block = pre.find_parent("div", class_=re.compile("^highlight-"))
+    language = next((name for name in block["class"] if name.startswith("highlight-")), "") if block else ""
+    return language.removeprefix("highlight-").replace("default", "")
 
 
 def process_source_file(file_path: Path, relative_path: str) -> str:

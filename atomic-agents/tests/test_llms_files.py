@@ -108,3 +108,20 @@ def test_an_example_keeps_the_readme_of_a_project_inside_it():
 
     assert "### File: atomic-examples/mcp-agent/example-mcp-server/README.md" in examples
     assert "### File: atomic-examples/mcp-agent/README.md" not in examples
+
+
+def test_the_docs_read_as_text(monkeypatch, tmp_path):
+    (tmp_path / "index.html").write_text(
+        '<div role="main"><h1>Hooks<a class="headerlink" href="#hooks" title="Link to this heading">#</a></h1>'
+        '<p>See <a class="reference internal" href="index.html#retries">retries</a> and '
+        '<a href="https://example.com/docs">the site</a>.</p>'
+        '<div class="highlight-python notranslate"><div class="highlight"><pre>agent.run()\n</pre></div></div></div>',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(generate_llms_files, "SINGLEHTML_DIR", tmp_path)
+
+    text = generate_llms_files.extract_documentation_from_html()
+
+    assert "Link to this heading" not in text
+    assert "See retries and [the site](https://example.com/docs)." in text
+    assert "```python\nagent.run()" in text
