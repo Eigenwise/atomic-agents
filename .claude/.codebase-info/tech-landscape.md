@@ -8,7 +8,7 @@
 |-------------|------|
 | Package metadata, deps, console scripts | `pyproject.toml` |
 | Locked dependency versions | `uv.lock` |
-| Legacy install shims | `setup.py`, `requirements.txt` |
+| Legacy install shim | `requirements.txt` |
 | Lint | `.flake8` |
 | Format + git hooks | `.pre-commit-config.yaml`, `[tool.black]` in `pyproject.toml` |
 | Type checking | `pyrightconfig.json` |
