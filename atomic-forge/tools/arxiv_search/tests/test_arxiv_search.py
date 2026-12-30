@@ -79,6 +79,7 @@ def test_build_search_query_groups_a_multi_word_query_before_the_category(tool):
         ("graph neural networks", "all:graph AND all:neural AND all:networks"),
         ("What is chain-of-thought prompting?", "all:What AND all:chain-of-thought AND all:prompting"),
         ('"graph neural networks" for molecules', 'all:"graph neural networks" AND all:molecules'),
+        ("vision & language - a survey", "all:vision AND all:language AND all:survey"),
         ("LLM OR agents", "all:LLM OR agents"),
         ("(LLM agents)", "all:(LLM agents)"),
         ("to be or not to be", "all:to be or not to be"),

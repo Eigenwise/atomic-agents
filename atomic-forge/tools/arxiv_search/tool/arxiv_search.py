@@ -126,7 +126,7 @@ class ArxivSearchTool(BaseTool[ArxivSearchToolInputSchema, ArxivSearchToolOutput
         words = [w if w.startswith('"') else w.strip(".,;:?!'") for w in re.findall(r'"[^"]+"|[^\s"]+', query)]
         if re.search(r"[()]", query) or {"AND", "OR", "ANDNOT"}.intersection(words):
             return f"all:{query}"
-        words = [word for word in words if word and word.lower() not in STOP_WORDS]
+        words = [word for word in words if re.search(r"\w", word) and word.lower() not in STOP_WORDS]
         return " AND ".join(f"all:{word}" for word in words) or f"all:{query}"
 
     @classmethod
