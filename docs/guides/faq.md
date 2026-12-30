@@ -351,11 +351,11 @@ atomic
 Then import and use them:
 
 ```python
-from calculator.tool.calculator import CalculatorTool, CalculatorInputSchema
+from calculator.tool.calculator import CalculatorTool, CalculatorToolInputSchema
 
 calculator = CalculatorTool()
-result = calculator.run(CalculatorInputSchema(expression="2 + 2 * 3"))
-print(result.value)  # 8.0
+result = calculator.run(CalculatorToolInputSchema(expression="2 + 2 * 3"))
+print(result.result)  # 8.00000000000000
 ```
 
 ## Streaming & Async
@@ -479,7 +479,8 @@ Turn it off:
 config = AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"})
 ```
 
-An agent that leaves `model` out gets this setting along with the default model.
+An agent that leaves `model` out gets this setting along with the default model. For `gpt-6-luna` Instructor adds it, so that
+model works without the line.
 
 To let the model reason, use OpenAI's Responses API instead. GPT-6 Astra and GPT-6.1 Sol take tools only there:
 

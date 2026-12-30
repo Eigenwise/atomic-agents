@@ -7,6 +7,7 @@ from pydantic import Field, BaseModel
 from datetime import datetime
 
 from googleapiclient.discovery import build
+from googleapiclient.http import build_http
 from youtube_transcript_api import (
     NoTranscriptFound,
     TranscriptsDisabled,
@@ -194,10 +195,11 @@ class YouTubeTranscriptTool(BaseTool[YouTubeTranscriptToolInputSchema, YouTubeTr
         Raises:
             Exception: If no metadata is found for the video.
         """
-        api_key = os.getenv("YOUTUBE_API_KEY")
-        youtube = build("youtube", "v3", developerKey=api_key)
+        youtube = build("youtube", "v3", http=build_http())
         try:
             request = youtube.videos().list(part="snippet", id=video_id)
+            # A key in the address would stand in the text of every HttpError.
+            request.headers["X-Goog-Api-Key"] = os.getenv("YOUTUBE_API_KEY", "")
             response = request.execute()
         finally:
             youtube.close()

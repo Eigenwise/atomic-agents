@@ -40,7 +40,7 @@ from my_tools.search import SearXNGSearchTool, SearXNGSearchToolConfig
 # 1. Agent generates structured search queries.
 #    Notice: query_agent's output_schema IS SearXNGSearchTool's input_schema.
 query_agent = AtomicAgent[QueryAgentInputSchema, SearXNGSearchTool.input_schema](
-    AgentConfig(client=client, model="gpt-4o-mini", ...)
+    AgentConfig(client=client, model="gpt-6-luna", ...)
 )
 
 # 2. Tool is just an object you instantiate.
@@ -88,7 +88,7 @@ class OrchestratorOutput(BaseIOSchema):
 orchestrator = AtomicAgent[OrchestratorInput, OrchestratorOutput](
     AgentConfig(
         client=client,
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
         system_prompt_generator=SystemPromptGenerator(
             background=[
                 "You route the user's request to the right tool.",
@@ -208,14 +208,14 @@ Once a tool is in your project, it's just a Python class:
 ```python
 from calculator.tool.calculator import (
     CalculatorTool,
-    CalculatorInputSchema,
+    CalculatorToolInputSchema,
     CalculatorToolConfig,
 )
 
 calculator = CalculatorTool(config=CalculatorToolConfig())
 
-result = calculator.run(CalculatorInputSchema(expression="2 + 2"))
-print(f"Result: {result.value}")  # Result: 4
+result = calculator.run(CalculatorToolInputSchema(expression="2 + 2"))
+print(f"Result: {result.result}")  # Result: 4.00000000000000
 ```
 
 This is Pattern 1 in its simplest form: you call `.run()` directly, no agent involved. The tool is reusable in any Python context — agent, script, test, web handler.

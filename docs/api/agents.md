@@ -80,10 +80,12 @@ from typing import List
 from atomic_agents import BaseIOSchema
 
 class CustomInputSchema(BaseIOSchema):
+    """The user's message, with optional context."""
     chat_message: str = Field(..., description="User's message")
     context: str = Field(None, description="Optional context for the agent")
 
 class CustomOutputSchema(BaseIOSchema):
+    """The agent's answer, with follow-up questions and a confidence score."""
     chat_message: str = Field(..., description="Agent's response")
     follow_up_questions: List[str] = Field(
         default_factory=list,
@@ -143,7 +145,7 @@ from atomic_agents.context import ChatHistory, SystemPromptGenerator
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=instructor.from_openai(OpenAI()),
-        model="gpt-4-turbo-preview",
+        model="gpt-6-luna",
         history=ChatHistory(),
         system_prompt_generator=SystemPromptGenerator()
     )
@@ -153,7 +155,7 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
 response = agent.run(user_input)
 
 # Stream responses
-async for partial_response in agent.run_async(user_input):
+for partial_response in agent.run_stream(user_input):
     print(partial_response)
 ```
 
@@ -164,7 +166,7 @@ The `AgentConfig` class provides configuration options:
 ```python
 class AgentConfig:
     client: instructor.Instructor  # Client for interacting with the language model
-    model: str = "gpt-4-turbo-preview"  # Model to use
+    model: str = "gpt-5.6-terra"  # Model to use
     history: Optional[ChatHistory] = None  # History component
     system_prompt_generator: Optional[SystemPromptGenerator] = None  # Prompt generator
     mode: Optional[Mode] = None  # Instructor mode for token accounting; follows the client when None
@@ -196,8 +198,9 @@ class BasicChatOutputSchema(BaseIOSchema):
 ### Key Methods
 
 - `run(user_input: Optional[BaseIOSchema] = None) -> BaseIOSchema`: Process user input and get response
-- `run_async(user_input: Optional[BaseIOSchema] = None)`: Stream responses asynchronously
-- `get_response(response_model=None) -> Type[BaseModel]`: Get direct model response
+- `run_stream(user_input: Optional[BaseIOSchema] = None)`: Stream partial responses
+- `run_async(user_input: Optional[BaseIOSchema] = None) -> BaseIOSchema`: Process user input and get response, with an async client
+- `run_async_stream(user_input: Optional[BaseIOSchema] = None)`: Stream partial responses, with an async client
 - `reset_history()`: Reset history to initial state
 - `get_context_provider(provider_name: str)`: Get a registered context provider
 - `register_context_provider(provider_name: str, provider: BaseDynamicContextProvider)`: Register a new context provider
@@ -235,7 +238,8 @@ The agent supports streaming responses for more interactive experiences:
 
 ```python
 async def chat():
-    async for partial_response in agent.run_async(user_input):
+    # The async methods need an agent with an async client: instructor.from_openai(AsyncOpenAI())
+    async for partial_response in agent.run_async_stream(user_input):
         # Handle each chunk of the response
         print(partial_response.chat_message)
 ```
