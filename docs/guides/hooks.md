@@ -297,8 +297,8 @@ class ProductionAgentLogger:
 
 
 # Usage
-logger = ProductionAgentLogger("my_agent")
-logger.register_with_agent(agent)
+agent_logger = ProductionAgentLogger("my_agent")
+agent_logger.register_with_agent(agent)
 ```
 
 ## Best Practices
@@ -308,6 +308,11 @@ logger.register_with_agent(agent)
 Hooks run synchronously - avoid heavy operations:
 
 ```python
+import logging
+
+logger = logging.getLogger(__name__)
+
+
 # Good: Quick logging
 def on_response(response, **kwargs):
     logger.info(f"Response received")
