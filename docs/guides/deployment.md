@@ -162,6 +162,9 @@ agent = factory.create_chat_agent(
 )
 ```
 
+`max_retries` here is the OpenAI SDK's, for rate limits, server errors and lost connections. What a failed call raises,
+and how to set the tries for a bad answer, is in [Handle errors and retries](error-handling.md).
+
 ## FastAPI Integration
 
 Deploy agents as REST APIs. An agent holds the history of one conversation, so give every conversation its own agent. Share only the client: with one agent for everybody, two requests at the same time end up in each other's conversation.
@@ -223,16 +226,13 @@ async def chat(request: ChatRequest):
     """Chat endpoint with session management."""
     session_id, agent = get_or_create_agent(request.session_id)
 
-    try:
-        response = await agent.run_async(
-            BasicChatInputSchema(chat_message=request.message)
-        )
-        return ChatResponse(
-            response=response.chat_message,
-            session_id=session_id
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    response = await agent.run_async(
+        BasicChatInputSchema(chat_message=request.message)
+    )
+    return ChatResponse(
+        response=response.chat_message,
+        session_id=session_id
+    )
 
 
 @app.delete("/session/{session_id}")
@@ -249,6 +249,10 @@ async def health_check():
     """Health check endpoint."""
     return {"status": "healthy"}
 ```
+
+When the call fails, FastAPI answers with a plain 500 and logs the exception. Don't send `str(error)` to the client
+instead: after a bad answer it holds the model's raw output. To answer with a status of your own, catch
+`InstructorRetryException` as in [Handle errors and retries](error-handling.md).
 
 The agents live in the memory of one process. With more than one worker or replica the next message can reach another process. Keep each history in a store they can all reach, such as Redis, and create the agent for each request with the history loaded from that store, without the `agents` dict: see [Writing a Custom Memory Backend](memory.md#writing-a-custom-memory-backend). Within one conversation, send the next message once the answer to the last one is in.
 
@@ -553,7 +557,7 @@ async def readiness_check():
 | API Keys | Store in secrets manager (AWS Secrets Manager, Vault) |
 | Scaling | Use async clients, implement connection pooling |
 | Monitoring | Add health checks, log request/response metrics |
-| Error Handling | Implement retries, circuit breakers, fallbacks |
+| Error Handling | [Handle errors and retries](error-handling.md) |
 | Rate Limiting | Respect API limits, implement client-side limiting |
 | Shutdown | Handle signals, drain connections gracefully |
 
