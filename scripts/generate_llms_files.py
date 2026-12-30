@@ -25,7 +25,8 @@ from docs_toctree import Page, read_docs
 # Define paths
 PROJECT_ROOT = Path(__file__).parent.parent
 DOCS_DIR = PROJECT_ROOT / "docs"
-FRAMEWORK_DIR = PROJECT_ROOT / "atomic-agents"
+# The package people install. Its tests are most of the folder above it and teach an assistant little about using it.
+FRAMEWORK_DIR = PROJECT_ROOT / "atomic-agents" / "atomic_agents"
 ATOMIC_EXAMPLES_DIR = PROJECT_ROOT / "atomic-examples"
 SINGLEHTML_DIR = DOCS_DIR / "_build" / "singlehtml"
 
@@ -145,7 +146,9 @@ def document_header(title: str, description: str, second_line: str = GENERATED_F
 def framework_source() -> str:
     """Every source file of the framework."""
     files = get_files_to_include(FRAMEWORK_DIR, SOURCE_CODE_EXTENSIONS)
-    return "".join(process_source_file(file_path, f"atomic-agents/{relative_path}") for file_path, relative_path in files)
+    return "".join(
+        process_source_file(file_path, f"atomic-agents/atomic_agents/{relative_path}") for file_path, relative_path in files
+    )
 
 
 def example_section(example_dir: Path) -> str:
@@ -155,15 +158,15 @@ def example_section(example_dir: Path) -> str:
     github_url = f"https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/{example_dir.name}"
     content += f"**View on GitHub:** {github_url}\n\n"
 
-    readme_files = list(example_dir.glob("README.*"))
-    if readme_files:
+    readme = next(example_dir.glob("README.*"), None)
+    if readme:
         content += "## Documentation\n\n"
-        content += readme_files[0].read_text(encoding="utf-8") + "\n\n"
+        content += readme.read_text(encoding="utf-8") + "\n\n"
 
     content += "## Source Code\n\n"
     for file_path, relative_path in get_files_to_include(example_dir, SOURCE_CODE_EXTENSIONS):
-        # The README is already there as documentation.
-        if not file_path.name.startswith("README"):
+        # The example's own README is already there as documentation.
+        if file_path != readme:
             content += process_source_file(file_path, f"atomic-examples/{example_dir.name}/{relative_path}")
     return content
 

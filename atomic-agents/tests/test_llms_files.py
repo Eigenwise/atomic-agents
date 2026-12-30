@@ -94,3 +94,17 @@ def test_the_index_refuses_a_name_the_framework_no_longer_has(monkeypatch):
 
     with pytest.raises(SystemExit, match="AgentConfig"):
         generate_llms_files.generate_index(generate_llms_files.DOCS_DIR)
+
+
+def test_the_source_bundle_holds_the_package_and_no_tests():
+    source = generate_llms_files.framework_source()
+
+    assert "### File: atomic-agents/atomic_agents/agents/atomic_agent.py" in source
+    assert "### File: atomic-agents/tests/" not in source
+
+
+def test_an_example_keeps_the_readme_of_a_project_inside_it():
+    examples = generate_llms_files.all_examples()
+
+    assert "### File: atomic-examples/mcp-agent/example-mcp-server/README.md" in examples
+    assert "### File: atomic-examples/mcp-agent/README.md" not in examples
