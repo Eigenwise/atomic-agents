@@ -21,7 +21,7 @@ Bundle into one message:
 1. **What should the agent do?** One sentence. Becomes the persona / `background` line.
 2. **Inputs and outputs.** Use `BasicChatInputSchema` / `BasicChatOutputSchema` for free-form chat. Use a custom pair for anything structured (extraction, classification, planning, routing). When custom, branch to the `create-atomic-schema` skill for the schema authoring.
 3. **Provider.** OpenAI / Anthropic / Groq / Ollama / Gemini / OpenRouter / MiniMax. Default: whatever the project already uses; otherwise OpenAI.
-4. **Conversational?** Yes → wire a `ChatHistory`. No (single-shot transformer) → omit it for stateless behavior.
+4. **Conversational?** Yes → wire a `ChatHistory`. No (single-shot transformer) → call `agent.reset_history()` before each `run()`. Leaving `history` out doesn't make an agent stateless, it gets its own.
 5. **Context providers.** Anything to inject into the prompt at runtime (current time, user identity, retrieved docs)? If yes, plan to also use the `create-atomic-context-provider` skill afterwards.
 
 Skip anything already settled in context.
@@ -85,7 +85,7 @@ agent = AtomicAgent[MyInput, MyOutput](
     config=AgentConfig(
         client=client,
         model=model,
-        history=ChatHistory(),  # omit for stateless
+        history=ChatHistory(),  # left out, the agent makes its own
         system_prompt_generator=SystemPromptGenerator(
             background=["You are a concise research assistant."],
             steps=[

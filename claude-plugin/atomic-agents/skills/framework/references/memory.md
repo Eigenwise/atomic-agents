@@ -37,7 +37,7 @@ history.add_message("assistant", BasicChatOutputSchema(chat_message="Hi!"))
 agent = AtomicAgent[In, Out](config=AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"}, history=history))
 ```
 
-Omit `history` entirely for stateless agents — each `run()` is independent.
+Leaving `history` out doesn't make an agent stateless. It gets its own `ChatHistory` and keeps every turn, so one agent that serves several people mixes their conversations. For calls that must not see each other, call `agent.reset_history()` before each one. In a web service, give every conversation its own agent.
 
 ## Automatic memory management
 

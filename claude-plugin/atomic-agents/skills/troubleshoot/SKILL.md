@@ -40,7 +40,8 @@ Diagnostic workflow for the "it's broken" moment. Most atomic-agents failures ar
 | Symptom | Cause | Fix |
 |---|---|---|
 | `InstructorRetryException` from `run()` with a `ValidationError` as its `__cause__` (`except ValidationError` misses it) | Model can't satisfy the output schema | Improve field `description=`s and the schema docstring first; loosen over-tight constraints; only then consider a stronger model. Inspect attempts via the `parse:error` hook |
-| Agent "forgets" earlier turns | Fresh `ChatHistory` created per call, or none passed | Create one `ChatHistory` and reuse it across `run()` calls |
+| Agent "forgets" earlier turns | A new agent or `ChatHistory` per call, or `reset_history()` between turns | Keep one agent (or one `ChatHistory`) per conversation |
+| Agent answers with another user's details | One agent serves several conversations; it keeps every turn, with or without `history=` | One agent per conversation, or `reset_history()` before calls that must stand alone |
 | Context/cost grows without bound in long sessions | Unbounded history | Set `max_context_tokens` on `AgentConfig` — oldest turns are trimmed automatically |
 | Every `run()` is slow before the LLM call even starts | Blocking I/O in a context provider's `get_info()` | `get_info()` runs on every `run()`; move fetching out, cache, or make the provider hold precomputed state |
 | `history.load(...)` "doesn't work" | Called as a classmethod | `load` is an instance method that mutates in place: `history = ChatHistory(); history.load(saved)`. `dump()` returns a JSON string |

@@ -42,7 +42,7 @@ Work through the categories below in order. Raise an issue only at ≥75% confid
 - Constructed with explicit generic parameters: `AtomicAgent[In, Out](config=...)`.
 - `AgentConfig.client` is an Instructor-wrapped client (`instructor.from_openai(...)`, `instructor.from_anthropic(...)`, etc.), not a raw provider SDK client.
   - **Scope**: this rule applies *only* to clients passed to `AgentConfig.client` — i.e., anything an `AtomicAgent` uses for chat/completions. It does **not** apply to provider-SDK calls for capabilities the framework does not cover: embeddings (`client.embeddings.create`), image generation, audio (TTS/STT), moderation, fine-tuning management, etc. Using a raw `openai` / `anthropic` / `groq` client for those is correct, not a violation. Do not flag such calls.
-- `history` is present when multi-turn state is needed; absent when each call is independent.
+- An agent always keeps history, also without `history=`. Calls that must not see each other need `reset_history()` or their own agent. One agent serving several users or requests mixes their conversations.
 - `assistant_role="model"` for Gemini, `"assistant"` elsewhere.
 - `AgentConfig.mode` matches the Instructor factory mode (`Mode.TOOLS` for OpenAI/Anthropic, `Mode.JSON` for Groq/Ollama/MiniMax, `Mode.GENAI_TOOLS` for Gemini).
 - Provider-specific required params present where the *framework* requires them: e.g. `max_tokens` in `model_api_parameters` for Anthropic.
