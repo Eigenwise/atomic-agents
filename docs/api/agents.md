@@ -218,6 +218,8 @@ agent.run({"chat_message": "Where is my parcel?"})
 
 The dict is checked against the schema first. When it doesn't fit you get Pydantic's `ValidationError` with a note on what to pass, and nothing is sent. A string or anything else raises a `TypeError`.
 
+Pydantic ignores a key it doesn't know, so a typo in the name of a field with a default goes unnoticed. Set `model_config = ConfigDict(extra="forbid")` on your schema to get an error instead.
+
 An instance of another schema than the declared one still runs and gives a `FutureWarning`. In 3.0 it becomes an error.
 
 ### Context Providers
