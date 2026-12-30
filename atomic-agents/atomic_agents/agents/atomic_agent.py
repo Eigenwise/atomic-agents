@@ -14,7 +14,7 @@ from atomic_agents.context.system_prompt_generator import (
 )
 from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base._checked_input import checked_input, counts_as_no_input
-from atomic_agents.base._schema_types import resolve_schema_types
+from atomic_agents.base._schema_types import resolve_schema_types, schema_property
 from atomic_agents.utils.token_counter import get_token_counter, TokenCountResult
 import json
 
@@ -371,19 +371,15 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """
         self.history.add_message(self.tool_result_role, content)
 
-    def _resolve_schema_types(self) -> tuple[Type[BaseIOSchema], Type[BaseIOSchema]]:
-        """Resolve schemas using the same inheritance rule as component bases."""
-        return resolve_schema_types(self, AtomicAgent) or (BasicChatInputSchema, BasicChatOutputSchema)
+    @schema_property
+    def input_schema(self) -> Type[InputSchema]:
+        """The input schema this agent was declared with, or BasicChatInputSchema. The class gives it too."""
+        return _agent_schemas(self)[0]
 
-    @property
-    def input_schema(self) -> Type[BaseIOSchema]:
-        """Return the concrete input schema, or the default for an untyped agent."""
-        return self._resolve_schema_types()[0]
-
-    @property
-    def output_schema(self) -> Type[BaseIOSchema]:
-        """Return the concrete output schema, or the default for an untyped agent."""
-        return self._resolve_schema_types()[1]
+    @schema_property
+    def output_schema(self) -> Type[OutputSchema]:
+        """The output schema this agent was declared with, or BasicChatOutputSchema. The class gives it too."""
+        return _agent_schemas(self)[1]
 
     def _build_system_messages(self) -> List[Dict]:
         """
@@ -1059,3 +1055,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
     def hooks_enabled(self) -> bool:
         """Check if hooks are enabled."""
         return self._hooks_enabled
+
+
+def _agent_schemas(agent: object) -> tuple[Type[Any], Type[Any]]:
+    return resolve_schema_types(agent, AtomicAgent) or (BasicChatInputSchema, BasicChatOutputSchema)

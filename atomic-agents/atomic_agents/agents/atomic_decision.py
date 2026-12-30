@@ -1,14 +1,14 @@
 """Decisions: a model picks from the answers a schema offers and gives a probability for each."""
 
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 
 from instructor.decisions.client import AsyncDecisionsClient, DecisionsClient
 from pydantic import BaseModel, ConfigDict, Field
 
 from atomic_agents.agents._wrong_client import WrongClientError
 from atomic_agents.base._checked_input import checked_input
-from atomic_agents.base._schema_types import resolve_schema_types
+from atomic_agents.base._schema_types import resolve_schema_types, schema_property
 from atomic_agents.base.base_io_schema import BaseIOSchema
 
 # A yes or no is called "noul" by TypeSafe and "predicate" by OpenAI, and each names its probability differently.
@@ -85,14 +85,15 @@ class AtomicDecision[InputSchema: BaseIOSchema, DecisionSchema: BaseIOSchema]:
     def model(self) -> str:
         return self._client.model
 
-    @property
-    def input_schema(self) -> type[BaseIOSchema]:
-        return self._schema_types()[0]
+    @schema_property
+    def input_schema(self) -> type[InputSchema]:
+        """The input schema this decision was declared with. The class gives it too."""
+        return _decision_schemas(self)[0]
 
-    @property
+    @schema_property
     def output_schema(self) -> type[DecisionSchema]:
-        # The type arguments are only known at runtime, which a type checker cannot follow.
-        return cast("type[DecisionSchema]", self._schema_types()[1])
+        """The decision schema this decision was declared with. The class gives it too."""
+        return _decision_schemas(self)[1]
 
     def run(self, user_input: InputSchema | dict[str, Any]) -> DecisionSchema:
         """Decide on the input and return the filled-in decision schema."""
@@ -112,12 +113,6 @@ class AtomicDecision[InputSchema: BaseIOSchema, DecisionSchema: BaseIOSchema]:
         """The async version of `run_with_probabilities`."""
         return _read_result(*await self._decide_async(user_input))
 
-    def _schema_types(self) -> tuple[type[BaseIOSchema], type[BaseIOSchema]]:
-        schema_types = resolve_schema_types(self, AtomicDecision)
-        if schema_types is None:
-            raise TypeError("Name both schemas: AtomicDecision[InputSchema, DecisionSchema](config)")
-        return schema_types
-
     def _context(self, user_input: InputSchema | dict[str, Any]) -> dict[str, Any]:
         return checked_input(user_input, self.input_schema, tolerated=BaseModel).model_dump(mode="json")
 
@@ -130,6 +125,13 @@ class AtomicDecision[InputSchema: BaseIOSchema, DecisionSchema: BaseIOSchema]:
         if not isinstance(self._client, AsyncDecisionsClient):
             raise WrongClientError("This decision has a sync client. Use run or run_with_probabilities instead.")
         return await self._client.create_with_completion(response_model=self.output_schema, context=self._context(user_input))
+
+
+def _decision_schemas(decision: object) -> tuple[type[Any], type[Any]]:
+    schemas = resolve_schema_types(decision, AtomicDecision)
+    if schemas is None:
+        raise TypeError("Name both schemas: AtomicDecision[InputSchema, DecisionSchema](config)")
+    return schemas
 
 
 def _read_result[DecisionSchema: BaseIOSchema](output: DecisionSchema, raw: dict[str, Any]) -> DecisionResult[DecisionSchema]:

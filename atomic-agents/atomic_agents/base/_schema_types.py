@@ -1,12 +1,42 @@
-"""Resolve schema parameters through reusable generic subclasses."""
+"""Resolve schema parameters through reusable generic subclasses, for an instance and for its class."""
 
-from typing import Any, get_args, get_origin
+from collections.abc import Callable
+from typing import Any, Never, TypeVar, get_args, get_origin
 
 from atomic_agents.base.base_io_schema import BaseIOSchema
 
 
-def resolve_schema_types(instance: object, schema_base: type) -> tuple[type[BaseIOSchema], type[BaseIOSchema]] | None:
-    """Find the first schema binding in left-to-right declared-base order.
+class schema_property[Schema: BaseIOSchema]:
+    """
+    A read-only property that a class answers too, with what its instances would give.
+
+    The decorated function gets the instance, or the class when the schema is read from there.
+    """
+
+    def __init__(self, read: Callable[[Any], type[Schema]]) -> None:
+        self._read = read
+        self.__doc__ = read.__doc__
+
+    def __get__(self, instance: object | None, owner: type) -> type[Schema]:
+        if instance is not None:
+            return self._read(instance)
+        # Only an AttributeError lets hasattr, inspect and mock pass over a class without schemas.
+        name = owner.__name__
+        unnamed = AttributeError(f"{name} doesn't name its schemas. Do that first: class Yours({name}[YourInput, YourOutput])")
+        try:
+            schema = self._read(owner)
+        except TypeError as error:
+            raise unnamed from error
+        if isinstance(schema, TypeVar):
+            raise unnamed
+        return schema
+
+    def __set__(self, instance: object, schema: Never) -> Never:
+        raise AttributeError(f"{type(instance).__name__} takes its schemas from its type parameters, they can't be set.")
+
+
+def resolve_schema_types(component: object, schema_base: type) -> tuple[type[BaseIOSchema], type[BaseIOSchema]] | None:
+    """Find the first schema binding of an instance or a class, in left-to-right declared-base order.
 
     An inherited specialization takes precedence over a later redeclared base.
     Callers supply their own defaults when no schema-base binding is found.
@@ -26,4 +56,18 @@ def resolve_schema_types(instance: object, schema_base: type) -> tuple[type[Base
                 return schemas
         return None
 
-    return resolve(getattr(instance, "__orig_class__", type(instance)), {})
+    return resolve(component if isinstance(component, type) else _specialized_class(component), {})
+
+
+def resolve_component_schemas(component: object, schema_base: type) -> tuple[type[Any], type[Any]]:
+    """The schemas of a tool, resource or prompt, with BaseIOSchema for one that names none."""
+    schemas = resolve_schema_types(component, schema_base)
+    if schemas is not None:
+        return schemas
+    # Dynamic subclasses that do not forward the parameters of their base still carry them themselves.
+    own_parameters = get_args(_specialized_class(component))
+    return own_parameters if len(own_parameters) == 2 else (BaseIOSchema, BaseIOSchema)
+
+
+def _specialized_class(instance: object) -> Any:
+    return getattr(instance, "__orig_class__", type(instance))
