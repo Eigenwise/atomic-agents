@@ -387,7 +387,6 @@ class SchemaTransformer:
                         )
                         python_type = List[Union[tuple([*item_types, items_type])]]
                     else:
-                        items_schema = prop_schema.get("items", {})
                         item_type, _ = SchemaTransformer.json_to_pydantic_field(
                             items_schema, True, root_schema, model_cache, untitled_model_name
                         )

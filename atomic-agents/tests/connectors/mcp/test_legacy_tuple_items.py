@@ -99,6 +99,20 @@ def test_open_legacy_tuple_keeps_extra_items(output):
     assert json.loads(model.model_validate(payload).model_dump_json()) == payload
 
 
+@pytest.mark.parametrize("output", [False, True])
+@pytest.mark.parametrize("overrides", [{"additionalItems": True}, {"items": []}])
+def test_legacy_tuple_open_to_anything_is_generated(output, overrides):
+    field_schema = legacy_tuple_schema(**overrides)
+    del field_schema["minItems"], field_schema["maxItems"]
+    schema, model = make_model(field_schema, output)
+    payload = {"point": [7, "east", {"extra": 1}]}
+    if not output:
+        payload["tool_name"] = "locate"
+
+    assert Draft7Validator(schema).is_valid(payload)
+    assert json.loads(model.model_validate(payload).model_dump_json()) == payload
+
+
 def test_tool_with_legacy_tuple_argument_is_generated():
     definition = MCPToolDefinition(
         name="select_range",
