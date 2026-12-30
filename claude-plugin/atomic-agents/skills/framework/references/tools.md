@@ -182,18 +182,13 @@ Full client-side example: `atomic-examples/mcp-agent/example-client/`. A matchin
 
 ## Prebuilt tools (Atomic Forge)
 
-The `atomic-forge` workspace ships production-ready tools: arXiv search, Bocha, calculator, datetime, Fía Signals, Hacker News search, PDF reader, SearXNG, Tavily, weather (Open-Meteo), webpage scraper, Wikipedia search, and YouTube transcript scraper. Install into a project with:
-
-```bash
-atomic download calculator
-atomic download tavily_search
-```
+The `atomic-forge` workspace ships production-ready tools: arXiv search, Bocha, calculator, datetime, Fía Signals, Hacker News search, PDF reader, SearXNG, Tavily, weather (Open-Meteo), webpage scraper, Wikipedia search, and YouTube transcript scraper. To copy one into a project, run `atomic` and pick it from the menu. There is no subcommand that names a tool.
 
 Treat them as reference implementations when writing new tools.
 
 ## Distributing a standalone tool
 
-In-project tools live alongside agents (`<project>/tools/<name>_tool.py`) — see `project-structure.md`. A tool meant to be **distributed** (installable via `atomic download` or as its own package) uses a different layout: its own `pyproject.toml`, `tests/`, `requirements.txt`, `README.md`, and a `tool/` subdirectory for the implementation. Follow `atomic-forge/guides/tool_structure.md` when packaging for distribution.
+In-project tools live alongside agents (`<project>/tools/<name>_tool.py`) — see `project-structure.md`. A tool meant to be **distributed** (picked from the `atomic` menu or installed as its own package) uses a different layout: its own `pyproject.toml`, `tests/`, `requirements.txt`, `README.md`, and a `tool/` subdirectory for the implementation. Follow `atomic-forge/guides/tool_structure.md` when packaging for distribution.
 
 ## Common mistakes
 

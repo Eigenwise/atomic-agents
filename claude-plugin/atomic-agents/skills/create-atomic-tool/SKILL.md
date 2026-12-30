@@ -197,4 +197,4 @@ Tell the user:
 - `MCPTransportType.STREAMABLE_HTTP` — the correct value is `HTTP_STREAM`.
 - Implementing `async def arun(...)` — the framework calls `run_async`.
 
-For deeper material — MCP interop, packaging a tool for `atomic download`, advanced router patterns — load `../framework/references/tools.md`.
+For deeper material — MCP interop, packaging a tool for the `atomic` menu, advanced router patterns — load `../framework/references/tools.md`.
