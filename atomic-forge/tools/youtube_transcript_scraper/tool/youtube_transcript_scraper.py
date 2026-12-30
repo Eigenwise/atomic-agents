@@ -152,11 +152,12 @@ class YouTubeTranscriptTool(BaseTool[YouTubeTranscriptToolInputSchema, YouTubeTr
         try:
             return transcript_api.fetch(video_id)
         except NoTranscriptFound:
-            # fetch() only looks for English. YouTube generates captions in the spoken language, so that one goes first.
+            # fetch() only looks for plain "en". YouTube generates captions in the spoken language, so that one goes first.
             transcripts = transcript_api.list(video_id)
             spoken_languages = [transcript.language_code for transcript in transcripts if transcript.is_generated]
             all_languages = [transcript.language_code for transcript in transcripts]
-            return transcripts.find_transcript(spoken_languages + all_languages).fetch()
+            regional_english = [code for code in all_languages if code.startswith("en-")]
+            return transcripts.find_transcript(regional_english + spoken_languages + all_languages).fetch()
 
     @staticmethod
     def extract_video_id(url: str) -> str:

@@ -129,6 +129,7 @@ def available_transcripts(manual: list[str], generated: list[str]) -> Transcript
         (["de", "ko"], ["ko"], ("ko", False)),
         (["de", "ko"], [], ("de", False)),
         (["de", "en"], ["ko"], ("en", False)),
+        (["ar", "en-GB"], ["ko"], ("en-GB", False)),
     ],
 )
 def test_omitted_language_falls_back_to_the_spoken_language(manual, generated, expected):
