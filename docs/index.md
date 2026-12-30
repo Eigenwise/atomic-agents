@@ -47,16 +47,16 @@ All logic and control flows are written in Python, enabling developers to apply 
 
 ## Installation
 
-You can install Atomic Agents using pip:
+Atomic Agents needs Python 3.12 or newer. You can install it using pip:
 
 ```bash
-pip install atomic-agents
+pip install "atomic-agents>=2"
 ```
 
 Or using uv (recommended):
 
 ```bash
-uv add atomic-agents
+uv add "atomic-agents>=2"
 ```
 
 Make sure you also install the provider you want to use. Provider SDKs are available as instructor extras:

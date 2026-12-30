@@ -71,11 +71,13 @@ Built on [Instructor](https://github.com/jxnl/instructor) and [Pydantic](https:/
 ## Getting Started
 
 ### Installation
-To install Atomic Agents, you can use pip:
+Atomic Agents needs Python 3.12 or newer. To install it, you can use pip:
 
 ```bash
-pip install atomic-agents
+pip install "atomic-agents>=2"
 ```
+
+On Python 3.11 or older that line stops with an error. Without the `>=2`, pip quietly installs an old 1.x version there, and the examples below don't run on it.
 
 Make sure you also install the provider you want to use. Provider SDKs are available as instructor extras:
 
@@ -213,63 +215,54 @@ This allows your agent to include the search results (or any other context) in i
 
 Atomic Agents makes it easy to chain agents and tools together by aligning their input and output schemas. This design allows you to swap out components effortlessly, promoting modularity and reusability in your AI applications.
 
-Suppose you have an agent that generates search queries and you want to use these queries with different search tools. By aligning the agent's output schema with the input schema of the search tool, you can easily chain them together or switch between different search providers.
-
-Here's how you can achieve this:
+Suppose an agent writes search queries and a search tool runs them. Give the agent the tool's input schema as its output schema, and its answer goes straight into the tool:
 
 ```python
 import instructor
 import openai
 from pydantic import Field
-from atomic_agents import BaseIOSchema, AtomicAgent, AgentConfig
-from atomic_agents.context import SystemPromptGenerator
+from atomic_agents import AgentConfig, AtomicAgent, BaseIOSchema, BaseTool
 
-# Import the search tool you want to use
-from web_search_agent.tools.searxng_search import SearXNGSearchTool
+class QuestionSchema(BaseIOSchema):
+    """A question that takes a search to answer."""
+    question: str = Field(..., description="The question to answer.")
 
-# Define the input schema for the query agent
-class QueryAgentInputSchema(BaseIOSchema):
-    """Input schema for the QueryAgent."""
-    instruction: str = Field(..., description="Instruction to generate search queries for.")
-    num_queries: int = Field(..., description="Number of queries to generate.")
+class WebSearchInputSchema(BaseIOSchema):
+    """Search the web."""
+    queries: list[str] = Field(..., description="Three different search queries.")
 
-# Initialize the query agent
-query_agent = AtomicAgent[QueryAgentInputSchema, SearXNGSearchTool.input_schema](
-    config=AgentConfig(
-        client=instructor.from_openai(openai.OpenAI()),
-        model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
-        system_prompt_generator=SystemPromptGenerator(
-            background=[
-                "You are an intelligent query generation expert.",
-                "Your task is to generate a specified number of diverse and highly relevant queries based on a given instruction."
-            ],
-            steps=[
-                "Receive the instruction and the number of queries to generate.",
-                "Generate the queries in JSON format."
-            ],
-            output_instructions=[
-                "Ensure each query is unique and relevant.",
-                "Provide the queries in the expected schema."
-            ],
-        ),
-    )
+class SearchResultsSchema(BaseIOSchema):
+    """What a search found."""
+    results: list[str] = Field(..., description="One line per result.")
+
+class WebSearchTool(BaseTool[WebSearchInputSchema, SearchResultsSchema]):
+    """Stands in for a real search, such as one from the Atomic Forge."""
+
+    def run(self, params: WebSearchInputSchema) -> SearchResultsSchema:
+        return SearchResultsSchema(results=[f"A page about {query}" for query in params.queries])
+
+query_config = AgentConfig(
+    client=instructor.from_openai(openai.OpenAI()),
+    model="gpt-5.6-terra",
+    model_api_parameters={"reasoning_effort": "none"},
 )
+
+web_query_agent = AtomicAgent[QuestionSchema, WebSearchInputSchema](config=query_config)
+
+question = QuestionSchema(question="Who won the Nobel Prize in Physics in 2024?")
+print(WebSearchTool().run(web_query_agent.run(question)).results)
 ```
 
-In this example:
-
-- **Modularity**: By setting the `output_schema` of the `query_agent` to match the `input_schema` of `SearXNGSearchTool`, you can directly use the output of the agent as input to the tool.
-- **Swapability**: If you decide to switch to a different search provider, you can import a different search tool and update the `output_schema` accordingly.
-
-For instance, to switch to another search service:
+To switch to another search tool, make the agent with that tool's input schema. The config stays the same:
 
 ```python
-# Import a different search tool
-from web_search_agent.tools.another_search import AnotherSearchTool
+class PaperSearchInputSchema(BaseIOSchema):
+    """Search scientific papers."""
+    topic: str = Field(..., description="The subject, in a few words.")
+    published_since: int = Field(..., description="The earliest year to include.")
 
-# Update the output schema
-query_agent.config.output_schema = AnotherSearchTool.input_schema
+paper_query_agent = AtomicAgent[QuestionSchema, PaperSearchInputSchema](config=query_config)
+print(paper_query_agent.run(question))
 ```
 
 This design pattern simplifies the process of chaining agents and tools, making your AI applications more adaptable and easier to maintain.
