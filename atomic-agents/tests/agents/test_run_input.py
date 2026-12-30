@@ -57,6 +57,9 @@ def agent_for(method: str) -> AtomicAgent[Question, Answer]:
 
 
 def call(agent: AtomicAgent, method: str, *user_input: object) -> None:
+    async def await_answer() -> None:
+        await agent.run_async(*user_input)
+
     async def collect_stream() -> None:
         async for _ in agent.run_async_stream(*user_input):
             pass
@@ -67,7 +70,7 @@ def call(agent: AtomicAgent, method: str, *user_input: object) -> None:
         case "run_stream":
             list(agent.run_stream(*user_input))
         case "run_async":
-            asyncio.run(agent.run_async(*user_input))
+            asyncio.run(await_answer())
         case "run_async_stream":
             asyncio.run(collect_stream())
 
@@ -108,13 +111,30 @@ def test_anything_else_says_what_to_pass(method: str, not_a_schema: object) -> N
 
 
 @pytest.mark.parametrize("method", ALL_METHODS)
-def test_another_schema_still_runs_and_warns(method: str) -> None:
+@pytest.mark.parametrize("wrong_input", [{"txt": "Where is it now?"}, "Where is it now?"])
+def test_a_refused_input_leaves_the_agent_as_it_was(method: str, wrong_input: object) -> None:
     agent = agent_for(method)
+    call(agent, method, Question(text="Where is my parcel?"))
+    turn, messages = agent.history.get_current_turn_id(), agent.history.get_history()
 
-    with pytest.warns(FutureWarning, match="Got Invoice. Pass a Question, or a dict with its fields: text."):
+    with pytest.raises((TypeError, ValidationError)):
+        call(agent, method, wrong_input)
+
+    assert agent.history.get_current_turn_id() == turn
+    assert agent.history.get_history() == messages
+    assert agent.current_user_input == Question(text="Where is my parcel?")
+
+
+@pytest.mark.parametrize("method", ALL_METHODS)
+def test_another_schema_still_runs_and_warns_at_the_line_of_the_caller(method: str) -> None:
+    agent = agent_for(method)
+    ways_out = "Got Invoice. Pass a Question, or a dict with its fields: text. Or name Invoice as the input schema"
+
+    with pytest.warns(FutureWarning, match=ways_out) as caught:
         call(agent, method, Invoice(number=7))
 
     assert agent.history.get_history()[0]["content"] == '{"number":7}'
+    assert [warning.filename for warning in caught if warning.category is FutureWarning] == [__file__]
 
 
 @pytest.mark.parametrize("method", ALL_METHODS)

@@ -38,7 +38,7 @@ def checked_input[Schema: BaseIOSchema](user_input: object, schema: type[Schema]
     if not isinstance(user_input, tolerated):
         raise TypeError(problem)
     warnings.warn(
-        f"{problem} This becomes an error in 3.0.",
+        f"{problem} Or name {passed} as the input schema, in the square brackets. This becomes an error in 3.0.",
         FutureWarning,
         skip_file_prefixes=(_FRAMEWORK_FOLDER,),
     )
