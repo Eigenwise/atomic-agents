@@ -1,7 +1,9 @@
 import logging
 import os
 import shutil
+import stat
 import tempfile
+from contextlib import suppress
 
 import git
 import yaml
@@ -27,7 +29,13 @@ class GithubRepoCloner:
             raise
 
     def cleanup(self):
-        shutil.rmtree(self.temp_dir, ignore_errors=True)
+        def delete_read_only(_function, path, _error):
+            # Git makes object files read-only, and Windows refuses to delete those.
+            with suppress(OSError):
+                os.chmod(path, stat.S_IWRITE)
+                os.unlink(path)
+
+        shutil.rmtree(self.temp_dir, onexc=delete_read_only)
 
 
 class AtomicToolManager:

@@ -64,11 +64,21 @@ class WikipediaArticle(BaseIOSchema):
     thumbnail_url: Optional[str] = Field(None, description="URL of a thumbnail image for the article, when available.")
 
 
+class WikipediaSearchFailure(BaseIOSchema):
+    """A query that could not be completed, distinct from a successful empty search."""
+
+    query: str = Field(..., description="The query that failed.")
+    error: str = Field(..., description="Reason the query could not be completed.")
+
+
 class WikipediaSearchToolOutputSchema(BaseIOSchema):
     """Output of the Wikipedia search tool."""
 
     results: List[WikipediaArticle] = Field(
         ..., description="Articles returned across all queries, in best-match order per query."
+    )
+    failures: List[WikipediaSearchFailure] = Field(
+        default_factory=list, description="Queries that failed; an empty results list is conclusive only when this is empty."
     )
 
 
@@ -114,6 +124,8 @@ class WikipediaSearchTool(BaseTool[WikipediaSearchToolInputSchema, WikipediaSear
             if resp.status != 200:
                 raise Exception(f"Wikipedia search failed for '{query}': {resp.status} {resp.reason}")
             data = await resp.json()
+        if "error" in data:
+            raise Exception(f"Wikipedia search failed for '{query}': {data['error'].get('info', data['error'])}")
         return [hit["title"] for hit in data.get("query", {}).get("search", [])]
 
     async def _fetch_summary(self, session: aiohttp.ClientSession, title: str, language: str) -> Optional[dict]:
@@ -158,11 +170,13 @@ class WikipediaSearchTool(BaseTool[WikipediaSearchToolInputSchema, WikipediaSear
     ) -> List[WikipediaArticle]:
         titles = await self._search_titles(session, query, language, limit)
         articles: List[WikipediaArticle] = []
+        summary_error: Optional[Exception] = None
         for title in titles:
             try:
                 summary_data = await self._fetch_summary(session, title, language)
             except Exception as e:
                 logger.warning("Failed to fetch summary for '%s': %s", title, e)
+                summary_error = e
                 continue
             if not summary_data:
                 continue
@@ -187,6 +201,8 @@ class WikipediaSearchTool(BaseTool[WikipediaSearchToolInputSchema, WikipediaSear
                     thumbnail_url=(summary_data.get("thumbnail") or {}).get("source"),
                 )
             )
+        if summary_error is not None and not articles:
+            raise summary_error
         return articles
 
     async def run_async(self, params: WikipediaSearchToolInputSchema) -> WikipediaSearchToolOutputSchema:
@@ -200,12 +216,14 @@ class WikipediaSearchTool(BaseTool[WikipediaSearchToolInputSchema, WikipediaSear
             grouped = await asyncio.gather(*tasks, return_exceptions=True)
 
         results: List[WikipediaArticle] = []
+        failures: List[WikipediaSearchFailure] = []
         for query, group in zip(params.queries, grouped):
             if isinstance(group, Exception):
                 logger.warning("Query '%s' failed: %s", query, group)
+                failures.append(WikipediaSearchFailure(query=query, error=str(group) or type(group).__name__))
                 continue
             results.extend(group)
-        return WikipediaSearchToolOutputSchema(results=results)
+        return WikipediaSearchToolOutputSchema(results=results, failures=failures)
 
     def run(self, params: WikipediaSearchToolInputSchema) -> WikipediaSearchToolOutputSchema:
         with ThreadPoolExecutor() as executor:

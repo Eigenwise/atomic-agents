@@ -281,7 +281,7 @@ class ChatHistory(BaseChatHistory):
                 "role": message.role,
                 "content": {
                     "class_name": f"{content_class.__module__}.{class_name}",
-                    "data": message.content.model_dump_json(round_trip=True),
+                    "data": message.content.model_dump_json(round_trip=True, by_alias=False),
                 },
                 "turn_id": message.turn_id,
             }

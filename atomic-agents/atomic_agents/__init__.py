@@ -4,6 +4,7 @@ Atomic Agents - A modular framework for building AI agents.
 
 # Core exports - base classes only
 from .agents.atomic_agent import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
+from .agents.atomic_decision import AtomicDecision, DecisionAnswer, DecisionConfig, DecisionResult
 from .base import BaseIOSchema, BaseTool, BaseToolConfig, VideoURL
 
 # Version info - read from pyproject.toml via package metadata
@@ -16,6 +17,10 @@ __all__ = [
     "AgentConfig",
     "BasicChatInputSchema",
     "BasicChatOutputSchema",
+    "AtomicDecision",
+    "DecisionConfig",
+    "DecisionAnswer",
+    "DecisionResult",
     "BaseIOSchema",
     "BaseTool",
     "BaseToolConfig",

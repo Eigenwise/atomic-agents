@@ -122,6 +122,15 @@ effect. Pydantic's `model_parametrized_name()` can provide a name suitable for a
 provider's tool-name requirements when a specialization is used as an agent
 output schema.
 
+## Decisions
+
+`AtomicDecision` has a model pick from the answers a schema offers and gives the probability of each. The [decisions guide](/guides/decisions) shows how to use it.
+
+```{eval-rst}
+.. automodule:: atomic_agents.agents.atomic_decision
+   :members: DecisionConfig, DecisionAnswer, DecisionResult, AtomicDecision
+```
+
 ## Base Agent
 
 The `AtomicAgent` class is the foundation for building AI agents in the Atomic Agents framework. It handles chat interactions, history management, system prompts, and responses from language models.

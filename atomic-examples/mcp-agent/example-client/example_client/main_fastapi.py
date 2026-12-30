@@ -27,7 +27,7 @@ class MCPConfig:
     mcp_server_url: str = "http://localhost:6969"
     openai_model: str = "gpt-5.6-terra"
     openai_api_key: str = os.getenv("OPENAI_API_KEY") or ""
-    reasoning_effort: str = "low"
+    reasoning_effort: str = "none"
 
     def __post_init__(self):
         if not self.openai_api_key:

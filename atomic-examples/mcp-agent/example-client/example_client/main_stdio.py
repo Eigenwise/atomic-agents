@@ -29,7 +29,7 @@ class MCPConfig:
 
     openai_model: str = "gpt-5.6-terra"
     openai_api_key: str = os.getenv("OPENAI_API_KEY")
-    reasoning_effort: str = "low"
+    reasoning_effort: str = "none"
 
     # Command to run the STDIO server.
     # In practice, this could be something like "pipx some-other-persons-server or npx some-other-persons-server

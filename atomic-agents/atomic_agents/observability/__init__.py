@@ -60,7 +60,8 @@ def _warn_unknown_options(options: dict[str, object]) -> None:
 
 class AtomicAgentsInstrumentor:
     """
-    Installs AGENT, TOOL and LLM-attempt spans around ``AtomicAgent`` and ``BaseTool`` calls.
+    Installs AGENT, TOOL, LLM-attempt and decision spans around ``AtomicAgent``, ``BaseTool`` and
+    ``AtomicDecision`` calls.
 
     The public surface mirrors OpenTelemetry's ``BaseInstrumentor`` (``instrument`` / ``uninstrument``)
     without depending on it, because Arize Phoenix only guarantees ``opentelemetry-api`` and

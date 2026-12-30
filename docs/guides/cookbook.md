@@ -45,6 +45,7 @@ def create_basic_chatbot():
         config=AgentConfig(
             client=client,
             model="gpt-5.6-terra",
+            model_api_parameters={"reasoning_effort": "none"},
             history=ChatHistory()
         )
     )
@@ -132,6 +133,7 @@ def create_memory_chatbot():
         config=AgentConfig(
             client=client,
             model="gpt-5.6-terra",
+            model_api_parameters={"reasoning_effort": "none"},
             history=history,
             system_prompt_generator=system_prompt
         )
@@ -250,6 +252,7 @@ def create_structured_agent():
         config=AgentConfig(
             client=client,
             model="gpt-5.6-terra",
+            model_api_parameters={"reasoning_effort": "none"},
             history=ChatHistory(),
             system_prompt_generator=system_prompt
         )
@@ -313,19 +316,19 @@ class Provider(Enum):
 
 
 def get_client(provider: Provider):
-    """Get instructor client for specified provider."""
+    """Get instructor client, model and API parameters for specified provider."""
 
     if provider == Provider.OPENAI:
         from openai import OpenAI
-        return instructor.from_openai(OpenAI()), "gpt-5.6-terra"
+        return instructor.from_openai(OpenAI()), "gpt-5.6-terra", {"reasoning_effort": "none"}
 
     elif provider == Provider.ANTHROPIC:
         from anthropic import Anthropic
-        return instructor.from_anthropic(Anthropic()), "claude-haiku-5-5"
+        return instructor.from_anthropic(Anthropic()), "claude-haiku-5-5", {"max_tokens": 4096}
 
     elif provider == Provider.GROQ:
         from groq import Groq
-        return instructor.from_groq(Groq(), mode=instructor.Mode.JSON), "openai/gpt-oss-120b"
+        return instructor.from_groq(Groq(), mode=instructor.Mode.JSON), "openai/gpt-oss-120b", {}
 
     elif provider == Provider.OLLAMA:
         from openai import OpenAI
@@ -333,19 +336,20 @@ def get_client(provider: Provider):
             OpenAI(base_url="http://localhost:11434/v1", api_key="ollama"),
             mode=instructor.Mode.JSON
         )
-        return client, "llama3"
+        return client, "llama3", {}
 
     raise ValueError(f"Unknown provider: {provider}")
 
 
 def create_agent(provider: Provider) -> AtomicAgent:
     """Create agent with specified provider."""
-    client, model = get_client(provider)
+    client, model, model_api_parameters = get_client(provider)
 
     return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
             model=model,
+            model_api_parameters=model_api_parameters,
             history=ChatHistory()
         )
     )
@@ -478,6 +482,7 @@ def create_tool_agent():
         config=AgentConfig(
             client=client,
             model="gpt-5.6-terra",
+            model_api_parameters={"reasoning_effort": "none"},
             history=ChatHistory(),
             system_prompt_generator=system_prompt
         )
@@ -555,6 +560,7 @@ def create_streaming_agent():
         config=AgentConfig(
             client=client,
             model="gpt-5.6-terra",
+            model_api_parameters={"reasoning_effort": "none"},
             history=ChatHistory()
         )
     )
@@ -691,6 +697,7 @@ class ResearchAgent:
             config=AgentConfig(
                 client=self.client,
                 model="gpt-5.6-terra",
+                model_api_parameters={"reasoning_effort": "none"},
                 system_prompt_generator=SystemPromptGenerator(
                     background=["You generate effective search queries for research."],
                     steps=["Analyze the topic.", "Generate diverse, specific queries."],
@@ -704,6 +711,7 @@ class ResearchAgent:
             config=AgentConfig(
                 client=self.client,
                 model="gpt-5.6-terra",
+                model_api_parameters={"reasoning_effort": "none"},
                 system_prompt_generator=SystemPromptGenerator(
                     background=["You synthesize research findings into clear summaries."],
                     steps=["Review the research results.", "Identify key patterns.", "Synthesize findings."],
@@ -851,6 +859,7 @@ class RAGAgent:
             config=AgentConfig(
                 client=self.client,
                 model="gpt-5.6-terra",
+                model_api_parameters={"reasoning_effort": "none"},
                 history=ChatHistory(),
                 system_prompt_generator=SystemPromptGenerator(
                     background=[

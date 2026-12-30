@@ -126,7 +126,8 @@ load_dotenv()
 class Config:
     openai_api_key: str
     model: str = "gpt-5.6-terra"
-    max_tokens: int = 2048
+    reasoning_effort: str = "none"
+    max_completion_tokens: int = 2048
     temperature: float = 0.2
 
     @classmethod

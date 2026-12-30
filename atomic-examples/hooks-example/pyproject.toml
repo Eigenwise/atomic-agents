@@ -16,7 +16,7 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "atomic-agents",
-    "instructor>=1.17.0,<2",
+    "instructor>=1.18.0,<2",
     "openai>=2.0.0,<3.0.0",
     "python-dotenv>=1.0.1,<2.0.0",
 ]

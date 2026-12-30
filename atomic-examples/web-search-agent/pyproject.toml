@@ -18,7 +18,7 @@ dependencies = [
     "atomic-agents",
     "openai>=2.0.0,<3.0.0",
     "pydantic>=2.9.2,<3.0.0",
-    "instructor>=1.17.0,<2",
+    "instructor>=1.18.0,<2",
     "python-dotenv>=1.0.1,<2.0.0",
 ]
 

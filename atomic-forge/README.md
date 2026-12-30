@@ -24,9 +24,11 @@ The Atomic Forge project includes the following tools:
 - [FXMacroData](/atomic-forge/tools/fxmacrodata/README.md)
 - [Hacker News Search](/atomic-forge/tools/hackernews_search/README.md) — search HN stories, comments, Show HN, Ask HN via the free Algolia API.
 - [ImagineArt](/atomic-forge/tools/imagineart/README.md) — generate images and videos from a prompt via the ImagineArt API (API key).
+- [Keenable Search](/atomic-forge/tools/keenable_search/README.md)
 - [Outcrawl Search](/atomic-forge/tools/outcrawl_search/README.md)
 - [PDF Reader](/atomic-forge/tools/pdf_reader/README.md) — extract text and metadata from a local or remote PDF, with page-range filtering.
 - [SearXNG Search](/atomic-forge/tools/searxng_search/README.md)
+- [SerpApi Search](/atomic-forge/tools/serpapi_search/README.md) — Google Maps places, Google Shopping products and Google Jobs postings via SerpApi.
 - [Serply Search](/atomic-forge/tools/serply_search/README.md)
 - [Sofya Search](/atomic-forge/tools/sofya_search/README.md)
 - [Tavily Search](/atomic-forge/tools/tavily_search/README.md)

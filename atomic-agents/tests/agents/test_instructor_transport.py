@@ -12,7 +12,7 @@ import instructor
 import openai
 import pytest
 
-from atomic_agents import AgentConfig, AtomicAgent, BasicChatInputSchema, BasicChatOutputSchema
+from atomic_agents import AgentConfig, AtomicAgent, BaseIOSchema, BasicChatInputSchema, BasicChatOutputSchema
 
 ASSISTANT_ARGUMENTS = json.dumps({"chat_message": "hi there"})
 
@@ -135,3 +135,29 @@ async def test_closing_async_instructor_stream_keeps_only_completed_turns():
     await stream.aclose()
 
     assert agent.history.get_history() == completed
+
+
+class LabelsOutput(BaseIOSchema):
+    """Labels by name."""
+
+    labels: dict[str, str]
+
+
+def test_json_schema_accepts_a_free_dictionary_when_strict_is_off():
+    sent_formats = []
+
+    def respond_with_labels(request: httpx.Request) -> httpx.Response:
+        sent_formats.append(json.loads(request.content)["response_format"]["json_schema"])
+        message = {"role": "assistant", "content": '{"labels": {"tone": "calm"}}'}
+        completion = {"id": "completion", "object": "chat.completion", "created": 0, "model": "m"}
+        completion["choices"] = [{"index": 0, "message": message, "finish_reason": "stop"}]
+        return httpx.Response(200, json=completion)
+
+    raw_client = openai.OpenAI(api_key="test", http_client=httpx.Client(transport=httpx.MockTransport(respond_with_labels)))
+    client = instructor.from_openai(raw_client, mode=instructor.Mode.JSON_SCHEMA)
+    config = AgentConfig(client=client, model="m", model_api_parameters={"strict": False})
+
+    response = AtomicAgent[BasicChatInputSchema, LabelsOutput](config).run(BasicChatInputSchema(chat_message="hey"))
+
+    assert response.labels == {"tone": "calm"}
+    assert not sent_formats[0].get("strict")

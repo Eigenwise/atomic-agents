@@ -110,7 +110,7 @@ def test_agent_answers_real_question():
     ...
 ```
 
-Add `RUN_PROVIDER_TESTS=1` to a nightly or on-demand CI job. Pin a cheap model (`gpt-5.6-terra`, `claude-haiku-4-5`) and a tight `max_tokens`.
+Add `RUN_PROVIDER_TESTS=1` to a nightly or on-demand CI job. Pin a cheap model (`gpt-5.6-terra`, `claude-haiku-4-5`) and a tight token cap (`max_completion_tokens` on OpenAI, `max_tokens` elsewhere).
 
 ## Async and streaming
 

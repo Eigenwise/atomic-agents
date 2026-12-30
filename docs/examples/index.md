@@ -115,6 +115,17 @@ Convert cooking videos into structured recipes:
 
 📂 **[View on GitHub](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/youtube-to-recipe)** - Browse the complete source code and run the examples
 
+## Decision Routing
+
+Route support messages with a decision model:
+
+- One decision for the team, the urgency and the frustration
+- The next step picked in code from the probabilities
+- A person takes over when the customer is angry
+- Agents that write the answer or ask what the customer means
+
+📂 **[View on GitHub](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/decision-routing)** - Browse the complete source code and run the examples
+
 ## Orchestration Agent
 
 Coordinate multiple agents for complex tasks:

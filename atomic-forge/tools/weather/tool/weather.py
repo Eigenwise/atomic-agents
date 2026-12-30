@@ -39,6 +39,20 @@ _WEATHER_CODE_DESCRIPTIONS = {
     99: "Thunderstorm with heavy hail",
 }
 
+# Common country spellings that Open-Meteo's geocoder does not match after a city name.
+_COUNTRY_SPELLINGS = {
+    "uk": "GB",
+    "great britain": "GB",
+    "us": "US",
+    "usa": "US",
+    "united states of america": "US",
+    "america": "US",
+    "netherlands": "NL",
+    "turkey": "TR",
+    "czech republic": "CZ",
+    "korea": "KR",
+}
+
 
 def describe_weather_code(code: Optional[int]) -> Optional[str]:
     """Translate a WMO weather code into a human-readable description."""
@@ -196,17 +210,32 @@ class WeatherTool(BaseTool[WeatherToolInputSchema, WeatherToolOutputSchema]):
             return None
         return lat, lon
 
+    @staticmethod
+    def _respell(query: str, country_code: Optional[str]) -> Tuple[str, Optional[str]]:
+        """Rewrite spellings the geocoder does not match: `London, UK` and `Washington, DC`."""
+        place, _, country = query.rpartition(",")
+        code = _COUNTRY_SPELLINGS.get(country.strip().lower().replace(".", ""))
+        if place.strip() and code and (country_code is None or country_code.upper() == code):
+            query, country_code = place.strip(), code
+        return re.sub(r"^\s*washington,?\s*dc\s*$", "Washington, D.C.", query, flags=re.IGNORECASE), country_code
+
     def _geocode(self, query: str, language: str, country_code: Optional[str] = None) -> dict:
+        results = self._search_places(query, language, country_code)
+        if not results:
+            respelled = self._respell(query, country_code)
+            if respelled != (query, country_code):
+                results = self._search_places(respelled[0], language, respelled[1])
+        if not results:
+            raise ValueError(f"Location '{query}' not found.")
+        return results[0]
+
+    def _search_places(self, query: str, language: str, country_code: Optional[str]) -> List[dict]:
         params = {"name": query, "count": "1", "language": language, "format": "json"}
         if country_code is not None:
             params["countryCode"] = country_code.upper()
         response = self._session.get(self.geocoding_url, params=params, timeout=self.timeout)
         response.raise_for_status()
-        data = response.json()
-        results = data.get("results") or []
-        if not results:
-            raise ValueError(f"Location '{query}' not found.")
-        return results[0]
+        return response.json().get("results") or []
 
     def _forecast(self, latitude: float, longitude: float, units: str, days: int, hourly: bool) -> dict:
         wind_unit = "kmh" if units == "metric" else "mph"

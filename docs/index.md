@@ -12,7 +12,10 @@ contributing
 
 # A Lightweight and Modular Framework for Building AI Agents
 
-![Atomic Agents](_static/logo.png)
+```{image} _static/logo.png
+:alt: Atomic Agents
+:width: 450px
+```
 
 ```{admonition} AI Assistant Resources
 :class: tip
@@ -99,6 +102,7 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",  # Use your provider's model
+        model_api_parameters={"reasoning_effort": "none"},
         history=history
     )
 )
@@ -126,6 +130,7 @@ Check out our example projects in our [GitHub repository](https://github.com/eig
 - [Deep Research](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/deep-research): Perform deep research tasks
 - [YouTube Summarizer](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/youtube-summarizer): Extract knowledge from videos
 - [YouTube to Recipe](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/youtube-to-recipe): Convert cooking videos into structured recipes
+- [Decision Routing](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/decision-routing): Route support messages with a decision and its probabilities
 - [Orchestration Agent](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/orchestration-agent): Coordinate multiple agents for complex tasks
 
 ## Community & Support

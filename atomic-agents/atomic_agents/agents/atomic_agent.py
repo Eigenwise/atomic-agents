@@ -1,5 +1,5 @@
 import instructor
-from instructor import Mode
+from instructor import Mode, Provider
 from instructor.processing.multimodal import Image, Audio, PDF
 from pydantic import BaseModel, Field
 from typing import Optional, Type, Generator, AsyncGenerator, Dict, List, Callable, Union, Any
@@ -49,8 +49,13 @@ _TOOL_MODES = frozenset(
         Mode.FIREWORKS_TOOLS,
         Mode.WRITER_TOOLS,
         Mode.BEDROCK_TOOLS,
+        Mode.AZURE_TOOLS,
+        Mode.MINIMAX_TOOLS,
+        Mode.SARVAM_TOOLS,
     }
 )
+
+_DEFAULT_MODEL = "gpt-5.6-terra"
 
 # Events emitted by AtomicAgent itself, not accepted by Instructor's hook registry.
 _LOCAL_HOOK_EVENTS = frozenset({"token:counted"})
@@ -62,6 +67,10 @@ def _is_instructor_hook(event: str) -> bool:
 
 # Instructor multimodal objects that can be lowered to a chat-format content part.
 _InstructorMedia = Union[Image, Audio, PDF]
+
+# AsyncInstructor subclasses Instructor[AsyncResponse], which a plain Instructor annotation rejects.
+# A union would accept it, but then sync code reading `config.client` no longer gets an Instructor.
+_InstructorClient = instructor.Instructor[Any]
 
 
 def model_from_chunks_patched(cls, json_chunks, **kwargs):
@@ -112,14 +121,21 @@ class BasicChatOutputSchema(BaseIOSchema):
 
 
 class AgentConfig(BaseModel):
-    client: instructor.Instructor = Field(..., description="Client for interacting with the language model.")
+    client: _InstructorClient = Field(..., description="Client for interacting with the language model.")
     name: Optional[str] = Field(
         default=None,
         description=(
             "Stable name for this agent in logs and traces, for example the role it plays. Defaults to the class name."
         ),
     )
-    model: str = Field(default="gpt-5.6-terra", description="The model to use for generating responses.")
+    model: str = Field(
+        default=_DEFAULT_MODEL,
+        description=(
+            "The model to use for generating responses. When left out, an OpenAI client in TOOLS mode also sends "
+            "reasoning_effort='none', unless model_api_parameters sets it: OpenAI refuses the default model's tool "
+            "calls on Chat Completions otherwise."
+        ),
+    )
     history: Optional[BaseChatHistory] = Field(default=None, description="History component for storing chat history.")
     system_prompt_generator: Optional[BaseSystemPromptGenerator] = Field(
         default=None,
@@ -237,6 +253,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         self.name = config.name
         self.client = config.client
         self.model = config.model
+        self._model_was_left_out = "model" not in config.model_fields_set
         self.history = config.history if config.history is not None else ChatHistory()
         self.system_prompt_generator = config.system_prompt_generator or SystemPromptGenerator()
         self.system_role = config.system_role
@@ -274,7 +291,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         self.history = self.initial_history.copy()
 
     @staticmethod
-    def _client_mode(client: instructor.Instructor) -> Optional[Mode]:
+    def _client_mode(client: _InstructorClient) -> Optional[Mode]:
         """
         The mode of an Instructor client, when it exposes one.
 
@@ -394,7 +411,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         Turn-preserving: always removes complete turns, never individual messages.
 
         Raises:
-            ValueError: If a single turn itself exceeds max_context_tokens.
+            ValueError: If a single turn itself exceeds max_context_tokens. No turns are deleted then.
         """
         if self.max_context_tokens is None:
             return
@@ -415,30 +432,42 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                 turn_ids_ordered.append(msg.turn_id)
                 seen.add(msg.turn_id)
 
-        # Remove oldest turns until within limit
-        for turn_id in turn_ids_ordered:
-            if total_tokens <= self.max_context_tokens:
-                break
-            if turn_id == self.history.current_turn_id:
-                continue
+        # Plan which oldest turns to remove by counting only: leave each one out of the message
+        # list in turn and restore the list afterwards. delete_turn_id() is not called until the
+        # context is known to fit, so a ValueError leaves the history and any store behind it intact.
+        history = self.history
+        messages = history.history
+        current_turn_id = history.current_turn_id
+        trimmed = []
+        try:
+            for turn_id in turn_ids_ordered:
+                if total_tokens <= self.max_context_tokens:
+                    break
+                if turn_id == current_turn_id:
+                    continue
 
-            self.history.delete_turn_id(turn_id)
-            new_result = self.get_context_token_count()
-            removed = total_tokens - new_result.total
-            total_tokens = new_result.total
-            logger.warning(
-                "Context exceeded max_context_tokens (%d). " "Trimmed turn '%s' (%d tokens). New total: %d.",
-                self.max_context_tokens,
-                turn_id,
-                removed,
-                total_tokens,
-            )
+                history.history = [msg for msg in history.history if msg.turn_id != turn_id]
+                new_total = self.get_context_token_count().total
+                trimmed.append((turn_id, total_tokens - new_total, new_total))
+                total_tokens = new_total
+        finally:
+            history.history = messages
 
         if total_tokens > self.max_context_tokens:
             raise ValueError(
                 f"max_context_tokens ({self.max_context_tokens}) is smaller than the "
                 f"minimum required for a single turn ({total_tokens} tokens). "
                 "Increase max_context_tokens or reduce system prompt size."
+            )
+
+        for turn_id, removed, new_total in trimmed:
+            history.delete_turn_id(turn_id)
+            logger.warning(
+                "Context exceeded max_context_tokens (%d). " "Trimmed turn '%s' (%d tokens). New total: %d.",
+                self.max_context_tokens,
+                turn_id,
+                removed,
+                new_total,
             )
 
     def _prepare_messages(self):
@@ -470,7 +499,25 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """
         completion_kwargs = dict(self.model_api_parameters)
         completion_kwargs.setdefault("strict", None)
+        if self._default_model_needs_reasoning_off():
+            completion_kwargs.setdefault("reasoning_effort", "none")
         return completion_kwargs
+
+    def _default_model_needs_reasoning_off(self) -> bool:
+        """
+        Whether this call would be refused by OpenAI unless reasoning is off.
+
+        Since GPT-5.4, Chat Completions takes function tools only with
+        `reasoning_effort="none"`. That is settled here for the model this framework
+        picks; a caller who names a model also picks its parameters.
+        See https://developers.openai.com/api/docs/guides/migrate-to-responses
+        """
+        return (
+            self._model_was_left_out
+            and self.model == _DEFAULT_MODEL
+            and self._client_mode(self.client) is Mode.TOOLS
+            and getattr(self.client, "provider", None) is Provider.OPENAI
+        )
 
     def _build_tools_definition(self) -> Optional[List[Dict[str, Any]]]:
         """
@@ -779,9 +826,9 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             if last_response:
                 # Keep non-idempotent values such as Json[T] valid for revalidation,
                 # and omit computed fields that are outputs rather than inputs.
-                # Dumped keys are field names, including for aliased schemas.
+                # Serialization aliases need not be valid input keys.
                 full_response_content = self.output_schema.model_validate(
-                    last_response.model_dump(round_trip=True), by_name=True
+                    last_response.model_dump(round_trip=True, by_alias=False), by_name=True
                 )
                 self.history.add_message(self.assistant_role, full_response_content)
                 completed = True
@@ -870,7 +917,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             if last_response:
                 # See run_stream(): preserve validation input types and field names.
                 full_response_content = self.output_schema.model_validate(
-                    last_response.model_dump(round_trip=True), by_name=True
+                    last_response.model_dump(round_trip=True, by_alias=False), by_name=True
                 )
                 self.history.add_message(self.assistant_role, full_response_content)
                 completed = True
@@ -1110,11 +1157,11 @@ if __name__ == "__main__":
         """
         if streaming:
             client = instructor.from_openai(AsyncOpenAI())
-            config = AgentConfig(client=client, model="gpt-5.6-terra")
+            config = AgentConfig(client=client)
             agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](config)
         else:
             client = instructor.from_openai(OpenAI())
-            config = AgentConfig(client=client, model="gpt-5.6-terra")
+            config = AgentConfig(client=client)
             agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](config)
 
         # Display agent information before starting the chat

@@ -1,0 +1,64 @@
+{
+  "search_metadata": {
+    "status": "Success"
+  },
+  "shopping_results": [
+    {
+      "position": 1,
+      "title": "FlexiSpot EC2 Electric Rectangular Adjustable Standing Desk",
+      "product_id": "10789203435619710324",
+      "product_link": "https://www.google.com/search?ibp=oshop&q=standing desk&prds=catalogid:10789203435619710324,productid:10101412316195041287,headlineOfferDocid:13057043130912671651,imageDocid:12432435982687784386,rds:PC_1520370999012757007|PROD_PC_1520370999012757007,gpcid:1520370999012757007,mid:576462886064230962,pvt:hg&hl=en&gl=us&udm=28",
+      "source": "Staples",
+      "multiple_sources": true,
+      "price": "$109.99",
+      "extracted_price": 109.99,
+      "old_price": "$160",
+      "extracted_old_price": 160,
+      "rating": 4.0,
+      "reviews": 4,
+      "tag": "31% OFF",
+      "extensions": [
+        "31% OFF"
+      ],
+      "delivery": "Free delivery by Wed"
+    },
+    {
+      "position": 2,
+      "title": "FlexiSpot EC2 Electric Rectangular Adjustable Standing Desk",
+      "product_id": "10789203435619710324",
+      "product_link": "https://www.google.com/search?ibp=oshop&q=standing desk&prds=catalogid:10789203435619710324,productid:10101412316195041287,headlineOfferDocid:15574544490091580642,imageDocid:12432435982687784386,rds:PC_1520370999012757007|PROD_PC_1520370999012757007,gpcid:1520370999012757007,mid:576462886064230962,pvt:hg&hl=en&gl=us&udm=28",
+      "source": "Staples",
+      "multiple_sources": true,
+      "price": "$133.99",
+      "extracted_price": 133.99,
+      "old_price": "$180",
+      "extracted_old_price": 180,
+      "rating": 4.0,
+      "reviews": 4,
+      "tag": "25% OFF",
+      "extensions": [
+        "25% OFF"
+      ],
+      "delivery": "Free delivery by Wed"
+    },
+    {
+      "position": 3,
+      "title": "FlexiSpot EC2 Electric Rectangular Adjustable Standing Desk",
+      "product_id": "10789203435619710324",
+      "product_link": "https://www.google.com/search?ibp=oshop&q=standing desk&prds=catalogid:10789203435619710324,productid:10101412316195041287,headlineOfferDocid:13409196146205693803,imageDocid:12432435982687784386,rds:PC_1520370999012757007|PROD_PC_1520370999012757007,gpcid:1520370999012757007,mid:576462886064230962,pvt:hg&hl=en&gl=us&udm=28",
+      "source": "Staples",
+      "multiple_sources": true,
+      "price": "$109.99",
+      "extracted_price": 109.99,
+      "old_price": "$160",
+      "extracted_old_price": 160,
+      "rating": 4.0,
+      "reviews": 4,
+      "tag": "31% OFF",
+      "extensions": [
+        "31% OFF"
+      ],
+      "delivery": "Free delivery by Wed"
+    }
+  ]
+}

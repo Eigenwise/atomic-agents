@@ -78,7 +78,7 @@ agent = AtomicAgent[BasicChatInputSchema, CustomOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "low"},
+        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=system_prompt_generator,
         history=history,
     )

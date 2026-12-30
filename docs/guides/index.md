@@ -12,6 +12,7 @@ tools
 hooks
 observability
 orchestration
+decisions
 cookbook
 error-handling
 testing

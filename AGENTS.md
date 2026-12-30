@@ -82,6 +82,7 @@ atomic  # Launch interactive TUI
 - `rag-chatbot/` - RAG (Retrieval Augmented Generation)
 - `youtube-summarizer/` - Video transcript summarization
 - `orchestration-agent/` - Multi-agent orchestration patterns
+- `decision-routing/` - Support desk routed by a decision and its probabilities
 - `mcp-agent/` - Model Context Protocol integration
 - `fastapi-memory/` - API with memory/state management
 - And 5+ more examples...
@@ -106,9 +107,11 @@ Each example is self-contained and demonstrates specific patterns and capabiliti
 - `fxmacrodata/` - Macroeconomic releases, release calendars, FX rates, and COT positioning via the FXMacroData API
 - `hackernews_search/` - Hacker News search via the free Algolia API
 - `imagineart/` - Image and video generation via the ImagineArt API (API key)
+- `keenable_search/` - Web search via the Keenable API (key optional)
 - `outcrawl_search/` - Web search via the Outcrawl API, with optional page content as Markdown
 - `pdf_reader/` - PDF text + metadata extraction (local file or URL, page-range support)
 - `searxng_search/` - Privacy-focused search integration
+- `serpapi_search/` - Google Maps places, Google Shopping products and Google Jobs postings via SerpApi
 - `serply_search/` - Google web, news, and scholar search via the Serply API
 - `sofya_search/` - Web and news search via the Sofya API, with page text for each result
 - `tavily_search/` - Tavily API search tool
@@ -370,6 +373,7 @@ agent = AtomicAgent[InputSchema, OutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
+        model_api_parameters={"reasoning_effort": "none"},
         history=ChatHistory(),
         system_prompt_generator=SystemPromptGenerator(
             background=["You are a helpful assistant. Provide accurate answers."],

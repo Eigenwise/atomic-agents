@@ -156,9 +156,11 @@ The Atomic Forge ships with several pre-built tools:
 - **FXMacroData**: Macroeconomic releases with official announcement times, release calendars, FX rates, and COT positioning (USD data needs no key)
 - **Hacker News Search**: Search HN stories, comments, Show HN, Ask HN, polls (free Algolia API)
 - **ImagineArt**: Generate images and videos from a text prompt via the ImagineArt API (API key required)
+- **Keenable Search**: Web search via the Keenable API (no key required, rate limited without one)
 - **Outcrawl Search**: Web search via the Outcrawl API, with optional page content as Markdown
 - **PDF Reader**: Extract text and metadata from local or remote PDFs, with page-range filtering
 - **SearXNG Search**: Search the web using SearXNG
+- **SerpApi Search**: Google Maps places, Google Shopping products and Google Jobs postings via SerpApi
 - **Serply Search**: Google web, news, and scholar search via the Serply API
 - **Sofya Search**: Web and news search via the Sofya API, with page text for each result
 - **Tavily Search**: AI-powered web search
