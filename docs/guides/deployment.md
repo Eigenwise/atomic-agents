@@ -250,7 +250,7 @@ async def health_check():
     return {"status": "healthy"}
 ```
 
-The agents live in the memory of one process. With more than one worker or replica, keep each history in a store they can all reach, such as Redis: see [Writing a Custom Memory Backend](memory.md#writing-a-custom-memory-backend). Within one conversation, send the next message once the answer to the last one is in.
+The agents live in the memory of one process. With more than one worker or replica the next message can reach another process. Keep each history in a store they can all reach, such as Redis, and create the agent for each request with the history loaded from that store, without the `agents` dict: see [Writing a Custom Memory Backend](memory.md#writing-a-custom-memory-backend). Within one conversation, send the next message once the answer to the last one is in.
 
 ## Docker Deployment
 
@@ -478,7 +478,7 @@ async def chat(request: ChatRequest):
 
 ## Health Checks
 
-Implement comprehensive health checks:
+`/health` above only says that the process is up, and costs nothing. This check also calls the model, so ask it less often:
 
 ```python
 from datetime import datetime
@@ -540,8 +540,8 @@ health_checker = HealthChecker()
 
 
 # Health check endpoint
-@app.get("/health", response_model=HealthStatus)
-async def health_check():
+@app.get("/health/ready", response_model=HealthStatus)
+async def readiness_check():
     return await health_checker.get_health_status()
 ```
 
