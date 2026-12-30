@@ -70,7 +70,7 @@ Use the template from `framework/references/project-structure.md`.
 
 Produce a runnable REPL. Load `.env`, instantiate the provider client per `framework/references/providers.md`, build an agent, wire a `ChatHistory` with a seed assistant message, loop on `console.input(...)`.
 
-For the agent itself, follow the workflow from the `atomic-agents:create-atomic-agent` skill — same canonical imports, same per-provider `mode` matrix, same `SystemPromptGenerator` shape.
+For the agent itself, follow the workflow from the `atomic-agents:create-atomic-agent` skill — same canonical imports, same provider wiring, same `SystemPromptGenerator` shape.
 
 When a custom agent type was requested, build custom `InputSchema` / `OutputSchema` subclasses with field `description=` populated, following the `atomic-agents:create-atomic-schema` skill. Otherwise use `BasicChatInputSchema` / `BasicChatOutputSchema`.
 
@@ -85,13 +85,13 @@ from atomic_agents.context import ChatHistory, SystemPromptGenerator
 from instructor import Mode
 ```
 
-Per-provider AgentConfig knobs — match the Instructor factory mode on `AgentConfig.mode`:
+The mode goes on the Instructor factory. Leave `AgentConfig.mode` out, it follows the client. Per provider:
 
-- **OpenAI**: omit `mode` (or set `Mode.TOOLS`); include `"reasoning_effort": "none"` in `model_api_parameters`.
-- **Anthropic**: `mode=Mode.TOOLS`; include `max_tokens` in `model_api_parameters`.
-- **Groq / Ollama / MiniMax**: `mode=Mode.JSON` (Instructor factory also uses `Mode.JSON`).
-- **Gemini**: `assistant_role="model"` and `mode=Mode.GENAI_TOOLS` (Instructor factory uses `Mode.GENAI_TOOLS`).
-- **OpenRouter**: `mode=Mode.TOOLS`.
+- **OpenAI**: include `"reasoning_effort": "none"` in `model_api_parameters`.
+- **Anthropic**: include `max_tokens` in `model_api_parameters`.
+- **Groq / Ollama / MiniMax**: `mode=Mode.JSON` on the factory.
+- **Gemini**: `mode=Mode.GENAI_TOOLS` on the factory and `assistant_role="model"` on `AgentConfig`.
+- **OpenRouter**: nothing extra.
 
 ### `README.md`
 
@@ -131,7 +131,7 @@ https://eigenwise.github.io/atomic-agents/llms.txt
 - Test: `uv run pytest`
 ```
 
-Provider-specific lines for the template: OpenAI → "Requires `"reasoning_effort": "none"` in `model_api_parameters` with `Mode.TOOLS`." Anthropic → "Requires `max_tokens` in `model_api_parameters`; `mode=Mode.TOOLS`." Gemini → "`assistant_role='model'` and `mode=Mode.GENAI_TOOLS`." Groq/Ollama/MiniMax → "`mode=Mode.JSON` on both the Instructor factory and `AgentConfig`." OpenRouter → omit.
+Provider-specific lines for the template: OpenAI → "Requires `"reasoning_effort": "none"` in `model_api_parameters` with `Mode.TOOLS`." Anthropic → "Requires `max_tokens` in `model_api_parameters`." Gemini → "`mode=Mode.GENAI_TOOLS` on the Instructor factory and `assistant_role='model'`." Groq/Ollama/MiniMax → "`mode=Mode.JSON` on the Instructor factory." OpenRouter → omit.
 
 ## Phase 4 — Install and smoke-test
 

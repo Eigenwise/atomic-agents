@@ -14,7 +14,6 @@
 ```python
 from atomic_agents import AgentConfig
 from atomic_agents.context import ChatHistory, SystemPromptGenerator
-from instructor import Mode
 
 config = AgentConfig(
     client=client,                      # required: instructor-wrapped client
@@ -28,12 +27,11 @@ config = AgentConfig(
     system_role="system",               # None = no system prompt sent
     assistant_role="assistant",         # "model" for Gemini; default works for OpenAI/Anthropic
     tool_result_role=None,              # auto-detected; override for odd providers
-    mode=Mode.TOOLS,                    # Instructor mode — TOOLS / JSON / GENAI_TOOLS / …
     model_api_parameters={"reasoning_effort": "none", "temperature": 0.2, "max_completion_tokens": 2048},
 )
 ```
 
-Match `mode` on `AgentConfig` to the Instructor factory mode. If the factory was built with `mode=Mode.JSON` but `AgentConfig.mode=Mode.TOOLS` (the default), the agent will format tools the provider doesn't accept. See `providers.md` for the per-provider matrix.
+The mode belongs on the Instructor factory, for example `instructor.from_openai(..., mode=Mode.JSON)`: that decides what gets sent. `AgentConfig.mode` defaults to `None`, follows the client and only changes how tokens are counted. Leave it out. See `providers.md` for the per-provider matrix.
 
 `assistant_role` must be `"model"` for Gemini; every other supported provider uses `"assistant"`.
 
@@ -134,5 +132,5 @@ See `context-providers.md` for patterns (RAG, time, session, cached database sch
 - Forgetting to wrap the client with `instructor.from_*` — structured outputs silently stop working.
 - Passing a raw Pydantic `BaseModel` as an input/output type — must be `BaseIOSchema`.
 - Using `assistant_role="assistant"` with Gemini — Gemini requires `"model"`.
-- `AgentConfig.mode` out of sync with the Instructor factory mode — tools get formatted the provider can't accept.
+- Setting `AgentConfig.mode` to switch how a provider is called. It doesn't: set the mode on the Instructor factory.
 - Unbounded `ChatHistory` in a long-running service — monitor `get_context_token_count().utilization` or set `max_messages`.

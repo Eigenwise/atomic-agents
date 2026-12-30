@@ -31,8 +31,8 @@ Diagnostic workflow for the "it's broken" moment. Most atomic-agents failures ar
 |---|---|---|
 | OpenAI 400: function tools conflict with the default or requested `reasoning_effort` in Chat Completions | Since GPT-5.4, Chat Completions takes tools only with reasoning off | `model_api_parameters={"reasoning_effort": "none"}` on `AgentConfig`; to keep reasoning, `mode=Mode.RESPONSES_TOOLS` on the client with `{"reasoning": {"effort": "low"}}` |
 | Anthropic error mentioning `max_tokens` is required | Anthropic requires it per request | `model_api_parameters={"max_tokens": 4096}` on `AgentConfig` |
-| Gemini error about invalid role / role ordering | Gemini names the assistant role `model` | `assistant_role="model"` on `AgentConfig`; use `instructor.from_genai(...)` with `mode=Mode.GENAI_TOOLS` and match `AgentConfig.mode` |
-| Empty output, `None` fields, or JSON-parse noise on Groq / Ollama / MiniMax | Provider needs JSON mode; factory and config modes disagree | Create the client with `Mode.JSON` and set `mode=Mode.JSON` on `AgentConfig` — the two must always match |
+| Gemini error about invalid role / role ordering | Gemini names the assistant role `model` | `assistant_role="model"` on `AgentConfig`; use `instructor.from_genai(...)` with `mode=Mode.GENAI_TOOLS` |
+| Empty output, `None` fields, or JSON-parse noise on Groq / Ollama / MiniMax | Provider needs JSON mode | Create the client with `mode=Mode.JSON` and leave `AgentConfig.mode` out, it follows the client |
 | Works on OpenAI, breaks on another provider with no code change | Provider quirks live in `AgentConfig`, not the agent | Check the per-provider matrix in [framework/references/providers.md](../framework/references/providers.md) |
 
 ### Wrong or degraded behavior (no exception)

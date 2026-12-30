@@ -32,7 +32,7 @@ State the plan in one short block:
 
 - File: `<project>/agents/<agent_name>.py` (or directly in `main.py` for a tiny project — see `../framework/references/project-structure.md`).
 - Schemas: which pair, where they live.
-- Provider + model + Instructor mode. Default models: OpenAI `gpt-5.6-terra`, Anthropic `claude-haiku-4-5`, Groq `openai/gpt-oss-120b`, Ollama `llama3.1`, Gemini `gemini-3.5-flash-lite`.
+- Provider + model + Instructor factory mode. Default models: OpenAI `gpt-5.6-terra`, Anthropic `claude-haiku-4-5`, Groq `openai/gpt-oss-120b`, Ollama `llama3.1`, Gemini `gemini-3.5-flash-lite`.
 - `SystemPromptGenerator` content — three sections: `background`, `steps`, `output_instructions`.
 - History? Hooks? Context providers?
 
@@ -54,7 +54,7 @@ from instructor import Mode
 The full per-provider matrix lives in `../framework/references/providers.md`. Quick recap:
 
 ```python
-# OpenAI — default mode is Mode.TOOLS
+# OpenAI — the factory's default mode is Mode.TOOLS
 import os, instructor, openai
 client = instructor.from_openai(openai.OpenAI(api_key=os.environ["OPENAI_API_KEY"]))
 model = "gpt-5.6-terra"
@@ -72,7 +72,7 @@ client = instructor.from_genai(genai.Client(api_key=os.environ["GEMINI_API_KEY"]
 model = "gemini-3.5-flash-lite"
 api_params = {}
 
-# Groq / Ollama / MiniMax — Mode.JSON in both factory and AgentConfig
+# Groq / Ollama / MiniMax — mode=Mode.JSON on the factory
 ```
 
 ### Build the agent
@@ -98,10 +98,7 @@ agent = AtomicAgent[MyInput, MyOutput](
                 "If unsure, set status='error' and explain why.",
             ],
         ),
-        # Provider-specific knobs — match the Instructor factory
-        # mode=Mode.TOOLS,                         # OpenAI / Anthropic / OpenRouter
-        # mode=Mode.JSON,                          # Groq / Ollama / MiniMax
-        # mode=Mode.GENAI_TOOLS, assistant_role="model",  # Gemini
+        # assistant_role="model",                  # Gemini through from_genai
         model_api_parameters=api_params,
     )
 )
@@ -115,7 +112,7 @@ agent = AtomicAgent[MyInput, MyOutput](
 
 - **Anthropic** without `max_tokens` in `model_api_parameters` → API rejects every call.
 - **Gemini** without `assistant_role="model"` → role mismatch on every turn.
-- **Groq / Ollama / MiniMax** with `Mode.TOOLS` → tools formatted in a way the provider does not accept; flip to `Mode.JSON`.
+- **Groq / Ollama / MiniMax** need `mode=Mode.JSON` on the Instructor factory. `AgentConfig.mode` follows the client, leave it out.
 - **OpenAI since GPT-5.4** with `Mode.TOOLS` → needs `"reasoning_effort": "none"` in `model_api_parameters`, and `max_completion_tokens` instead of `max_tokens`. To let the model reason, use `Mode.RESPONSES_TOOLS` with `{"reasoning": {"effort": "low"}}`.
 
 ## Phase 4 — Run and verify
@@ -151,7 +148,7 @@ Tell the user:
 
 - Forgetting to wrap the client with `instructor.from_*` — structured outputs silently stop working.
 - `BaseModel` instead of `BaseIOSchema` for the agent's input or output type.
-- `AgentConfig.mode` out of sync with the Instructor factory mode.
+- Setting `AgentConfig.mode` to switch how a provider is called. Set it on the Instructor factory.
 - `assistant_role="assistant"` on Gemini — must be `"model"`.
 - Missing `max_tokens` on Anthropic — every call fails.
 - Hardcoded API keys in the source — read from env.
