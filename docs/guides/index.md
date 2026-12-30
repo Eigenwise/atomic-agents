@@ -10,6 +10,7 @@ quickstart
 models-and-modes
 memory
 tools
+mcp-servers
 hooks
 observability
 orchestration

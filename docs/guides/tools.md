@@ -222,6 +222,10 @@ print(f"Result: {result.result}")  # Result: 4.00000000000000
 
 This is Pattern 1 in its simplest form: you call `.run()` directly, no agent involved. The tool is reusable in any Python context: agent, script, test, web handler.
 
+## Tools from an MCP server
+
+`fetch_mcp_tools` turns the tools of an MCP server into tool classes that you call and combine in the same two ways. [Connect an MCP Server](mcp-servers.md) shows how, also for a server that wants a key.
+
 ## Creating custom tools
 
 Build your own tool by subclassing `BaseTool` with input/output schemas and a config.

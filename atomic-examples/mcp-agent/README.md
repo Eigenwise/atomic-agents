@@ -210,5 +210,6 @@ Try queries like:
 
 ## Learn More
 
+- [Connect an MCP server, also one that wants a key](https://eigenwise.github.io/atomic-agents/guides/mcp-servers.html)
 - [Atomic Agents Documentation](https://github.com/eigenwise/atomic-agents)
 - [Model Context Protocol](https://modelcontextprotocol.io/)

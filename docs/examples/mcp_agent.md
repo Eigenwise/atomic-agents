@@ -506,7 +506,7 @@ except RuntimeError as error:
 2. **Production**:
    - Use HTTP Stream (Streamable HTTP) for production deployments, SSE only for servers and clients that still need it
    - Configure appropriate CORS settings
-   - Implement authentication if needed
+   - Ask for a key on a server that others can reach. [Connect an MCP Server](/guides/mcp-servers) shows how a client sends it
 
 3. **Tool Development**:
    - Follow the Tool interface contract
