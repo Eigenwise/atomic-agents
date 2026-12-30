@@ -55,6 +55,8 @@ def value_that_fits(schema: dict[str, Any], definitions: dict[str, Any]) -> Any:
 
 def answer_in_the_requested_schema(request: httpx.Request) -> httpx.Response:
     body = json.loads(request.content)
+    if body["model"].startswith("gpt-") and body.get("reasoning_effort") != "none":
+        return httpx.Response(400, json={"error": {"message": "function tools conflict with 'reasoning_effort'"}})
     function = body["tools"][0]["function"]
     answer = value_that_fits(function["parameters"], function["parameters"].get("$defs", {}))
     return tool_call_response(function["name"], answer, stream=body.get("stream", False))
