@@ -317,8 +317,10 @@ class SchemaTransformer:
             and isinstance(prop_schema["allOf"][0], dict)
         ):
             siblings = {key: value for key, value in prop_schema.items() if key != "allOf"}
-            member = {**siblings, **prop_schema["allOf"][0]}
-            python_type, _ = SchemaTransformer.json_to_pydantic_field(member, True, root_schema, model_cache)
+            member = {**prop_schema["allOf"][0], **siblings}
+            python_type, _ = SchemaTransformer.json_to_pydantic_field(
+                member, True, root_schema, model_cache, untitled_model_name
+            )
         # A JSON Schema type array is a union of its listed types.
         elif isinstance(prop_schema.get("type"), list):
             union_types = [

@@ -457,6 +457,21 @@ class TestCreateModelFromSchema:
             with pytest.raises(ValidationError):
                 model.model_validate({"tool_name": "check", "code": code, "options": options})
 
+    def test_single_member_allof_keeps_the_fields_own_limit_and_name(self) -> None:
+        schema = {
+            "type": "object",
+            "properties": {
+                "code": {"type": "string", "maxLength": 5, "allOf": [{"maxLength": 10}]},
+                "address": {"allOf": [{"type": "object", "properties": {"city": {"type": "string"}}}]},
+            },
+            "required": ["code", "address"],
+        }
+        model = SchemaTransformer.create_model_from_schema(schema, "CodeInput", "check")
+
+        with pytest.raises(ValidationError):
+            model.model_validate({"tool_name": "check", "code": "abcdefgh", "address": {}})
+        assert "Address" in model.model_json_schema()["$defs"]
+
     @pytest.mark.parametrize("definitions_key", ["$defs", "definitions"])
     @pytest.mark.parametrize(
         "name, reference_token",
