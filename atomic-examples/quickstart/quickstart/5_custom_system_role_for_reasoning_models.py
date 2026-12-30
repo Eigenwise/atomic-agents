@@ -20,7 +20,7 @@ if not API_KEY:
 console = Console()
 
 # OpenAI client setup using the Instructor library
-client = instructor.from_openai(openai.OpenAI(api_key=API_KEY))
+client = instructor.from_openai(openai.OpenAI(api_key=API_KEY), mode=instructor.Mode.JSON_SCHEMA)
 
 # System prompt generator setup
 system_prompt_generator = SystemPromptGenerator(

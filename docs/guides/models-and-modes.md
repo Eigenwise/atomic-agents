@@ -76,6 +76,12 @@ works in `Mode.JSON`.
 
 `JSON_SCHEMA` on OpenAI also makes every optional field required. The model can still answer `null`.
 
+### URL fields
+
+OpenAI's strict mode refuses a `HttpUrl` field, because it doesn't take the `uri` format. Set
+`model_api_parameters={"strict": False}` (tried on `gpt-5.6-terra` and `gpt-6.2-sol`, December 2026), or type the field as
+`str`.
+
 ### `max_tokens` and `max_completion_tokens`
 
 Claude requires `max_tokens`. `gpt-5.6-terra` and `gpt-6.2-sol` refuse it on Chat Completions and want
@@ -123,6 +129,7 @@ text of both.
 | `tool_choice: type "tool" and "any" are not supported for this model` (Claude, from their docs) | Use `Mode.JSON_SCHEMA` |
 | `'max_tokens' is not supported with this model` | Use `max_completion_tokens` |
 | `Arbitrary mapping schemas are not supported by OpenAI strict mode` | Use a list of pairs, or set `strict: False` |
+| `'uri' is not a valid format` | Set `strict: False`, or type the field as `str` |
 | `Invalid schema for response_format ... Extra required key` (`RESPONSES_TOOLS`) | Use a list of pairs |
 | `Responses.create() got an unexpected keyword argument 'reasoning_effort'` | Pass `{"reasoning": {"effort": ...}}` |
 | `Missing required arguments; Expected either ('max_tokens', ...` (Claude) | Add `max_tokens` |

@@ -50,9 +50,8 @@ class QAOutput(BaseIOSchema):
 
 qa_agent = AtomicAgent[QAInput, QAOutput](
     AgentConfig(
-        client=instructor.from_openai(openai.OpenAI(api_key=ChatConfig.api_key)),
+        client=instructor.from_openai(openai.OpenAI(api_key=ChatConfig.api_key), mode=instructor.Mode.JSON_SCHEMA),
         model=ChatConfig.model,
-        model_api_parameters={"reasoning_effort": ChatConfig.reasoning_effort},
         system_prompt_generator=SystemPromptGenerator(
             background=[
                 "You are a research assistant. You answer user questions using ONLY the sources and learnings "

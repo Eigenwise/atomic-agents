@@ -27,7 +27,6 @@ class MCPConfig:
     mcp_server_url: str = "http://localhost:6969"
     openai_model: str = "gpt-5.6-terra"
     openai_api_key: str = os.getenv("OPENAI_API_KEY") or ""
-    reasoning_effort: str = "none"
 
     def __post_init__(self):
         if not self.openai_api_key:
@@ -156,7 +155,7 @@ async def lifespan(app: FastAPI):
             + (FinalResponseSchema,)
         )
 
-        client = instructor.from_openai(openai.OpenAI(api_key=config.openai_api_key))
+        client = instructor.from_openai(openai.OpenAI(api_key=config.openai_api_key), mode=instructor.Mode.JSON_SCHEMA)
         history = ChatHistory()
 
         globals()["client"] = client
@@ -225,7 +224,6 @@ async def execute_with_orchestrator_async(query: str) -> tuple[str, list[str], l
             AgentConfig(
                 client=globals()["client"],
                 model=config.openai_model,
-                model_api_parameters={"reasoning_effort": config.reasoning_effort},
                 history=ChatHistory(),
                 system_prompt_generator=SystemPromptGenerator(
                     background=[

@@ -125,7 +125,7 @@ class OrchestratorFactory:
         >>> factory = OrchestratorFactory(
         ...     mcp_endpoint="http://localhost:6969",
         ...     transport_type=MCPTransportType.HTTP_STREAM,
-        ...     client=instructor.from_openai(openai.OpenAI()),
+        ...     client=instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA),
         ...     parallel_execution=True,  # Enable parallel mode
         ... )
         >>> orchestrator, tool_map = factory.create_with_tools(

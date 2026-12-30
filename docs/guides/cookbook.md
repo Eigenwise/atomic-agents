@@ -39,13 +39,12 @@ from atomic_agents.context import ChatHistory
 
 def create_basic_chatbot():
     """Create a basic chatbot agent."""
-    client = instructor.from_openai(openai.OpenAI())
+    client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 
     agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
             model="gpt-5.6-terra",
-            model_api_parameters={"reasoning_effort": "none"},
             history=ChatHistory()
         )
     )
@@ -101,7 +100,7 @@ from atomic_agents.context import ChatHistory, SystemPromptGenerator
 def create_memory_chatbot():
     """Create chatbot with memory and custom personality."""
 
-    client = instructor.from_openai(openai.OpenAI())
+    client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 
     # Initialize history with a greeting
     history = ChatHistory()
@@ -133,7 +132,6 @@ def create_memory_chatbot():
         config=AgentConfig(
             client=client,
             model="gpt-5.6-terra",
-            model_api_parameters={"reasoning_effort": "none"},
             history=history,
             system_prompt_generator=system_prompt
         )
@@ -226,7 +224,7 @@ class StructuredOutputSchema(BaseIOSchema):
 def create_structured_agent():
     """Create agent with structured output."""
 
-    client = instructor.from_openai(openai.OpenAI())
+    client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 
     system_prompt = SystemPromptGenerator(
         background=[
@@ -252,7 +250,6 @@ def create_structured_agent():
         config=AgentConfig(
             client=client,
             model="gpt-5.6-terra",
-            model_api_parameters={"reasoning_effort": "none"},
             history=ChatHistory(),
             system_prompt_generator=system_prompt
         )
@@ -322,11 +319,13 @@ def get_client(provider: Provider):
 
     if provider == Provider.OPENAI:
         from openai import OpenAI
-        return instructor.from_openai(OpenAI()), "gpt-5.6-terra", {"reasoning_effort": "none"}
+        client = instructor.from_openai(OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
+        return client, "gpt-5.6-terra", {}
 
     elif provider == Provider.ANTHROPIC:
         from anthropic import Anthropic
-        return instructor.from_anthropic(Anthropic()), "claude-haiku-5-5", {"max_tokens": 4096}
+        client = instructor.from_anthropic(Anthropic(), mode=instructor.Mode.JSON_SCHEMA)
+        return client, "claude-haiku-5-5", {"max_tokens": 4096}
 
     elif provider == Provider.GROQ:
         from groq import Groq
@@ -453,7 +452,7 @@ class AgentOutputSchema(BaseIOSchema):
 def create_tool_agent():
     """Create agent with tool capability."""
 
-    client = instructor.from_openai(openai.OpenAI())
+    client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
     calculator = CalculatorTool()
 
     system_prompt = SystemPromptGenerator(
@@ -476,7 +475,6 @@ def create_tool_agent():
         config=AgentConfig(
             client=client,
             model="gpt-5.6-terra",
-            model_api_parameters={"reasoning_effort": "none"},
             history=ChatHistory(),
             system_prompt_generator=system_prompt
         )
@@ -547,13 +545,12 @@ def create_streaming_agent():
     """Create agent configured for streaming."""
 
     # Use async client for streaming
-    client = instructor.from_openai(AsyncOpenAI())
+    client = instructor.from_openai(AsyncOpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 
     agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
             model="gpt-5.6-terra",
-            model_api_parameters={"reasoning_effort": "none"},
             history=ChatHistory()
         )
     )
@@ -682,7 +679,7 @@ class ResearchAgent:
     """Multi-step research agent."""
 
     def __init__(self):
-        self.client = instructor.from_openai(openai.OpenAI())
+        self.client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
         self.results_provider = ResearchResultsProvider()
 
         # Query generation agent
@@ -690,7 +687,6 @@ class ResearchAgent:
             config=AgentConfig(
                 client=self.client,
                 model="gpt-5.6-terra",
-                model_api_parameters={"reasoning_effort": "none"},
                 system_prompt_generator=SystemPromptGenerator(
                     background=["You generate effective search queries for research."],
                     steps=["Analyze the topic.", "Generate diverse, specific queries."],
@@ -704,7 +700,6 @@ class ResearchAgent:
             config=AgentConfig(
                 client=self.client,
                 model="gpt-5.6-terra",
-                model_api_parameters={"reasoning_effort": "none"},
                 system_prompt_generator=SystemPromptGenerator(
                     background=["You synthesize research findings into clear summaries."],
                     steps=["Review the research results.", "Identify key patterns.", "Synthesize findings."],
@@ -844,7 +839,7 @@ class RAGAgent:
     """Retrieval-Augmented Generation agent."""
 
     def __init__(self):
-        self.client = instructor.from_openai(openai.OpenAI())
+        self.client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
         self.vector_store = SimpleVectorStore()
         self.context_provider = RetrievedContextProvider()
 
@@ -852,7 +847,6 @@ class RAGAgent:
             config=AgentConfig(
                 client=self.client,
                 model="gpt-5.6-terra",
-                model_api_parameters={"reasoning_effort": "none"},
                 history=ChatHistory(),
                 system_prompt_generator=SystemPromptGenerator(
                     background=[

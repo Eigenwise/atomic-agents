@@ -77,10 +77,8 @@ def openai_decision(request: httpx.Request) -> httpx.Response:
 
 
 def written_answer(request: httpx.Request) -> httpx.Response:
-    tool_name = json.loads(request.content)["tools"][0]["function"]["name"]
-    arguments = json.dumps({"chat_message": reply_for(request)[-1]})
-    tool_call = {"id": "call", "type": "function", "function": {"name": tool_name, "arguments": arguments}}
-    choice = {"index": 0, "message": {"role": "assistant", "tool_calls": [tool_call]}, "finish_reason": "tool_calls"}
+    content = json.dumps({"chat_message": reply_for(request)[-1]})
+    choice = {"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}
     return httpx.Response(
         200, json={"id": "chat", "object": "chat.completion", "created": 0, "model": "m", "choices": [choice]}
     )
@@ -142,11 +140,11 @@ def test_the_four_messages_each_take_their_next_step(monkeypatch, capsys, reques
     assert r"\"is_urgent\":false" in written[0]
 
 
-def test_the_writing_agents_turn_reasoning_off(requests_sent):
+def test_the_writing_agents_ask_for_their_schema_without_a_tool(requests_sent):
     example.main()
 
     written = [json.loads(request.content) for request in requests_sent if "chat/completions" in request.url.path]
-    assert [request["reasoning_effort"] for request in written] == ["none"] * 3
+    assert [request["response_format"]["type"] for request in written] == ["json_schema"] * 3
 
 
 def test_as_likely_urgent_as_not_is_not_urgent(monkeypatch, requests_sent):

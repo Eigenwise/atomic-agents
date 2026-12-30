@@ -23,15 +23,15 @@ def setup_client(provider):
         from openai import OpenAI
 
         api_key = os.getenv("OPENAI_API_KEY")
-        client = instructor.from_openai(OpenAI(api_key=api_key))
+        client = instructor.from_openai(OpenAI(api_key=api_key), mode=instructor.Mode.JSON_SCHEMA)
         model = "gpt-5.6-terra"
-        model_api_parameters = {"reasoning_effort": "none", "max_completion_tokens": 2048}
+        model_api_parameters = {"max_completion_tokens": 2048}
         assistant_role = "assistant"
     elif provider == "2" or provider == "anthropic":
         from anthropic import Anthropic
 
         api_key = os.getenv("ANTHROPIC_API_KEY")
-        client = instructor.from_anthropic(Anthropic(api_key=api_key))
+        client = instructor.from_anthropic(Anthropic(api_key=api_key), mode=instructor.Mode.JSON_SCHEMA)
         model = "claude-haiku-5-5"
         model_api_parameters = {"max_tokens": 2048}
         assistant_role = "assistant"
@@ -68,7 +68,7 @@ def setup_client(provider):
 
         api_key = os.getenv("OPENROUTER_API_KEY")
         client = instructor.from_openai(OpenRouterClient(base_url="https://openrouter.ai/api/v1", api_key=api_key))
-        model = "mistral/ministral-8b"
+        model = "mistralai/ministral-8b-2512"
         model_api_parameters = {"max_tokens": 2048}
         assistant_role = "assistant"
     elif provider == "7" or provider == "minimax":

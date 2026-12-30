@@ -104,7 +104,7 @@ def create_tool_finder_agent(
     Example:
         >>> registry = ToolRegistry()
         >>> registry.register_from_mcp(mcp_definitions)
-        >>> client = instructor.from_openai(openai.OpenAI())
+        >>> client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
         >>> agent, _, _ = create_tool_finder_agent(registry, client)
         >>> result = run_tool_finder(agent, None, None, "Calculate 2+2")
         >>> print(result.selected_tools)
@@ -115,7 +115,6 @@ def create_tool_finder_agent(
         config=AgentConfig(
             client=client,
             model=model,
-            model_api_parameters={"reasoning_effort": "none"},
             system_prompt_generator=SystemPromptGenerator(
                 background=[
                     "You are a Tool Finder Agent specialized in discovering relevant tools for user queries.",
@@ -252,7 +251,7 @@ if __name__ == "__main__":
     )
 
     # Create client
-    client = instructor.from_openai(openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY")))
+    client = instructor.from_openai(openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY")), mode=instructor.Mode.JSON_SCHEMA)
 
     # Create finder agent
     agent, _, _ = create_tool_finder_agent(registry, client)

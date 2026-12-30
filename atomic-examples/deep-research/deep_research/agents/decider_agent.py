@@ -46,9 +46,8 @@ class DeciderOutput(BaseIOSchema):
 
 decider_agent = AtomicAgent[DeciderInput, DeciderOutput](
     AgentConfig(
-        client=instructor.from_openai(openai.OpenAI(api_key=ChatConfig.api_key)),
+        client=instructor.from_openai(openai.OpenAI(api_key=ChatConfig.api_key), mode=instructor.Mode.JSON_SCHEMA),
         model=ChatConfig.model,
-        model_api_parameters={"reasoning_effort": ChatConfig.reasoning_effort},
         system_prompt_generator=SystemPromptGenerator(
             background=[
                 "You are a routing agent. Given the user's latest message and the current ResearchState "
