@@ -56,15 +56,27 @@ out: MyOutput = agent.run(MyInput(...))
 # Sync, no new user input — rerun over existing history (see memory.md)
 out = agent.run()
 
-# Async single-shot
-out = await agent.run_async(MyInput(...))
-
 # Sync streaming — yields progressively-filled partials
 for partial in agent.run_stream(MyInput(...)):
     ...
+```
+
+The async calls need an async client, a sync one raises:
+
+```python
+import instructor, openai
+from atomic_agents import AgentConfig, AtomicAgent
+
+async_client = instructor.from_openai(openai.AsyncOpenAI())
+async_agent = AtomicAgent[MyInput, MyOutput](
+    config=AgentConfig(client=async_client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"})
+)
+
+# Async single-shot
+out = await async_agent.run_async(MyInput(...))
 
 # Async streaming
-async for partial in agent.run_async_stream(MyInput(...)):
+async for partial in async_agent.run_async_stream(MyInput(...)):
     ...
 ```
 

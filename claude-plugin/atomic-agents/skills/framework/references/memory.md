@@ -78,11 +78,12 @@ clone = history.copy()   # fully independent copy via dump/load
 
 ```python
 history = ChatHistory(max_messages=20)   # drop oldest when exceeded
+history.add_message("user", MyInput(...))
+turn_id = history.get_current_turn_id()
 
 history.get_message_count()              # -> int
 history.get_history()                    # -> list[dict]  (role + JSON content)
 history.delete_turn_id(turn_id)          # remove one turn; raises if not found
-history.get_current_turn_id()            # -> Optional[str]
 
 agent.reset_history()                    # wipe and restore the initial seed
 ```
@@ -133,8 +134,8 @@ Each agent has its own `ChatHistory()`. Outputs are passed via typed schemas at 
 Each agent keeps its own history; the orchestrator manually injects the other agent's output as a `"user"` message and calls `run(None)` to let the recipient continue.
 
 ```python
-writer   = AtomicAgent[WriterIn, WriterOut](config=AgentConfig(..., history=ChatHistory()))
-reviewer = AtomicAgent[ReviewerIn, ReviewerOut](config=AgentConfig(..., history=ChatHistory()))
+writer   = AtomicAgent[WriterIn, WriterOut](config=AgentConfig(client=c, model=m, history=ChatHistory()))
+reviewer = AtomicAgent[ReviewerIn, ReviewerOut](config=AgentConfig(client=c, model=m, history=ChatHistory()))
 
 draft = writer.run(WriterIn(task="draft a product description"))
 for _ in range(3):

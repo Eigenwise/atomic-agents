@@ -166,6 +166,7 @@ For larger tool surfaces (dozens+), see `orchestration.md` for the search+execut
 
 `atomic_agents.connectors.mcp` turns an MCP server's tools into `BaseTool` subclasses:
 
+<!-- not run: needs a live MCP server -->
 ```python
 from atomic_agents.connectors.mcp import fetch_mcp_tools, MCPTransportType
 
