@@ -23,7 +23,7 @@ from atomic_agents import BaseIOSchema
 class SearchQuery(BaseIOSchema):
     """Parameters for a web search issued by the agent."""
 
-    query: str = Field(..., description="Natural-language search query.")
+    query: str = Field(..., min_length=1, description="Natural-language search query.")
     limit: int = Field(default=10, ge=1, le=100, description="Maximum results to return.")
 ```
 

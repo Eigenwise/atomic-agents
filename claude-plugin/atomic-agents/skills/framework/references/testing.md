@@ -79,12 +79,14 @@ Swap the Instructor client with one that returns a canned schema instance. The c
 
 ```python
 from unittest.mock import MagicMock
+import instructor
 from my_app.schemas import UserQuery, Answer
 from my_app.agents.qa_agent import create_qa_agent
 
 def test_qa_agent_calls_llm_with_query():
-    client = MagicMock()
-    # Instructor clients route through .chat.completions.create(...)
+    # AgentConfig refuses a bare MagicMock, so give the mock the spec of the client it stands in for.
+    client = MagicMock(spec=instructor.Instructor)
+    client.chat = MagicMock()
     client.chat.completions.create.return_value = Answer(text="42")
 
     agent = create_qa_agent(client=client, model="gpt-5.6-terra")
@@ -123,7 +125,8 @@ import pytest
 async def test_async_agent(fake_async_client):
     agent = AtomicAgent[In, Out](config=AgentConfig(client=fake_async_client, model="m"))
     out = await agent.run_async(In(...))
-    assert out == expected
+    # Instructor keeps the raw response on the answer, so compare the fields, not the objects.
+    assert out.model_dump() == expected.model_dump()
 ```
 
 For streaming, collect the partials and assert on the final one:
@@ -132,7 +135,7 @@ For streaming, collect the partials and assert on the final one:
 @pytest.mark.asyncio
 async def test_streaming_agent(fake_streaming_client):
     partials = [p async for p in agent.run_async_stream(In(...))]
-    assert partials[-1] == expected_final_output
+    assert partials[-1].model_dump() == expected_final_output.model_dump()
 ```
 
 ## Fixtures that keep tests honest
