@@ -22,13 +22,13 @@ You also need to install your LLM provider. OpenAI is included by default. For o
 
 ```bash
 # For Anthropic
-pip install instructor[anthropic]
+pip install "instructor[anthropic]"
 
 # For Groq
-pip install instructor[groq]
+pip install "instructor[groq]"
 
 # For Gemini
-pip install instructor[google-genai]
+pip install "instructor[google-genai]"
 ```
 
 ### What Python version is required?
@@ -322,10 +322,16 @@ Use `run_stream()` for synchronous streaming:
 from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
 
 # Synchronous streaming
+printed = ""
 for partial in agent.run_stream(BasicChatInputSchema(chat_message="Write a poem")):
-    print(partial.chat_message, end='', flush=True)
+    text = partial.chat_message or ""
+    print(text[len(printed):], end="", flush=True)
+    printed = text
 print()  # Newline at end
 ```
+
+Each partial holds the whole answer so far, and `chat_message` is `None` until the first text arrives. So print only
+what's new.
 
 ### How do I use async methods?
 
@@ -356,8 +362,11 @@ async def main():
     print(response.chat_message)
 
     # Streaming async
+    printed = ""
     async for partial in agent.run_async_stream(BasicChatInputSchema(chat_message="Write a story")):
-        print(partial.chat_message, end='', flush=True)
+        text = partial.chat_message or ""
+        print(text[len(printed):], end="", flush=True)
+        printed = text
 
 
 asyncio.run(main())
@@ -525,4 +534,4 @@ agent = AtomicAgent[MyInput, MyOutput](
 )
 ```
 
-See the [Upgrade Guide](../../UPGRADE_DOC.md) for complete migration instructions.
+See the [Upgrade Guide](https://github.com/eigenwise/atomic-agents/blob/main/UPGRADE_DOC.md) for complete migration instructions.

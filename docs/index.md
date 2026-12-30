@@ -62,9 +62,9 @@ uv add "atomic-agents>=2"
 Make sure you also install the provider you want to use. Provider SDKs are available as instructor extras:
 
 ```bash
-pip install instructor[groq]        # for Groq
-pip install instructor[anthropic]   # for Anthropic
-pip install instructor[google-genai] # for Gemini
+pip install "instructor[groq]"         # for Groq
+pip install "instructor[anthropic]"    # for Anthropic
+pip install "instructor[google-genai]" # for Gemini
 ```
 
 OpenAI is included by default.

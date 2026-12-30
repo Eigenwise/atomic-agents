@@ -253,7 +253,7 @@ response2 = agent.run(Input(text="What's my name?"))
 # Internally:
 # 1. history.initialize_turn() -> turn_id = "def-456" (NEW turn)
 # 2. history.add_message("user", Input(text="What's..."))
-# 3. LLM called with FULL history (all 4 messages)
+# 3. LLM called with FULL history (all 3 messages)
 # 4. history.add_message("assistant", Output(reply="Your name is Alice!"))
 
 print(f"After run 2: {history.get_message_count()} messages")  # 4 messages
@@ -286,8 +286,11 @@ All execution methods handle memory the same way:
 
 ```python
 # Streaming example - memory works identically
+printed = ""
 async for chunk in agent.run_async_stream(Input(text="Hello")):
-    print(chunk.reply, end="", flush=True)
+    text = chunk.reply or ""  # the whole reply so far
+    print(text[len(printed):], end="", flush=True)
+    printed = text
 # History is updated with complete response after stream finishes
 ```
 
