@@ -184,7 +184,34 @@ Full client-side example: `atomic-examples/mcp-agent/example-client/`. A matchin
 
 ## Prebuilt tools (Atomic Forge)
 
-The `atomic-forge` workspace ships production-ready tools: arXiv search, Bocha, calculator, datetime, Fía Signals, Hacker News search, PDF reader, SearXNG, Tavily, weather (Open-Meteo), webpage scraper, Wikipedia search, and YouTube transcript scraper. To copy one into a project, run `atomic` and pick it from the menu. There is no subcommand that names a tool.
+<!-- shared: docs/guides/tools.md#Available tools -->
+The Atomic Forge ships with several pre-built tools:
+
+- **arXiv Search**: Search arXiv for academic papers (free public API)
+- **BoCha Search**: Web search
+- **Calculator**: Perform mathematical calculations
+- **Datacircle**: Datacircle's GTM API rankings and prices (email finders, LinkedIn profiles, company data, SERP and more), each plan with Datacircle's score out of 100 (no key required)
+- **DateTime**: Timezone-aware now / parse / convert / shift / diff (no key required)
+- **deed.page Publisher**: Publish HTML pages to a public URL via the deed.page API (no key required)
+- **Fía Signals**: Crypto market intelligence — market regime, trading signals, DeFi yields, gas prices, Solana trending tokens, and wallet risk scoring
+- **Firecrawl Search**: Web and news search via the Firecrawl API, with optional page content as Markdown
+- **FXMacroData**: Macroeconomic releases with official announcement times, release calendars, FX rates, and COT positioning (USD data needs no key)
+- **Hacker News Search**: Search HN stories, comments, Show HN, Ask HN, polls (free Algolia API)
+- **Keenable Search**: Web search via the Keenable API (no key required, rate limited without one)
+- **Outcrawl Search**: Web search via the Outcrawl API, with optional page content as Markdown
+- **PDF Reader**: Extract text and metadata from local or remote PDFs, with page-range filtering
+- **SearXNG Search**: Search the web using SearXNG
+- **SerpApi Search**: Google Maps places, Google Shopping products and Google Jobs postings via SerpApi
+- **Serply Search**: Google web, news, and scholar search via the Serply API
+- **Sofya Search**: Web and news search via the Sofya API, with page text for each result
+- **Tavily Search**: AI-powered web search
+- **Weather**: Current conditions and daily/hourly forecasts via Open-Meteo (no key required)
+- **Webpage Scraper**: Extract content from web pages
+- **Wikipedia Search**: Search Wikipedia in any language edition (no key required)
+- **YouTube Transcript Scraper**: Extract transcripts from YouTube videos
+<!-- /shared -->
+
+To copy one into a project, run `atomic` and pick it from the menu. There is no subcommand that names a tool.
 
 Treat them as reference implementations when writing new tools.
 

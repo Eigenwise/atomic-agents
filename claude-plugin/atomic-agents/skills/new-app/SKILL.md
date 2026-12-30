@@ -29,7 +29,9 @@ State the plan in one short block and wait for a yes. Include:
 - Directory: `<project-name>/`
 - Package: `<project_name>/`
 - Python: `>=3.12` (Atomic Agents uses PEP 695 generics)
-- Dependencies: `atomic-agents>=2.7`, `instructor[<provider-extra>]>=1.14`, `python-dotenv`, `rich`
+<!-- shared: version floors -->
+- Dependencies: `atomic-agents>=2.17`, `instructor>=1.18.0,<2` (plus the provider's extra, none for OpenAI), `python-dotenv`, `rich`
+<!-- /shared -->
 - Dev dependencies: `pytest`, `pytest-asyncio`, `ruff`
 - First agent: `<agent-type>` — uses `BasicChatInputSchema`/`BasicChatOutputSchema` unless the agent type calls for custom schemas
 - Default model for the chosen provider (see `framework/references/providers.md`)
@@ -56,7 +58,7 @@ Create files in this order. Verify each step before proceeding.
 
 ### `pyproject.toml`
 
-Use the template from `framework/references/project-structure.md`, substituting the chosen provider extra and project name.
+Use the template from `framework/references/project-structure.md` with the project's name, and the provider's extra on `instructor` unless it's OpenAI.
 
 ### `.env.example`
 
@@ -101,12 +103,11 @@ Short. Include: what the project is, how to install (`uv sync` or `pip install -
 
 Every scaffolded project ships agent instructions so any coding assistant (Cursor, Codex, Copilot, Gemini CLI, ...) knows the framework conventions from the first commit. `CLAUDE.md` contains exactly one line — `@AGENTS.md` — so Claude Code reads the same file without duplication.
 
-`AGENTS.md` template (substitute project specifics):
+For `AGENTS.md`, start from the block below. Put the project's name and a one-line description from the agent-type answer in place of its heading.
 
+<!-- shared: docs/guides/quickstart.md#Set Up Your Project for AI Coding Assistants (markdown) -->
 ```markdown
-# <Project Name>
-
-<One-line description from the agent-type answer.>
+# My Project
 
 Built with [Atomic Agents](https://github.com/eigenwise/atomic-agents) — a schema-driven
 framework on Instructor + Pydantic. Docs for LLMs:
@@ -122,7 +123,13 @@ https://eigenwise.github.io/atomic-agents/llms.txt
 - Every `BaseIOSchema` subclass needs a non-empty docstring and `Field(..., description=...)`
   on each field — both flow into the LLM prompt.
 - Provider knobs (`temperature`, `max_tokens`, ...) go in `AgentConfig.model_api_parameters`.
-- Provider: <chosen provider>. <Provider-specific line from the matrix below, if any.>
+```
+<!-- /shared -->
+
+Then add to it:
+
+```markdown
+- Provider: <chosen provider>. <Provider-specific line, if any.>
 
 ## Commands
 

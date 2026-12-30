@@ -163,15 +163,21 @@ for partial_response in agent.run_stream(user_input):
 
 The `AgentConfig` class provides configuration options:
 
-```python
-class AgentConfig:
-    client: instructor.Instructor  # Client for interacting with the language model
-    model: str = "gpt-5.6-terra"  # Model to use
-    history: Optional[ChatHistory] = None  # History component
-    system_prompt_generator: Optional[SystemPromptGenerator] = None  # Prompt generator
-    mode: Optional[Mode] = None  # Instructor mode for token accounting; follows the client when None
-    model_api_parameters: Optional[dict] = None  # Additional API parameters
-```
+<!-- shared: AgentConfig fields -->
+| Field | Default | What it does |
+|---|---|---|
+| `client` | required | Client for interacting with the language model. |
+| `name` | `None` | Stable name for this agent in logs and traces, for example the role it plays. Defaults to the class name. |
+| `model` | `"gpt-5.6-terra"` | The model to use for generating responses. When left out, an OpenAI client in TOOLS mode also sends reasoning_effort='none', unless model_api_parameters sets it: OpenAI refuses the default model's tool calls on Chat Completions otherwise. |
+| `history` | `None` | History component for storing chat history. |
+| `system_prompt_generator` | `None` | Component for generating system prompts. Defaults to SystemPromptGenerator if no subclass of BaseSystemPromptGenerator is passed. |
+| `system_role` | `"system"` | The role of the system in the conversation. None means no system prompt. |
+| `assistant_role` | `"assistant"` | The role of the assistant in the conversation. Use 'model' for Gemini, 'assistant' for OpenAI/Anthropic. |
+| `tool_result_role` | `None` | The role to use for mid-conversation tool results and context injections. Defaults to 'user' when assistant_role is 'model' (Gemini), otherwise 'system'. Set explicitly to override auto-detection. |
+| `mode` | `None` | The Instructor mode used for structured outputs (TOOLS, JSON, etc.). Drives token accounting only: modes that transmit the schema as a tool definition count it as a tool, others append it to the system message. When None, the client's mode is used; an explicit mode must agree with the client's mode on how the schema is transmitted, or a warning is logged. |
+| `model_api_parameters` | `None` | Additional parameters passed to the API provider. |
+| `max_context_tokens` | `None` | Positive maximum tokens for the full context (system prompt + history + tools), or None to disable trimming. When exceeded, oldest conversation turns are automatically trimmed to stay within limit. Uses LiteLLM's provider-agnostic token counter — works with any supported model. |
+<!-- /shared -->
 
 A config warns you about an option it doesn't know, and `AgentConfig` also when `model` is left out. Provider settings such as `temperature` go in `model_api_parameters`. In 3.0 both are errors.
 

@@ -27,43 +27,67 @@ All communication between these uses `BaseIOSchema` subclasses with **docstring-
 
 ## Canonical imports
 
+<!-- shared: framework imports -->
 ```python
 from atomic_agents import (
-    AtomicAgent, AgentConfig,
-    BasicChatInputSchema, BasicChatOutputSchema,
-    BaseIOSchema, BaseTool, BaseToolConfig,
+    AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema, AtomicDecision,
+    DecisionConfig, DecisionAnswer, DecisionResult, BaseIOSchema, BaseTool,
+    BaseToolConfig, VideoURL,
 )
 from atomic_agents.context import (
-    ChatHistory, Message,
-    SystemPromptGenerator, BaseDynamicContextProvider,
+    Message, BaseChatHistory, ChatHistory, SystemPromptGenerator,
+    BaseDynamicContextProvider, BaseSystemPromptGenerator,
 )
-# Optional: MCP interop
-from atomic_agents.connectors.mcp import fetch_mcp_tools, MCPTransportType
 ```
+<!-- /shared -->
+
+For MCP: `from atomic_agents.connectors.mcp import fetch_mcp_tools, MCPTransportType`.
 
 Do not use legacy paths like `atomic_agents.lib.base.*` or `atomic_agents.agents.base_agent` — those were retired. Import from the top-level package where possible.
 
 ## Minimum viable agent
 
+<!-- shared: docs/index.md#Quick Example (python) -->
 ```python
-import os, instructor, openai
-from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
+import instructor
+import openai
 from atomic_agents.context import ChatHistory
+from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
 
-client = instructor.from_openai(openai.OpenAI(api_key=os.environ["OPENAI_API_KEY"]))
 
+# Set up your API key (either in environment or pass directly)
+# os.environ["OPENAI_API_KEY"] = "your-api-key"
+# or pass it to the client: openai.OpenAI(api_key="your-api-key")
+
+# Initialize agent with history
+history = ChatHistory()
+
+# Set up client with your preferred provider
+client = instructor.from_openai(openai.OpenAI())  # Pass your API key here if not in environment
+
+# Create an agent
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
-        model="gpt-5.6-terra",
+        model="gpt-5.6-terra",  # Use your provider's model
         model_api_parameters={"reasoning_effort": "none"},
-        history=ChatHistory(),
+        history=history
     )
 )
 
-reply = agent.run(BasicChatInputSchema(chat_message="Hello"))
-print(reply.chat_message)
+# Interact with your agent (using the agent's input schema)
+response = agent.run(agent.input_schema(chat_message="Tell me about quantum computing"))
+
+# Or more explicitly:
+response = agent.run(
+    BasicChatInputSchema(chat_message="Tell me about quantum computing")
+)
+
+print(response)
 ```
+<!-- /shared -->
+
+OpenAI takes this model's tool calls only with `"reasoning_effort": "none"`. Read the key from the environment, never from the code.
 
 `AtomicAgent` and `BaseTool` use PEP 695 generics — the type parameters carry runtime information, so write them explicitly and keep them accurate. Full runnable version: `atomic-examples/quickstart/quickstart/1_0_basic_chatbot.py`.
 
@@ -140,9 +164,11 @@ Delegate to the `atomic-reviewer` subagent — do not review in the main thread.
 
 ## Versioning and compatibility
 
+<!-- shared: version floors -->
 - Python 3.12+ (PEP 695 generics are used internally).
-- Instructor 1.14+ with provider extras (`instructor[openai]`, `instructor[anthropic]`, etc.) — the workspace uses Instructor's extras to pull provider SDKs.
-- Pydantic 2.
+- `atomic-agents>=2.17`, `instructor>=1.18.0,<2`, `pydantic>=2.11.4,<3.0.0`.
+- OpenAI works out of the box. Other providers come as Instructor extras (`instructor[anthropic]`, `instructor[groq]`, `instructor[google-genai]`).
+<!-- /shared -->
 - For MCP interop, see `atomic_agents.connectors.mcp` — `fetch_mcp_tools`, `MCPFactory`, `MCPTransportType` are stable.
 
 ## Anti-patterns (surface these in review)

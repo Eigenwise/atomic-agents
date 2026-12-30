@@ -101,10 +101,11 @@ Read the `framework` skill's `SKILL.md` if you want to see the routing table and
 
 ## Framework compatibility
 
+<!-- shared: version floors -->
 - Python 3.12+ (PEP 695 generics).
-- Atomic Agents 2.7+.
-- Instructor 1.14+ with provider extras (`instructor[openai]`, `instructor[anthropic]`, `instructor[groq]`, `instructor[google-genai]`).
-- Pydantic 2.
+- `atomic-agents>=2.17`, `instructor>=1.18.0,<2`, `pydantic>=2.11.4,<3.0.0`.
+- Provider extras of Instructor for anything but OpenAI (`instructor[anthropic]`, `instructor[groq]`, `instructor[google-genai]`).
+<!-- /shared -->
 
 ## Development
 

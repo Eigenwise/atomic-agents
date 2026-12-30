@@ -35,6 +35,24 @@ The mode belongs on the Instructor factory, for example `instructor.from_openai(
 
 Gemini through `instructor.from_genai` needs `assistant_role="model"` and raises `Unsupported role: assistant` without it. Through OpenAI-compatible clients the default works.
 
+Every field:
+
+<!-- shared: AgentConfig fields -->
+| Field | Default | What it does |
+|---|---|---|
+| `client` | required | Client for interacting with the language model. |
+| `name` | `None` | Stable name for this agent in logs and traces, for example the role it plays. Defaults to the class name. |
+| `model` | `"gpt-5.6-terra"` | The model to use for generating responses. When left out, an OpenAI client in TOOLS mode also sends reasoning_effort='none', unless model_api_parameters sets it: OpenAI refuses the default model's tool calls on Chat Completions otherwise. |
+| `history` | `None` | History component for storing chat history. |
+| `system_prompt_generator` | `None` | Component for generating system prompts. Defaults to SystemPromptGenerator if no subclass of BaseSystemPromptGenerator is passed. |
+| `system_role` | `"system"` | The role of the system in the conversation. None means no system prompt. |
+| `assistant_role` | `"assistant"` | The role of the assistant in the conversation. Use 'model' for Gemini, 'assistant' for OpenAI/Anthropic. |
+| `tool_result_role` | `None` | The role to use for mid-conversation tool results and context injections. Defaults to 'user' when assistant_role is 'model' (Gemini), otherwise 'system'. Set explicitly to override auto-detection. |
+| `mode` | `None` | The Instructor mode used for structured outputs (TOOLS, JSON, etc.). Drives token accounting only: modes that transmit the schema as a tool definition count it as a tool, others append it to the system message. When None, the client's mode is used; an explicit mode must agree with the client's mode on how the schema is transmitted, or a warning is logged. |
+| `model_api_parameters` | `None` | Additional parameters passed to the API provider. |
+| `max_context_tokens` | `None` | Positive maximum tokens for the full context (system prompt + history + tools), or None to disable trimming. When exceeded, oldest conversation turns are automatically trimmed to stay within limit. Uses LiteLLM's provider-agnostic token counter — works with any supported model. |
+<!-- /shared -->
+
 ## Creating the agent
 
 Generics carry runtime information — write the types explicitly:
@@ -86,14 +104,20 @@ Streaming partials are instances of `MyOutput` with a subset of fields populated
 
 ```python
 info = agent.get_context_token_count()
-info.total            # total tokens in the next request
-info.system_prompt    # system-prompt tokens
-info.history          # history tokens
-info.tools            # tokens consumed by tool definitions (TOOLS modes)
-info.model            # tokenizer/model the count was computed against
-info.max_tokens       # model's max context (None if unknown)
-info.utilization      # float in [0, 1], or None
+print(info.total, info.utilization)
 ```
+
+<!-- shared: TokenCountResult fields -->
+| Field | What it holds |
+|---|---|
+| `total` | Total number of tokens in the complete message request. When tools are provided without messages, this is schema-only overhead and excludes request framing. |
+| `system_prompt` | Tokens in the system messages, including request framing when a system message is present (0 otherwise). |
+| `history` | Incremental tokens added by the history messages. Includes request framing when there are no system messages. |
+| `tools` | Incremental tokens added by tools to the complete message request. When there are no messages, this is the schema-only token overhead. |
+| `model` | The model used for tokenization. |
+| `max_tokens` | Maximum context window for the model (None if unknown). |
+| `utilization` | Percentage of context window used (None if max_tokens unknown). |
+<!-- /shared -->
 
 Use this to gate long operations or decide when to summarize history. LiteLLM does the counting, for any model it knows.
 
@@ -102,7 +126,7 @@ Use this to gate long operations or decide when to summarize history. LiteLLM do
 History and hooks are large enough that each has its own reference:
 
 - **[memory.md](memory.md)** — `ChatHistory` turn model, persistence (`dump()` / `load()`), `copy()`, `delete_turn_id()`, multimodal content, multi-agent patterns (shared, independent, agent-to-agent, supervisor).
-- **[hooks.md](hooks.md)** — the five events (`parse:error`, `completion:kwargs`, `completion:response`, `completion:error`, `completion:last_attempt`), retry patterns, telemetry, production logging.
+- **[hooks.md](hooks.md)** — every event and what its handler gets, retry patterns, telemetry, production logging.
 
 Short recap for inline use:
 
