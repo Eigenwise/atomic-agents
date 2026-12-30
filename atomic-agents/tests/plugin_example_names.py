@@ -4,7 +4,6 @@ A skill shows `agent.run(...)` without building an agent first. Everything such 
 takes for granted is given here, and nowhere else.
 """
 
-import sys
 from types import ModuleType
 from typing import Any
 
@@ -82,7 +81,9 @@ DocLookup = schema("DocLookup", q=str)
 UserLookup = schema("UserLookup", q=str)
 Items = schema("Items", items=list[str])
 Summary = schema("Summary", docs=list[str], users=list[str])
-DraftRequest = create_model("DraftRequest", __base__=BaseIOSchema, __doc__="What to write.", topic=(str, ...), revise_notes=(str, ""))
+DraftRequest = create_model(
+    "DraftRequest", __base__=BaseIOSchema, __doc__="What to write.", topic=(str, ...), revise_notes=(str, "")
+)
 Draft = schema("Draft", text=str)
 ReviewReq = schema("ReviewReq", draft=str)
 Verdict = schema("Verdict", accept=bool, notes=str)
@@ -243,9 +244,7 @@ def borrowed_names() -> dict[str, Any]:
     names |= {name: MyInput for name in ("MyInput", "In")}
     names |= {name: MyOutput for name in ("MyOutput", "Out", "RouteOut", "WorkOut")}
     names |= {name: build_agent() for name in ("agent", "router", "billing_agent", "tech_agent", "agent_a", "agent_b")}
-    names |= {
-        name: type(name, (NamedContext,), {}) for name in ("UserCtx", "TimeCtx", "SessionCtx", "ScrapedContentCtx")
-    }
+    names |= {name: type(name, (NamedContext,), {}) for name in ("UserCtx", "TimeCtx", "SessionCtx", "ScrapedContentCtx")}
     for name, (input_schema, output_schema) in AGENTS_OF_THE_READER.items():
         names[name] = AgentOfTheReader[input_schema, output_schema](config.model_copy(update={"history": ChatHistory()}))
     names["writer"] = AtomicAgent[DraftRequest, Draft](config)
@@ -255,7 +254,9 @@ def borrowed_names() -> dict[str, Any]:
 
 def modules_of_the_reader() -> dict[str, ModuleType]:
     """The `my_app` package that testing.md imports, built from the code the other references show."""
-    weather = run_the_block_that_defines("class WeatherTool", FRAMEWORK_REFERENCES.parents[1] / "create-atomic-tool" / "SKILL.md")
+    weather = run_the_block_that_defines(
+        "class WeatherTool", FRAMEWORK_REFERENCES.parents[1] / "create-atomic-tool" / "SKILL.md"
+    )
     schemas = run_the_block_that_defines("class SearchQuery", FRAMEWORK_REFERENCES / "schemas.md")
 
     class Answer(BaseIOSchema):
@@ -285,4 +286,3 @@ def run_the_block_that_defines(definition: str, document) -> dict[str, Any]:
     block = next(block for block in python_blocks(document) if definition in block)
     namespace = {"__name__": "__main__", "BaseIOSchema": BaseIOSchema, "BaseToolConfig": BaseToolConfig}
     return run_as_one_file([block], document, namespace)
-

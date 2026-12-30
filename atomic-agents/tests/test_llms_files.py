@@ -55,7 +55,9 @@ QUICKSTART = "# Quickstart\n\n**See also:**\n\n- a list\n\nWrite your *first* ag
 
 
 def test_the_index_lists_the_pages_of_the_toctrees_with_their_titles(tmp_path):
-    docs = docs_with(tmp_path, index=HOME, guides__index=GUIDES, guides__quickstart=QUICKSTART, contributing="# Contributing\n")
+    docs = docs_with(
+        tmp_path, index=HOME, guides__index=GUIDES, guides__quickstart=QUICKSTART, contributing="# Contributing\n"
+    )
 
     index = generate_llms_files.generate_index(docs)
 

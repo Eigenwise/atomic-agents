@@ -1,7 +1,12 @@
 """Run the Python in a Markdown document against a model that answers offline."""
 
+import ast
+import asyncio
+from collections.abc import Iterator
+import inspect
 import json
 from pathlib import Path
+import re
 from typing import Any
 
 import httpx
@@ -9,25 +14,40 @@ from markdown_it import MarkdownIt
 import openai
 
 REPOSITORY = Path(__file__).resolve().parents[2]
+NOT_RUN = re.compile(r"<!-- not run: (?P<reason>.+?) -->")
 
 
 def python_blocks(document: Path, section: str | None = None) -> list[str]:
     """Return each Python block, padded so an error names the line in the document itself."""
-    blocks = []
+    return [
+        "\n" * (line - 1) + code for line, code, left_out_because in fenced_python(document, section) if not left_out_because
+    ]
+
+
+def blocks_left_out(document: Path) -> list[tuple[int, str]]:
+    """The line and the reason of each block under a `<!-- not run: reason -->` comment."""
+    return [(line, left_out_because) for line, _, left_out_because in fenced_python(document) if left_out_because]
+
+
+def fenced_python(document: Path, section: str | None = None) -> Iterator[tuple[int, str, str | None]]:
     current_section = None
-    tokens = MarkdownIt().parse(document.read_text(encoding="utf-8"))
+    tokens = MarkdownIt("commonmark", {"html": True}).parse(document.read_text(encoding="utf-8"))
     for position, token in enumerate(tokens):
         if token.type == "heading_open" and token.tag == "h2":
             current_section = tokens[position + 1].content
         if token.type == "fence" and token.info == "python" and section in (None, current_section):
-            blocks.append("\n" * (token.map[0] + 1) + token.content)
-    return blocks
+            comment = NOT_RUN.match(tokens[position - 1].content) if position else None
+            yield token.map[0] + 2, token.content, comment and comment["reason"]
 
 
-def run_as_one_file(blocks: list[str], document: Path) -> dict[str, Any]:
-    pasted_file = {"__name__": "__main__"}
+def run_as_one_file(blocks: list[str], document: Path, namespace: dict[str, Any] | None = None) -> dict[str, Any]:
+    pasted_file = {"__name__": "__main__"} if namespace is None else namespace
     for block in blocks:
-        exec(compile(block, str(document), "exec"), pasted_file)
+        code = compile(block, str(document), "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
+        if code.co_flags & inspect.CO_COROUTINE:
+            asyncio.run(eval(code, pasted_file))
+        else:
+            exec(code, pasted_file)
     return pasted_file
 
 
@@ -37,10 +57,13 @@ def value_that_fits(schema: dict[str, Any], definitions: dict[str, Any]) -> Any:
             return value_that_fits(definitions[reference.removeprefix("#/$defs/")], definitions)
         case {"anyOf": [first_choice, *_]}:
             return value_that_fits(first_choice, definitions)
+        case {"const": only_choice}:
+            return only_choice
         case {"enum": [first_choice, *_]}:
             return first_choice
         case {"type": "string"}:
-            return "text"
+            # Reads as a number and as an expression too, for an example that computes with the answer.
+            return "1"
         case {"type": "integer" | "number"}:
             return 1
         case {"type": "boolean"}:
@@ -49,6 +72,8 @@ def value_that_fits(schema: dict[str, Any], definitions: dict[str, Any]) -> Any:
             return [value_that_fits(item, definitions)]
         case {"type": "object", "properties": fields}:
             return {name: value_that_fits(field, definitions) for name, field in fields.items()}
+        case {"type": "object"}:
+            return {}
         case _:
             raise NotImplementedError(f"No example value for JSON schema {schema}")
 
