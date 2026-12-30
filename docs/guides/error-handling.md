@@ -127,8 +127,8 @@ A rate limit or a wrong key still arrives as `InstructorRetryException`. These c
 - `httpx.ReadError` or `httpx.ReadTimeout` when the connection drops
 - `openai.APIError` when the provider sends an error inside the stream
 
-Instructor can only ask again for a bad answer in `run_stream()`, before the first part arrives. A stream that hits the
-token limit raises nothing: you get half an answer, and it goes into the history.
+In a stream, Instructor can only ask again for a bad answer in `run_stream()`, before the first part arrives. A stream
+cut off at the token limit doesn't raise for that: if the half answer passes your schema, it goes into the history.
 
 To log every failed attempt, use [hooks](hooks.md). They can watch a call, but they can't retry it. For what a refused
 request says and which mode to use, see [Models and modes](models-and-modes.md).
