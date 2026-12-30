@@ -9,7 +9,7 @@ import openai
 import pytest
 from instructor.decisions import Choice, Noul, Score
 from instructor.decisions.client import AsyncDecisionsClient, DecisionsClient
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from atomic_agents import AtomicDecision, BaseIOSchema, DecisionAnswer, DecisionConfig, DecisionResult
 
@@ -188,6 +188,19 @@ def test_a_dict_is_the_same_as_its_schema(method: str) -> None:
     call(method, "typesafe", typesafe_answers(), QUESTION, from_schema)
 
     assert from_dict == from_schema
+
+
+@pytest.mark.parametrize("method", METHODS)
+def test_an_ordinary_pydantic_model_still_runs_and_warns(method: str) -> None:
+    class Complaint(BaseModel):
+        chat_message: str
+
+    from_model, from_schema = [], []
+    with pytest.warns(FutureWarning, match="Got Complaint. Pass a Question, or a dict with its fields: chat_message."):
+        call(method, "typesafe", typesafe_answers(), Complaint(chat_message="I was charged twice."), from_model)
+    call(method, "typesafe", typesafe_answers(), QUESTION, from_schema)
+
+    assert from_model == from_schema
 
 
 @pytest.mark.parametrize("method", METHODS)

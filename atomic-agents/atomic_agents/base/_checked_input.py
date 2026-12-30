@@ -11,16 +11,16 @@ from atomic_agents.base.base_io_schema import BaseIOSchema
 _FRAMEWORK_FOLDER = str(Path(__file__).parents[1])
 
 
-def checked_input[Schema: BaseIOSchema](user_input: Schema | dict[str, object], schema: type[Schema]) -> Schema:
+def checked_input[Schema: BaseIOSchema](user_input: object, schema: type[Schema], tolerated: type = BaseIOSchema) -> Schema:
     """
     Return the input as the declared schema.
 
-    An instance of the schema passes as it is and a dict is validated against it. Another schema
-    still passes in 2.x, with a FutureWarning. Anything else raises a TypeError.
+    An instance of the schema passes as it is and a dict is validated against it. Another instance
+    of `tolerated` still passes in 2.x, with a FutureWarning. Anything else raises a TypeError.
     """
     if not _says_which_fields(schema):
-        if isinstance(user_input, BaseIOSchema):
-            return user_input
+        if isinstance(user_input, tolerated):
+            return cast(Schema, user_input)
         raise TypeError(f"Got {type(user_input).__name__}. Pass an instance of a schema, the declared input is {schema}.")
     if isinstance(user_input, schema):
         return user_input
@@ -33,11 +33,16 @@ def checked_input[Schema: BaseIOSchema](user_input: Schema | dict[str, object], 
             error.add_note(what_to_pass)
             raise
 
-    problem = f"Got {type(user_input).__name__}. {what_to_pass}"
-    if isinstance(user_input, BaseIOSchema):
-        warnings.warn(f"{problem} This becomes an error in 3.0.", FutureWarning, skip_file_prefixes=(_FRAMEWORK_FOLDER,))
-        return cast(Schema, user_input)
-    raise TypeError(problem)
+    passed = type(user_input).__name__
+    problem = f"Got {passed}. {what_to_pass}"
+    if not isinstance(user_input, tolerated):
+        raise TypeError(problem)
+    warnings.warn(
+        f"{problem} This becomes an error in 3.0.",
+        FutureWarning,
+        skip_file_prefixes=(_FRAMEWORK_FOLDER,),
+    )
+    return cast(Schema, user_input)
 
 
 def _says_which_fields(schema: object) -> bool:

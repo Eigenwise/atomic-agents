@@ -118,7 +118,7 @@ class AtomicDecision[InputSchema: BaseIOSchema, DecisionSchema: BaseIOSchema]:
         return schema_types
 
     def _context(self, user_input: InputSchema | dict[str, Any]) -> dict[str, Any]:
-        return checked_input(user_input, self.input_schema).model_dump(mode="json")
+        return checked_input(user_input, self.input_schema, tolerated=BaseModel).model_dump(mode="json")
 
     def _decide(self, user_input: InputSchema | dict[str, Any]) -> tuple[DecisionSchema, dict[str, Any]]:
         if not isinstance(self._client, DecisionsClient):
