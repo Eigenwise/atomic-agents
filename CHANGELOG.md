@@ -13,6 +13,7 @@ Read before upgrading:
 - MCP: an untitled nested object is named after its field, where it used to get a long `NestedObject` name built from the module path. (#558)
 - `AtomicToolManager.read_tool_config` and `AtomicToolManager.load_env_file` are gone from `atomic_assembler`. Nothing in the package called them.
 - `pyyaml` is no longer a direct dependency. LiteLLM still pulls it in today, so if your code imports `yaml`, list `pyyaml` in your own dependencies.
+- `format_tool_message` is deprecated and will be removed in 3.0. Calling it raises a `DeprecationWarning`. Build the tool call dict yourself, with `tool_call.model_dump_json()` as its arguments.
 - The demos at the bottom of `atomic_agent.py` and `chat_history.py` are gone, so running those modules with `python -m` does nothing.
 - The source archive on PyPI holds only the two packages and the files needed to build them. Tests, examples, docs and Forge tools are in the Git repository.
 
