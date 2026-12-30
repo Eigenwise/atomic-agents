@@ -17,7 +17,7 @@ from markdownify import markdownify as md
 # Define paths
 PROJECT_ROOT = Path(__file__).parent.parent
 DOCS_DIR = PROJECT_ROOT / "docs"
-ATOMIC_AGENTS_DIR = PROJECT_ROOT / "atomic-agents"
+FRAMEWORK_DIR = PROJECT_ROOT / "atomic-agents"
 ATOMIC_EXAMPLES_DIR = PROJECT_ROOT / "atomic-examples"
 SINGLEHTML_DIR = DOCS_DIR / "_build" / "singlehtml"
 
@@ -74,60 +74,52 @@ def get_files_to_include(directory: Path, extensions: set) -> List[Tuple[Path, s
             file_path = root_path / file
             if file_path.suffix.lower() in extensions:
                 relative_path = file_path.relative_to(directory)
-                files_to_include.append((file_path, str(relative_path)))
+                files_to_include.append((file_path, relative_path.as_posix()))
 
+    if not files_to_include:
+        sys.exit(
+            f"Nothing to read in {directory}. Did it move? Update the paths at the top of scripts/generate_llms_files.py."
+        )
     return sorted(files_to_include, key=lambda x: x[1])
 
 
 def extract_documentation_from_html() -> str:
     """Extract documentation from built HTML."""
     html_file = SINGLEHTML_DIR / "index.html"
-
     if not html_file.exists():
-        print("Warning: singlehtml output not found. Build with 'make singlehtml' first.")
-        return "Documentation not yet built. Please run 'make singlehtml' in the docs directory.\n"
+        sys.exit(f"{html_file} is missing. Build it first: cd docs && uv run make singlehtml")
 
-    with open(html_file, encoding="utf-8") as f:
-        html = f.read()
-
-    soup = BeautifulSoup(html, "html.parser")
-    doc_main = soup.find("div", {"role": "main"}) or soup.find("div", class_="document")
-    content_html = str(doc_main) if doc_main else html
-
-    # Convert to Markdown
-    md_text = md(content_html)
-    return md_text
+    soup = BeautifulSoup(html_file.read_text(encoding="utf-8"), "html.parser")
+    doc_main = soup.find("div", {"role": "main"})
+    if doc_main is None:
+        sys.exit(f'{html_file} has no element with role="main", so there is no telling where the documentation is.')
+    return md(str(doc_main))
 
 
 def process_source_file(file_path: Path, relative_path: str) -> str:
     """Process a single source file for inclusion."""
     output = f"\n### File: {relative_path}\n\n"
 
-    try:
-        with open(file_path, encoding="utf-8", errors="ignore") as f:
-            content = f.read()
+    content = file_path.read_text(encoding="utf-8")
 
-        # Add code fence for syntax highlighting
-        if file_path.suffix == ".py":
-            output += "```python\n"
-        elif file_path.suffix in [".yml", ".yaml"]:
-            output += "```yaml\n"
-        elif file_path.suffix == ".json":
-            output += "```json\n"
-        elif file_path.suffix == ".toml":
-            output += "```toml\n"
-        elif file_path.suffix == ".md":
-            output += ""  # Markdown doesn't need code fence
-        else:
-            output += "```\n"
+    # Add code fence for syntax highlighting
+    if file_path.suffix == ".py":
+        output += "```python\n"
+    elif file_path.suffix in [".yml", ".yaml"]:
+        output += "```yaml\n"
+    elif file_path.suffix == ".json":
+        output += "```json\n"
+    elif file_path.suffix == ".toml":
+        output += "```toml\n"
+    elif file_path.suffix == ".md":
+        output += ""  # Markdown doesn't need code fence
+    else:
+        output += "```\n"
 
-        output += content
+    output += content
 
-        if file_path.suffix != ".md":
-            output += "\n```\n"
-
-    except Exception as e:
-        output += f"Error reading file: {e}\n"
+    if file_path.suffix != ".md":
+        output += "\n```\n"
 
     return output
 
@@ -143,7 +135,7 @@ def document_header(title: str, description: str, second_line: str = GENERATED_F
 
 def framework_source() -> str:
     """Every source file of the framework."""
-    files = get_files_to_include(ATOMIC_AGENTS_DIR, SOURCE_CODE_EXTENSIONS)
+    files = get_files_to_include(FRAMEWORK_DIR, SOURCE_CODE_EXTENSIONS)
     return "".join(process_source_file(file_path, f"atomic-agents/{relative_path}") for file_path, relative_path in files)
 
 
@@ -157,11 +149,7 @@ def example_section(example_dir: Path) -> str:
     readme_files = list(example_dir.glob("README.*"))
     if readme_files:
         content += "## Documentation\n\n"
-        try:
-            with open(readme_files[0], encoding="utf-8", errors="ignore") as f:
-                content += f.read() + "\n\n"
-        except Exception as e:
-            content += f"Error reading README: {e}\n\n"
+        content += readme_files[0].read_text(encoding="utf-8") + "\n\n"
 
     content += "## Source Code\n\n"
     for file_path, relative_path in get_files_to_include(example_dir, SOURCE_CODE_EXTENSIONS):
@@ -173,6 +161,8 @@ def example_section(example_dir: Path) -> str:
 
 def all_examples() -> str:
     example_dirs = sorted(d for d in ATOMIC_EXAMPLES_DIR.iterdir() if d.is_dir() and d.name not in EXCLUDE_DIRS)
+    if not example_dirs:
+        sys.exit(f"Nothing to read in {ATOMIC_EXAMPLES_DIR}. Did the examples move?")
     return "".join(example_section(example_dir) for example_dir in example_dirs)
 
 
@@ -290,7 +280,7 @@ def write_to_file_and_copy(output_file: Path, content: str):
     if html_output.parent.exists():
         with open(html_output, "w", encoding="utf-8") as f:
             f.write(content)
-        print(f"  Copied to HTML build directory")
+        print("  Copied to HTML build directory")
 
 
 def main():
