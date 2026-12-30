@@ -197,6 +197,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         OutputSchema: Schema for the agent's output, must be a subclass of BaseIOSchema.
 
     Attributes:
+        input_schema (Type[InputSchema]): The input schema, BasicChatInputSchema when none is named. The class gives it too.
+        output_schema (Type[OutputSchema]): The output schema, BasicChatOutputSchema when none is named. The class gives it too.
         client: Client for interacting with the language model.
         model (str): The model to use for generating responses.
         history (BaseChatHistory): History component for storing chat history.
@@ -798,7 +800,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
 
         Yields:
-            OutputSchema: Partial responses from the chat agent.
+            OutputSchema: The answer so far, whole each time. A field that hasn't come in yet is None,
+                also when its type doesn't allow that.
 
         Returns:
             OutputSchema: The final response from the chat agent.
@@ -883,7 +886,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
 
         Yields:
-            OutputSchema: Partial responses from the chat agent.
+            OutputSchema: The answer so far, whole each time. A field that hasn't come in yet is None,
+                also when its type doesn't allow that.
         """
         self._require_client(is_async=True, other_method="run_stream")
         completed = False

@@ -345,5 +345,6 @@ For full API details:
 .. automodule:: atomic_agents.agents.atomic_agent
    :members:
    :undoc-members:
+   :exclude-members: input_schema, output_schema
    :show-inheritance:
 ```
