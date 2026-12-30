@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 Result = TypeVar("Result")
 
 SHORTEST_KEY = 8
+ROUND_IN_A_CIRCLE = "redirects you round in a circle. Check the address."
 
 
 class MCPConnectionError(RuntimeError):
@@ -156,8 +157,10 @@ def _connection_problem(connection: MCPConnection, error: Exception) -> str | No
     match error:
         case MCPConnectionError():
             return str(error)
-        case httpx.HTTPStatusError(response=httpx.Response(next_request=httpx.Request(url=elsewhere))):
-            return f"{server} {_sent_on_to(elsewhere)}"
+        case httpx.HTTPStatusError(response=httpx.Response(next_request=httpx.Request() as next_request)):
+            return f"{server} {_unfollowed_redirect(error.response, next_request)}"
+        case httpx.TooManyRedirects():
+            return f"{server} {ROUND_IN_A_CIRCLE}"
         case httpx.HTTPStatusError():
             return f"{server} {_refusal(connection, error.response.status_code)}"
         # The MCP package words a 404 this way.
@@ -173,11 +176,23 @@ def _connection_problem(connection: MCPConnection, error: Exception) -> str | No
             return f"{server} can't be started ({error.strerror}). Check the command and the working directory."
         case ValueError() if str(error).startswith("Unexpected content type"):
             return f"{server} answered with something that isn't MCP. Check the address."
-        case httpx.TransportError() | anyio.BrokenResourceError() | anyio.ClosedResourceError():
+        case httpx.ReadError() | httpx.WriteError() | httpx.CloseError() | httpx.RemoteProtocolError():
             return f"{server} stopped before it answered."
+        case anyio.BrokenResourceError() | anyio.ClosedResourceError():
+            return f"{server} stopped before it answered."
+        case httpx.TransportError():
+            return f"The connection to {connection.server} failed: {_hide_keys(connection, str(error))}"
         case McpError() if error.error.message == "Connection closed":
             return f"{server} stopped before it answered."
     return None
+
+
+def _unfollowed_redirect(response: httpx.Response, next_request: httpx.Request) -> str:
+    if not _is_same_server(response.request.url, next_request.url):
+        return _sent_on_to(next_request.url)
+    if next_request.method != response.request.method:
+        return f"has moved to another path ({response.status_code}). Check the address."
+    return ROUND_IN_A_CIRCLE
 
 
 def _sent_on_to(address: httpx.URL) -> str:
@@ -197,6 +212,8 @@ def _refusal(connection: MCPConnection, status_code: int) -> str:
             return "refused access (403). This login isn't allowed to do this."
         case httpx.codes.NOT_FOUND:
             return "has nothing at this address (404). Check the path."
+        case httpx.codes.PROXY_AUTHENTICATION_REQUIRED:
+            return "wasn't reached: a proxy on the way wants a login (407)."
         case _:
             return f"answered with an error ({status_code} {httpx.codes.get_reason_phrase(status_code)})."
 

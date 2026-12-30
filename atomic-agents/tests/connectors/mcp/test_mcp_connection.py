@@ -202,11 +202,43 @@ async def test_a_local_server_that_stops(arguments, everything_shown):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("app", "options", "message"),
+    [
+        (shop_behind_a_key(), {"headers": {"X API Key:": KEY}}, "failed: Illegal header name b'X API Key:'"),
+        (Starlette(routes=[Route("/sse", web_page)]), {"sse": True}, "failed: .*text/html"),
+    ],
+    ids=["header-name", "web-page-as-sse"],
+)
+async def test_a_failure_of_a_healthy_server_is_not_called_a_stop(app, options, message):
+    async with serving(app) as address:
+        with pytest.raises(MCPConnectionError, match=message) as failure:
+            await fetch_mcp_tools_async(MCPConnection(url=address, timeout=5, **options))
+    assert KEY not in str(failure.value)
+
+
+@pytest.mark.asyncio
 async def test_an_sse_server_that_never_gives_its_endpoint_meets_the_time_limit():
     async with serving(Starlette(routes=[Route("/sse", silent_stream)])) as address:
         with pytest.raises(MCPConnectionError, match="didn't answer within 1 seconds"):
             async with asyncio.timeout(10):
                 await fetch_mcp_tools_async(MCPConnection(url=address, sse=True, timeout=1))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("scheme", ["http", "https"])
+async def test_a_proxy_that_wants_a_login_is_named(scheme, monkeypatch):
+    async def refuse(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        await reader.readuntil(b"\r\n\r\n")
+        writer.write(b"HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        await writer.drain()
+        writer.close()
+
+    proxy = await asyncio.start_server(refuse, "127.0.0.1")
+    async with proxy:
+        monkeypatch.setenv(f"{scheme.upper()}_PROXY", f"http://127.0.0.1:{proxy.sockets[0].getsockname()[1]}")
+        with pytest.raises(MCPConnectionError, match=r"[Pp]roxy.*407|407 Proxy Authentication Required"):
+            await fetch_mcp_tools_async(MCPConnection(url=f"{scheme}://shop.example", timeout=5))
 
 
 def test_a_server_that_starts_too_slowly_did_not_answer_in_time():
@@ -309,6 +341,27 @@ async def test_headers_do_not_follow_a_redirect_to_another_server():
                 await fetch_mcp_tools_async(connection)
 
     assert headers_received == []
+
+
+@pytest.mark.asyncio
+async def test_a_redirect_that_leads_back_to_itself_goes_round_in_a_circle():
+    async def back_again(_: Request) -> Response:
+        return RedirectResponse("/mcp/")
+
+    async with serving(Starlette(routes=[Route("/mcp/", back_again, methods=["POST"])])) as address:
+        with pytest.raises(MCPConnectionError, match=f"{address} redirects you round in a circle"):
+            await fetch_mcp_tools_async(MCPConnection(url=address))
+
+
+@pytest.mark.asyncio
+async def test_a_server_that_moved_to_another_path_does_not_send_you_elsewhere():
+    async def moved(_: Request) -> Response:
+        return RedirectResponse("/new/mcp/", 301)
+
+    async with serving(Starlette(routes=[Route("/mcp/", moved, methods=["POST"])])) as address:
+        # Older MCP packages follow it with a GET, which finds nothing there.
+        with pytest.raises(MCPConnectionError, match=r"has moved to another path \(301\)|nothing at this address \(404\)"):
+            await fetch_mcp_tools_async(MCPConnection(url=address))
 
 
 @pytest.mark.asyncio
