@@ -138,7 +138,7 @@ class KeenableSearchTool(BaseTool[KeenableSearchToolInputSchema, KeenableSearchT
 
     @staticmethod
     async def _post(session: aiohttp.ClientSession, url: str, payload: dict, what: str) -> dict:
-        async with session.post(url, json=payload) as resp:
+        async with session.post(url, json=payload, allow_redirects=False) as resp:
             if resp.status != 200:
                 detail = (await resp.text())[:200]
                 raise Exception(f"Keenable {what}: {resp.status} {resp.reason} {detail}".rstrip())

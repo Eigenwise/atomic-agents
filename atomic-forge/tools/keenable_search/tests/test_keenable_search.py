@@ -37,6 +37,7 @@ class FakeResponse:
 class FakeSession:
     recorded_headers = None
     recorded_calls = []
+    followed_redirects = None
     responses = {}
 
     def __init__(self, headers=None, timeout=None):
@@ -48,8 +49,9 @@ class FakeSession:
     async def __aexit__(self, *args):
         return False
 
-    def post(self, url, json=None):
+    def post(self, url, json=None, allow_redirects=True):
         FakeSession.recorded_calls.append((url, json))
+        FakeSession.followed_redirects = allow_redirects
         query = (json or {}).get("query", "")
         return FakeSession.responses[query]
 
@@ -121,6 +123,7 @@ def test_keyed_uses_v1_search_and_api_key_header():
     assert output.results[0].snippet == "Official docs."
     assert FakeSession.recorded_headers["X-API-Key"] == "kn_test_secret"
     assert "X-Keenable-Title" not in FakeSession.recorded_headers
+    assert FakeSession.followed_redirects is False
     assert FakeSession.recorded_calls[0][0] == "https://api.keenable.ai/v1/search"
     assert FakeSession.recorded_calls[0][1]["mode"] == "realtime"
 
