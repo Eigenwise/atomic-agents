@@ -41,6 +41,7 @@ WHOLE_PAGE = None
         ("guides/performance.md", "Connection Pooling"),
         ("guides/security.md", "Input Validation"),
         ("api/agents.md", "Schema Hierarchy"),
+        ("api/context.md", "Agent History"),
     ],
 )
 @pytest.mark.filterwarnings("error:Error in .* handler")
