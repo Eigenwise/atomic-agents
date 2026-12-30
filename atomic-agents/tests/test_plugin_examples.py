@@ -2,6 +2,7 @@
 
 import asyncio
 import inspect
+import re
 import socket
 import sys
 
@@ -85,3 +86,13 @@ def run_the_tests_it_defines(document, namespace, monkeypatch):
 )
 def test_block_that_stays_out(document, line, reason):
     pytest.skip(f"{name_in_plugin(document)}:{line} is not run: {reason}")
+
+
+def test_every_repository_path_the_plugin_names_exists():
+    named = {
+        (name_in_plugin(document), path.rstrip("./"))
+        for document in PLUGIN.rglob("*.md")
+        for path in re.findall(r"atomic-(?:examples|forge)/[\w./-]+", document.read_text(encoding="utf-8"))
+    }
+
+    assert not sorted((document, path) for document, path in named if not (REPOSITORY / path).exists())
