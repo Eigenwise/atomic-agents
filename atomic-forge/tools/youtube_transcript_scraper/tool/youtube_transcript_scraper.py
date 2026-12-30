@@ -6,6 +6,7 @@ from pydantic import Field, BaseModel, TypeAdapter
 from datetime import datetime, timedelta
 
 from googleapiclient.discovery import build
+from googleapiclient.http import build_http
 from youtube_transcript_api import (
     FetchedTranscript,
     NoTranscriptFound,
@@ -218,9 +219,11 @@ class YouTubeTranscriptTool(BaseTool[YouTubeTranscriptToolInputSchema, YouTubeTr
 
     def _fetch_video_details(self, video_id: str) -> Tuple[VideoMetadata, Dict[str, Any]]:
         """Fetch metadata and the raw video item in a single API request."""
-        youtube = build("youtube", "v3", developerKey=self.api_key)
+        youtube = build("youtube", "v3", http=build_http())
         try:
             request = youtube.videos().list(part="snippet,contentDetails", id=video_id)
+            # A key in the address would stand in the text of every HttpError.
+            request.headers["X-Goog-Api-Key"] = self.api_key or ""
             response = request.execute()
         finally:
             youtube.close()
