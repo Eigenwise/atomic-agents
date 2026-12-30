@@ -11,8 +11,8 @@ from atomic_agents.connectors.mcp import (
     MCPResourceDefinition,
     MCPToolDefinition,
     MCPTransportType,
-    mcp_definition_service,
-    mcp_factory,
+    mcp_connection,
+    mcp_session,
 )
 
 WINDOWS_COMMAND = r"C:\Python312\python.exe C:\Users\me\server.py --root C:\data"
@@ -37,7 +37,7 @@ def _generate_prompt(factory):
 
 
 def _set_platform(monkeypatch, platform):
-    monkeypatch.setattr(mcp_definition_service, "sys", SimpleNamespace(platform=platform), raising=False)
+    monkeypatch.setattr(mcp_connection, "sys", SimpleNamespace(platform=platform))
 
 
 @pytest.fixture
@@ -48,8 +48,7 @@ def started_commands(monkeypatch):
         commands.append([params.command, *params.args])
         raise ConnectionError("stopped before starting the server")
 
-    monkeypatch.setattr(mcp_definition_service, "stdio_client", record_and_stop)
-    monkeypatch.setattr(mcp_factory, "stdio_client", record_and_stop)
+    monkeypatch.setattr(mcp_session, "stdio_client", record_and_stop)
     return commands
 
 
@@ -90,7 +89,7 @@ def test_generated_classes_start_a_windows_command_unchanged(monkeypatch, starte
 def test_windows_paths_next_to_quoted_arguments(monkeypatch, command, parts):
     _set_platform(monkeypatch, "win32")
 
-    assert mcp_definition_service._split_stdio_command(command) == parts
+    assert mcp_connection._split_stdio_command(command) == parts
 
 
 @pytest.mark.parametrize(
@@ -108,10 +107,10 @@ def test_windows_paths_next_to_quoted_arguments(monkeypatch, command, parts):
 def test_commands_that_already_worked_on_windows_are_split_the_same(monkeypatch, command):
     _set_platform(monkeypatch, "win32")
 
-    assert mcp_definition_service._split_stdio_command(command) == shlex.split(command)
+    assert mcp_connection._split_stdio_command(command) == shlex.split(command)
 
 
 def test_backslash_stays_an_escape_on_posix(monkeypatch):
     _set_platform(monkeypatch, "linux")
 
-    assert mcp_definition_service._split_stdio_command(r"python my\ server.py a\b") == ["python", "my server.py", "ab"]
+    assert mcp_connection._split_stdio_command(r"python my\ server.py a\b") == ["python", "my server.py", "ab"]

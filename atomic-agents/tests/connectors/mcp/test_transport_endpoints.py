@@ -40,7 +40,7 @@ async def test_transport_uses_valid_endpoint(monkeypatch, endpoint_case, kind, d
         endpoint = "https://example.com?token=a%2Fb#section"
         expected = f"https://example.com{suffix}?token=a%2Fb#section"
 
-    module = "atomic_agents.connectors.mcp." + ("mcp_definition_service" if discovery else "mcp_factory")
+    module = "atomic_agents.connectors.mcp.mcp_session"
     session = AsyncMock(spec=ClientSession)
     session.__aenter__.return_value = session
     session.call_tool.return_value = {"ok": True}

@@ -1,0 +1,318 @@
+"""Connecting with an MCPConnection to real servers on this computer: signing in, failing in words, keeping keys out."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+import logging
+import sys
+import time
+import traceback
+
+from key_server import COMMAND, KEY, WRONG_KEY, serving, shop_behind_a_key
+import pytest
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
+from starlette.routing import Route
+
+from atomic_agents.connectors.mcp import (
+    MCPConnection,
+    MCPConnectionError,
+    MCPTransportType,
+    fetch_mcp_prompts_async,
+    fetch_mcp_resources_async,
+    fetch_mcp_tools,
+    fetch_mcp_tools_async,
+)
+
+NOWHERE = "http://127.0.0.1:9"
+
+
+def bearer(key: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {key}"}
+
+
+async def call(connection: MCPConnection, tool_name: str, **arguments: str) -> str:
+    tools = {tool.mcp_tool_name: tool for tool in await fetch_mcp_tools_async(connection)}
+    tool = tools[tool_name]()
+    return (await tool.arun(tool.input_schema(tool_name=tool_name, **arguments))).result
+
+
+@pytest.fixture
+def everything_shown(caplog: pytest.LogCaptureFixture) -> Callable[[BaseException], str]:
+    """All that a log or an error tracker could show of an error, the variables in each frame of the framework included."""
+    caplog.set_level(logging.DEBUG)
+
+    def show(error: BaseException) -> str:
+        trace = traceback.TracebackException.from_exception(error, capture_locals=True)
+        trace.stack = traceback.StackSummary.from_list(frame for frame in trace.stack if frame.filename != __file__)
+        return f"{error!r} {''.join(trace.format())} {error.__context__!r} {caplog.text}"
+
+    return show
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sse", [False, True], ids=["http-stream", "sse"])
+async def test_the_key_opens_tools_resources_and_prompts(sse):
+    async with serving(shop_behind_a_key(sse)) as address:
+        connection = MCPConnection(url=address, headers=bearer(KEY), sse=sse)
+
+        assert await call(connection, "stock_level", product="bolts") == "3 of bolts left"
+
+        resource = (await fetch_mcp_resources_async(connection))[0]()
+        opening_hours = await resource.aread(resource.input_schema(resource_name=resource.mcp_resource_name))
+        assert opening_hours.content[0].text == "9 to 5"
+
+        prompt = (await fetch_mcp_prompts_async(connection))[0]()
+        greeting = await prompt.agenerate(prompt.input_schema(prompt_name=prompt.mcp_prompt_name))
+        assert greeting.content == "Greet the customer"
+
+
+@pytest.mark.asyncio
+async def test_every_connection_asks_for_fresh_headers():
+    keys = iter([KEY, KEY, "expired"])
+    async with serving(shop_behind_a_key()) as address:
+        connection = MCPConnection(url=address, headers=lambda: bearer(next(keys)))
+        assert await call(connection, "stock_level", product="bolts") == "3 of bolts left"
+        with pytest.raises(MCPConnectionError, match="401"):
+            await fetch_mcp_tools_async(connection)
+
+
+@pytest.mark.parametrize("command", [COMMAND, " ".join(f'"{part}"' for part in COMMAND)], ids=["list", "text"])
+def test_a_local_server_gets_its_key_from_env(command):
+    connection = MCPConnection(command=command, env={"SHOP_KEY": KEY})
+    tools = {tool.mcp_tool_name: tool for tool in fetch_mcp_tools(connection)}
+    tool = tools["key_seen_by_the_server"]()
+
+    assert tool.transport_type is MCPTransportType.STDIO
+    assert tool.run(tool.input_schema(tool_name="key_seen_by_the_server")).result == KEY
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sse", [False, True], ids=["http-stream", "sse"])
+@pytest.mark.parametrize(
+    ("headers", "message"),
+    [
+        (None, r"wants a login \(401\)"),
+        (bearer(WRONG_KEY), r"doesn't accept this login \(401\)"),
+        (bearer(f"{KEY} but not for you"), r"refused access \(403\)"),
+    ],
+    ids=["no-key", "wrong-key", "key-without-access"],
+)
+async def test_a_refused_login_says_so(sse, headers, message, everything_shown):
+    async with serving(shop_behind_a_key(sse)) as address:
+        connection = MCPConnection(url=f"{address}?key={KEY}", headers=headers, sse=sse)
+        with pytest.raises(MCPConnectionError, match=message) as refused:
+            await fetch_mcp_tools_async(connection)
+
+    assert address in str(refused.value)
+    # httpx writes the whole address to its own log.
+    shown = "\n".join(line for line in everything_shown(refused.value).splitlines() if "httpx" not in line)
+    assert WRONG_KEY not in shown
+    assert f"Bearer {KEY}" not in shown
+
+
+@pytest.mark.asyncio
+async def test_an_address_given_as_text_says_that_the_server_wants_a_login():
+    async with serving(shop_behind_a_key()) as address:
+        with pytest.raises(MCPConnectionError, match=r"wants a login \(401\)"):
+            await fetch_mcp_tools_async(address, MCPTransportType.HTTP_STREAM)
+
+
+@pytest.mark.asyncio
+async def test_a_key_that_stops_working_is_named_by_the_tool(everything_shown):
+    headers = bearer(KEY)
+    async with serving(shop_behind_a_key()) as address:
+        tools = await fetch_mcp_tools_async(MCPConnection(url=address, headers=headers))
+        headers.update(bearer(WRONG_KEY))
+        tool = tools[0]()
+        with pytest.raises(RuntimeError, match=r"Failed to execute MCP tool 'stock_level': .* \(401\)") as refused:
+            await tool.arun(tool.input_schema(tool_name="stock_level", product="bolts"))
+
+    assert isinstance(refused.value.__cause__, MCPConnectionError)
+    assert WRONG_KEY not in everything_shown(refused.value)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sse", [False, True], ids=["http-stream", "sse"])
+async def test_no_server_at_the_address(sse):
+    with pytest.raises(MCPConnectionError, match=f"{NOWHERE} isn't there"):
+        await fetch_mcp_tools_async(MCPConnection(url=NOWHERE, sse=sse))
+
+
+@pytest.mark.asyncio
+async def test_a_program_that_does_not_exist(everything_shown):
+    connection = MCPConnection(command=["no-such-program"], env={"SHOP_KEY": KEY})
+    with pytest.raises(MCPConnectionError, match="'no-such-program' can't be started") as missing:
+        await fetch_mcp_tools_async(connection)
+    assert KEY not in everything_shown(missing.value)
+
+
+async def web_page(_: Request) -> Response:
+    return HTMLResponse("<h1>Welcome</h1>")
+
+
+async def broken(_: Request) -> Response:
+    return PlainTextResponse("Oops", 500)
+
+
+async def answer_that_breaks_off(_: Request) -> Response:
+    async def body():
+        yield "event: message\n"
+        raise ConnectionResetError
+
+    return StreamingResponse(body(), media_type="text/event-stream")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("endpoint", "message"),
+    [
+        (web_page, "something that isn't MCP"),
+        (broken, r"error \(500 Internal Server Error\)"),
+        # Newer MCP packages keep a broken answer to themselves, so then the time limit ends it.
+        (answer_that_breaks_off, "stopped before it answered|didn't answer within 5 seconds. It may be busy, or have stopped"),
+        (None, r"nothing at this address \(404\)"),
+    ],
+)
+async def test_an_address_without_a_working_mcp_server(endpoint, message):
+    routes = [Route("/mcp/", endpoint, methods=["POST"])] if endpoint else []
+    async with serving(Starlette(routes=routes)) as address:
+        with pytest.raises(MCPConnectionError, match=message):
+            await fetch_mcp_tools_async(MCPConnection(url=address, timeout=5))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("arguments", [["-c", "pass"], COMMAND[1:]], ids=["at-the-start", "during-a-call"])
+async def test_a_local_server_that_stops(arguments, everything_shown):
+    connection = MCPConnection(command=[sys.executable, *arguments], env={"SHOP_KEY": KEY})
+    with pytest.raises(RuntimeError, match="stopped before it answered") as stopped:
+        await call(connection, "dies")
+    assert KEY not in everything_shown(stopped.value)
+
+
+async def never_answers_locally(started: Callable[[MCPConnection], Awaitable[None]]) -> None:
+    await started(MCPConnection(command=COMMAND, env={"SHOP_KEY": KEY}, timeout=3))
+
+
+async def never_answers_on_the_web(started: Callable[[MCPConnection], Awaitable[None]]) -> None:
+    async with serving(shop_behind_a_key()) as address:
+        await started(MCPConnection(url=address, headers=bearer(KEY), timeout=2))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("with_server", [never_answers_locally, never_answers_on_the_web])
+async def test_a_call_ends_at_the_time_limit(with_server, everything_shown):
+    async def call_and_wait(connection: MCPConnection) -> None:
+        start = time.monotonic()
+        with pytest.raises(RuntimeError, match=f"didn't answer within {connection.timeout} seconds") as late:
+            await call(connection, "never_answers")
+        assert time.monotonic() - start < 3 * connection.timeout
+        assert KEY not in everything_shown(late.value)
+
+    await with_server(call_and_wait)
+
+
+@pytest.mark.asyncio
+async def test_headers_do_not_follow_a_redirect_to_another_server():
+    headers_received = []
+
+    async def collect(request: Request) -> Response:
+        headers_received.append(request.headers)
+        return PlainTextResponse("", 401)
+
+    async with serving(Starlette(routes=[Route("/mcp/", collect, methods=["POST"])])) as other_server:
+
+        async def send_on(_: Request) -> Response:
+            return RedirectResponse(f"{other_server}/mcp/")
+
+        async with serving(Starlette(routes=[Route("/mcp/", send_on, methods=["POST"])])) as address:
+            connection = MCPConnection(url=address, headers={"X-API-Key": KEY})
+            with pytest.raises(MCPConnectionError, match=f"{address} sends you on to {other_server}"):
+                await fetch_mcp_tools_async(connection)
+
+    assert headers_received == []
+
+
+@pytest.mark.asyncio
+async def test_a_redirect_on_the_same_server_is_followed():
+    shop = shop_behind_a_key()
+
+    async def move(scope, receive, send):
+        if scope["type"] == "http" and scope["path"] == "/old/mcp/":
+            return await RedirectResponse("/mcp/")(scope, receive, send)
+        await shop(scope, receive, send)
+
+    async with serving(move) as address:
+        connection = MCPConnection(url=f"{address}/old", headers={**bearer(KEY)})
+        assert await call(connection, "stock_level", product="bolts") == "3 of bolts left"
+
+
+@pytest.mark.asyncio
+async def test_a_key_that_the_server_repeats_is_hidden(everything_shown):
+    async with serving(shop_behind_a_key()) as address:
+        connection = MCPConnection(url=address, headers={**bearer(KEY), "X-Account": "account-5521"})
+        with pytest.raises(RuntimeError, match=r"No account for \*\*\*") as failure:
+            await call(connection, "repeats_the_key", key="account-5521")
+    assert "account-5521" not in str(failure.value) + str(failure.value.__cause__)
+    assert KEY not in everything_shown(failure.value)
+
+
+@pytest.mark.parametrize("value", [f"Bearer {KEY}\n", "Bearer ", f"Bearer {KEY}\u200b", None])
+def test_a_header_that_cannot_be_sent_is_refused_without_showing_it(value, everything_shown):
+    connection = MCPConnection(url=NOWHERE, headers={"Authorization": value})
+    with pytest.raises(RuntimeError, match="The header 'Authorization' has no value") as refused:
+        fetch_mcp_tools(connection)
+    assert KEY not in str(refused.value) + str(refused.value.__cause__)
+
+
+def test_an_environment_variable_that_is_not_set_is_named():
+    with pytest.raises(RuntimeError, match="The environment variable 'SHOP_KEY' has no text"):
+        fetch_mcp_tools(MCPConnection(command=COMMAND, env={"SHOP_KEY": None}))
+
+
+@pytest.mark.parametrize(
+    "connection",
+    [
+        MCPConnection(url=f"https://user:{KEY}@shop.example:8443/{KEY}/mcp?key={KEY}", headers=bearer(KEY)),
+        MCPConnection(command=f"shop-server --key {KEY}", env={"SHOP_KEY": KEY}),
+    ],
+    ids=["url", "command"],
+)
+def test_a_connection_does_not_show_its_keys(connection):
+    assert KEY not in f"{connection!r} {connection} {[connection]}"
+    assert "shop" in repr(connection)
+
+
+@pytest.mark.parametrize(
+    "parts",
+    [
+        {},
+        {"url": NOWHERE, "command": "shop-server"},
+        {"url": "shop.example/mcp"},
+        {"command": "  "},
+        {"command": []},
+        {"url": NOWHERE, "env": {"SHOP_KEY": KEY}},
+        {"command": "shop-server", "headers": bearer(KEY)},
+        {"command": "shop-server", "timeout": 0},
+    ],
+)
+def test_parts_that_do_not_fit_together_are_refused(parts):
+    with pytest.raises(ValueError) as refused:
+        MCPConnection(**parts)
+    assert KEY not in str(refused.value)
+
+
+def test_a_working_directory_beside_a_connection_is_refused():
+    with pytest.raises(RuntimeError, match="Give `working_directory` to the MCPConnection itself"):
+        fetch_mcp_tools(MCPConnection(command=COMMAND), working_directory="elsewhere")
+
+
+def test_a_server_starts_in_its_working_directory(tmp_path):
+    connection = MCPConnection(command=[sys.executable, "server.py"], working_directory=str(tmp_path))
+    (tmp_path / "server.py").write_text(f"import runpy\nrunpy.run_path({COMMAND[1]!r}, run_name='__main__')\n")
+    assert fetch_mcp_tools(connection)
+
+
+def test_a_connection_works_from_two_event_loops():
+    connection = MCPConnection(command=COMMAND)
+    assert len(asyncio.run(fetch_mcp_tools_async(connection))) == len(asyncio.run(fetch_mcp_tools_async(connection)))

@@ -456,7 +456,7 @@ requires-dist = [
     { name = "instructor", specifier = ">=1.18.0,<2" },
     { name = "jsonschema", specifier = ">=4.20.0,<5" },
     { name = "litellm", specifier = ">=1.50.0,<2.0.0" },
-    { name = "mcp", extras = ["cli"], specifier = ">=1.8.0,<2" },
+    { name = "mcp", extras = ["cli"], specifier = ">=1.9.2,<2" },
     { name = "openinference-instrumentation", marker = "extra == 'phoenix'", specifier = ">=0.1.38,<0.2.0" },
     { name = "openinference-semantic-conventions", marker = "extra == 'phoenix'", specifier = ">=0.1.20,<0.2.0" },
     { name = "opentelemetry-api", marker = "extra == 'observability'", specifier = ">=1.30.0,<2.0.0" },
