@@ -6,6 +6,7 @@ import json
 from document_examples import (
     OfflineAsyncOpenAI,
     REPOSITORY,
+    answer_in_the_requested_schema,
     python_blocks,
     run_as_one_file,
     tool_call_response,
@@ -53,3 +54,21 @@ async def test_two_people_at_once_keep_their_own_conversation_in_the_web_api(mon
     assert (
         sum("first question" in conversation and "second question" in conversation for conversation in conversations_sent) == 2
     )
+
+
+def test_a_batch_keeps_each_message_in_its_own_conversation(monkeypatch):
+    guide = GUIDES / "performance.md"
+    conversations_sent = []
+
+    def record_the_conversation(request: httpx.Request) -> httpx.Response:
+        messages = json.loads(request.content)["messages"]
+        conversations_sent.append([message["content"] for message in messages if message["role"] == "user"])
+        return answer_in_the_requested_schema(request)
+
+    monkeypatch.setattr(OfflineAsyncOpenAI, "answer", staticmethod(record_the_conversation))
+    monkeypatch.setattr(openai, "AsyncOpenAI", OfflineAsyncOpenAI)
+    blocks = python_blocks(guide, "Streaming for Better UX") + python_blocks(guide, "Concurrent Request Handling")
+    messages = run_as_one_file(blocks, guide)["messages"]
+
+    questions_per_request = [len(conversation) for conversation in conversations_sent[-len(messages) :]]
+    assert questions_per_request == [1] * len(messages)

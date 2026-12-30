@@ -59,16 +59,22 @@ asyncio.run(stream_response(agent, "Explain quantum computing"))
 
 ## Concurrent Request Handling
 
-Process multiple requests efficiently:
+Process multiple requests efficiently. Every message gets an agent of its own: an agent keeps a history, so a shared one would put the messages in each other's conversation. Creating an agent is cheap, and they all share one client.
 
 ```python
 import asyncio
 from typing import List
-from atomic_agents import BasicChatInputSchema
+from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
+
+
+def create_agent() -> AtomicAgent:
+    """Create an agent with an empty history."""
+    return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
+        config=AgentConfig(client=async_client, model="gpt-6-luna")
+    )
 
 
 async def process_batch(
-    agent: AtomicAgent,
     messages: List[str],
     max_concurrent: int = 5
 ) -> List[str]:
@@ -79,7 +85,7 @@ async def process_batch(
 
     async def process_one(message: str) -> str:
         async with semaphore:
-            response = await agent.run_async(
+            response = await create_agent().run_async(
                 BasicChatInputSchema(chat_message=message)
             )
             return response.chat_message
@@ -110,7 +116,7 @@ messages = [
     "What is Docker?"
 ]
 
-results = asyncio.run(process_batch(agent, messages, max_concurrent=3))
+results = asyncio.run(process_batch(messages, max_concurrent=3))
 ```
 
 ## Token Optimization
