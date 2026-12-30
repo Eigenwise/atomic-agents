@@ -9,6 +9,7 @@ import shlex
 import sys
 import time
 import traceback
+from urllib.parse import quote
 
 from key_server import COMMAND, KEY, WRONG_KEY, serving, shop_behind_a_key
 import pytest
@@ -386,6 +387,26 @@ async def test_a_key_that_the_server_repeats_is_hidden(everything_shown):
             await call(connection, "repeats_the_key", key="account-5521")
     assert "account-5521" not in str(failure.value) + str(failure.value.__cause__)
     assert KEY not in everything_shown(failure.value)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "repeated", ["a/key+with=signs-5521", quote("a/key+with=signs-5521", safe="")], ids=["plain", "encoded"]
+)
+async def test_a_key_inside_a_header_or_an_address_is_hidden(repeated):
+    key = "a/key+with=signs-5521"
+    async with serving(shop_behind_a_key()) as address:
+        for connection in (
+            MCPConnection(url=address, headers={**bearer(KEY), "Cookie": f'theme=dark; session="{key}"; lang=en'}),
+            MCPConnection(url=f"{address}?key={quote(key, safe='')}", headers=bearer(KEY)),
+        ):
+            with pytest.raises(RuntimeError, match=r"No account for \*\*\*$"):
+                await call(connection, "repeats_the_key", key=repeated)
+
+
+def test_a_headers_function_that_returns_nothing_is_told_what_to_return():
+    with pytest.raises(RuntimeError, match="`headers` has to give back a dict of names and values, not NoneType"):
+        fetch_mcp_tools(MCPConnection(url=NOWHERE, headers=lambda: None))
 
 
 @pytest.mark.parametrize("value", [f"Bearer {KEY}\n", "Bearer ", f"Bearer {KEY}\u200b", None])

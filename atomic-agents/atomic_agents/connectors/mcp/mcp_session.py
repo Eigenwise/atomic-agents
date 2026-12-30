@@ -5,8 +5,9 @@ from contextlib import asynccontextmanager
 from dataclasses import replace
 from functools import partial
 import logging
+import re
 from typing import Any, TypeVar
-from urllib.parse import parse_qsl, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote, quote_plus, urlsplit, urlunsplit
 
 import anyio
 import httpx
@@ -65,6 +66,8 @@ async def run_in_mcp_session(connection: MCPConnection, operation: Callable[[Cli
 def _with_checked_keys(connection: MCPConnection) -> MCPConnection:
     """Ask for the headers once, and refuse values that other packages would repeat in their error."""
     headers = _headers(connection)
+    if not isinstance(headers, Mapping):
+        raise TypeError(f"`headers` has to give back a dict of names and values, not {type(headers).__name__}")
     for name, value in headers.items():
         if not isinstance(value, str) or not value.isascii() or not value.isprintable() or value != value.strip():
             raise ValueError(f"The header '{name}' has no value, or one with a line break, outer spaces or special characters")
@@ -223,8 +226,13 @@ def _hide_keys(connection: MCPConnection, text: str) -> str:
     values = [*_headers(connection).values(), *(connection.env or {}).values()]
     if connection.url is not None:
         address = urlsplit(connection.url)
-        values += [value for _, value in parse_qsl(address.query)] + [address.password or ""]
-    keys = {part for value in values for part in (value, value.split()[-1] if value.strip() else "")}
+        values += [value for _, value in parse_qsl(address.query)] + [address.query, address.password or ""]
+    keys: set[str] = set()
+    for value in values:
+        # `Cookie: session=...; lang=en` holds a key among other things.
+        for piece in (value, *re.split(r"[\s;,&]+", value)):
+            keys |= {piece.strip('"'), piece.partition("=")[2].strip('"')}
+    keys |= {quote(key, safe="") for key in keys} | {quote_plus(key) for key in keys}
     for key in sorted(keys, key=len, reverse=True):
         if len(key) >= SHORTEST_KEY:
             text = text.replace(key, "***")
