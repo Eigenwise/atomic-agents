@@ -5,11 +5,11 @@
 - Registration and management
 - Telemetry pattern
 - Validation-error inspection
-- Retry pattern
+- Errors and retries
 - Production logging
 - Common mistakes
 
-Atomic Agents surfaces Instructor's hook system on every agent. Use hooks for telemetry, validation-error inspection, retries, and logging rather than wrapping `run()` in `try/except`.
+Atomic Agents surfaces Instructor's hook system on every agent. Use hooks for telemetry, validation-error inspection and logging. A hook only watches: `run()` still raises, so catch the failure around it.
 
 Full working example in the repo: `atomic-examples/hooks-example/hooks_example/main.py`.
 
@@ -97,43 +97,9 @@ def on_parse_error(error):
 
 Pydantic's `err["type"]` (`"missing"`, `"string_too_short"`, `"literal_error"`, …) identifies what the model got wrong. Use it to sharpen field `description=` text or tighten `Literal` sets.
 
-## Retry pattern
+## Errors and retries
 
-Instructor already retries `parse:error` internally (`max_retries` on the client). For provider-level failures (429, 5xx, timeouts) use hooks + an outer loop:
-
-```python
-import time
-
-class Retrier:
-    def __init__(self, max_attempts=3, base_delay=1.0):
-        self.max_attempts = max_attempts
-        self.base_delay = base_delay
-        self.attempt = 0
-
-    def on_error(self, error):
-        self.attempt += 1
-        msg = str(error).lower()
-        if self.attempt < self.max_attempts and any(
-            t in msg for t in ("rate limit", "timeout", "503", "502", "504")
-        ):
-            time.sleep(self.base_delay * (2 ** (self.attempt - 1)))
-
-    def on_success(self, _resp):
-        self.attempt = 0
-
-def run_with_retry(agent, inp, r: Retrier):
-    r.attempt = 0
-    while True:
-        try:
-            return agent.run(inp)
-        except Exception:
-            if r.attempt >= r.max_attempts:
-                raise
-
-r = Retrier()
-agent.register_hook("completion:error",    r.on_error)
-agent.register_hook("completion:response", r.on_success)
-```
+A hook can't retry a call or keep its error from your code, so don't build a retry loop on hooks. The provider SDK already sends a request again after a rate limit, a 5xx or a timeout, and Instructor asks again when the answer doesn't fit the schema. What still fails comes out of `run()` as `InstructorRetryException`, with the original error as its `__cause__`. [Handle errors and retries](https://eigenwise.github.io/atomic-agents/guides/error-handling.html) shows how to catch it and set the number of tries.
 
 ## Production logging
 
@@ -167,7 +133,7 @@ Don't log full request/response payloads — they can contain user PII and infla
 
 ## Common mistakes
 
-- Raising from inside a hook — hook exceptions propagate and can mask the original error. Log and return.
+- Raising from a hook to stop a call. Instructor catches it and only warns, so `run()` carries on.
 - Doing slow I/O in a hook — blocks every `run()`. Push to a queue if the work is heavy.
 - Assuming `parse:error` fires on every validation failure — Instructor's internal retry may resolve it before the handler sees a definitive failure. Pair with `completion:last_attempt` for final-failure signals.
 - Using `agent.hooks_enabled()` — it is a read-only **property**, not a method. Drop the parentheses.

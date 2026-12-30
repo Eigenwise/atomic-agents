@@ -111,7 +111,7 @@ Follow these defaults unless the project says otherwise. The reference files go 
 
 **Use `model_api_parameters` for provider knobs.** `temperature`, `max_tokens`, `reasoning_effort`, etc. live in the `model_api_parameters` dict on `AgentConfig`, not on the agent itself.
 
-**Errors and retries flow through hooks.** Register handlers for `parse:error`, `completion:error`, `completion:last_attempt` rather than wrapping `run()` in try/except. See `references/hooks.md`.
+**Hooks watch, `except` handles.** A failed `run()` raises `InstructorRetryException` with the provider's own error as its `__cause__`, so catch that around the call. A hook only reports what happened. See [Handle errors and retries](https://eigenwise.github.io/atomic-agents/guides/error-handling.html).
 
 **Tools return the output schema on success.** Failure should surface as validation errors or typed result schemas the caller pattern-matches on — don't raise through `run()` unless the failure is truly unrecoverable.
 
