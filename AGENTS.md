@@ -284,7 +284,7 @@ cd docs && make html
 
 Two GitHub Actions workflows:
 
-1. **code-quality.yml** - Runs Black, Flake8, and pytest on push/PR to main/v2.0
+1. **code-quality.yml** - Runs Black, Flake8, and pytest on push/PR to main
 2. **docs.yml** - Builds and deploys Sphinx documentation
 
 ---

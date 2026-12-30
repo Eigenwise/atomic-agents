@@ -36,7 +36,7 @@
 ## Infrastructure
 
 - **CI (GitHub Actions):**
-  - `code-quality.yml` — on push/PR to `main`/`v2.0`, three jobs: `quality` (`uv sync`,
+  - `code-quality.yml` — on push/PR to `main`, three jobs: `quality` (`uv sync`,
     `black --check` and `flake8` across all four project directories, a focused Pyright 1.1.414 constructor check, then
     `pytest --cov=atomic_agents` for the core); `fresh-install` (build the wheel, install
     it with the `observability` extra plus `opentelemetry-sdk` into a clean venv without the lockfile, prove
