@@ -204,12 +204,14 @@ from atomic_agents import BaseIOSchema
 
 # Good: Compact field descriptions
 class EfficientOutput(BaseIOSchema):
+    """Answer with confidence."""
     answer: str = Field(..., description="Answer")
     confidence: float = Field(..., ge=0, le=1, description="0-1")
 
 
 # Avoid: Verbose descriptions
 class VerboseOutput(BaseIOSchema):
+    """The answer to the user's question together with the confidence the model has in that answer."""
     answer: str = Field(
         ...,
         description="The complete and comprehensive answer to the user's question, including all relevant details and explanations"

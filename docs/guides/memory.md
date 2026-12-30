@@ -1035,7 +1035,7 @@ task_context.set_task("Research and summarize AI trends")
 
 # Worker does subtask
 result1 = worker1.run(Input(text="Research NLP trends"))
-task_context.add_result("NLP Research", result1.response)
+task_context.add_result("NLP Research", result1.reply)
 
 # Supervisor sees worker's result via context provider
 summary = supervisor.run(Input(text="Synthesize the research findings"))
@@ -1094,7 +1094,7 @@ for topic in topics:
     response = agent.run(Input(text=f"Research {topic} and identify key facts"))
 
     # Extract and store important facts in long-term memory
-    long_term.add_fact(f"{topic}: {response.response[:200]}")
+    long_term.add_fact(f"{topic}: {response.reply[:200]}")
 
     # ChatHistory may overflow, but long-term memory persists
     # Agent always has access via context provider

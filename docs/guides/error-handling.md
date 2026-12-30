@@ -210,22 +210,22 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def on_error_hook(error: Exception, context: dict) -> None:
-    """Hook called when an error occurs during agent execution."""
+def on_error_hook(error: Exception, **kwargs) -> None:
+    """Hook called when a request to the model fails."""
     logger.error(f"Agent error: {type(error).__name__}: {error}")
-    logger.error(f"Context: {context}")
 
 
-def on_completion_hook(response: Any, duration_ms: float) -> None:
-    """Hook called on successful completion."""
-    logger.info(f"Agent completed in {duration_ms:.2f}ms")
+def on_response_hook(response: Any, **kwargs) -> None:
+    """Hook called when the model has answered."""
+    logger.info(f"Agent got an answer from {response.model}")
 
 
 # Create agent with hooks using Instructor's hook system
 client = instructor.from_openai(openai.OpenAI())
 
 # Register hooks with the instructor client
-client.on("completion", lambda *args: on_completion_hook(*args))
+client.on("completion:error", on_error_hook)
+client.on("completion:response", on_response_hook)
 
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(

@@ -262,13 +262,13 @@ Temporarily disable hooks without unregistering:
 agent.disable_hooks()
 
 # Run without hook overhead
-response = agent.run(input_data)
+response = agent.run(BasicChatInputSchema(chat_message="Hello!"))
 
 # Re-enable hooks
 agent.enable_hooks()
 
 # Check if hooks are enabled
-if agent.hooks_enabled():
+if agent.hooks_enabled:
     print("Hooks are active")
 ```
 
@@ -439,6 +439,6 @@ def on_response_bad(response, **kwargs):
 | Clear all hooks | `agent.clear_hooks()` | Remove all hooks |
 | Enable hooks | `agent.enable_hooks()` | Activate hook system |
 | Disable hooks | `agent.disable_hooks()` | Deactivate hook system |
-| Check status | `agent.hooks_enabled()` | Check if hooks active |
+| Check status | `agent.hooks_enabled` | Check if hooks active |
 
 Use hooks to add monitoring and error handling to your agents without modifying core business logic.

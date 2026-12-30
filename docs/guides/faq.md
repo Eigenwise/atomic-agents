@@ -351,11 +351,11 @@ atomic
 Then import and use them:
 
 ```python
-from calculator.tool.calculator import CalculatorTool, CalculatorInputSchema
+from calculator.tool.calculator import CalculatorTool, CalculatorToolInputSchema
 
 calculator = CalculatorTool()
-result = calculator.run(CalculatorInputSchema(expression="2 + 2 * 3"))
-print(result.value)  # 8.0
+result = calculator.run(CalculatorToolInputSchema(expression="2 + 2 * 3"))
+print(result.result)  # 8.00000000000000
 ```
 
 ## Streaming & Async

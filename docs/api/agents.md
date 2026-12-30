@@ -80,10 +80,12 @@ from typing import List
 from atomic_agents import BaseIOSchema
 
 class CustomInputSchema(BaseIOSchema):
+    """The user's message, with optional context."""
     chat_message: str = Field(..., description="User's message")
     context: str = Field(None, description="Optional context for the agent")
 
 class CustomOutputSchema(BaseIOSchema):
+    """The agent's answer, with follow-up questions and a confidence score."""
     chat_message: str = Field(..., description="Agent's response")
     follow_up_questions: List[str] = Field(
         default_factory=list,
@@ -153,7 +155,7 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
 response = agent.run(user_input)
 
 # Stream responses
-async for partial_response in agent.run_async(user_input):
+for partial_response in agent.run_stream(user_input):
     print(partial_response)
 ```
 
@@ -196,8 +198,9 @@ class BasicChatOutputSchema(BaseIOSchema):
 ### Key Methods
 
 - `run(user_input: Optional[BaseIOSchema] = None) -> BaseIOSchema`: Process user input and get response
-- `run_async(user_input: Optional[BaseIOSchema] = None)`: Stream responses asynchronously
-- `get_response(response_model=None) -> Type[BaseModel]`: Get direct model response
+- `run_stream(user_input: Optional[BaseIOSchema] = None)`: Stream partial responses
+- `run_async(user_input: Optional[BaseIOSchema] = None) -> BaseIOSchema`: Process user input and get response, with an async client
+- `run_async_stream(user_input: Optional[BaseIOSchema] = None)`: Stream partial responses, with an async client
 - `reset_history()`: Reset history to initial state
 - `get_context_provider(provider_name: str)`: Get a registered context provider
 - `register_context_provider(provider_name: str, provider: BaseDynamicContextProvider)`: Register a new context provider
@@ -235,7 +238,7 @@ The agent supports streaming responses for more interactive experiences:
 
 ```python
 async def chat():
-    async for partial_response in agent.run_async(user_input):
+    async for partial_response in agent.run_async_stream(user_input):
         # Handle each chunk of the response
         print(partial_response.chat_message)
 ```

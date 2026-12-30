@@ -1,21 +1,50 @@
 """Run the Python in the guides the way a reader does."""
 
 import asyncio
+import itertools
 import json
 
 from document_examples import (
     OfflineAsyncOpenAI,
+    OfflineOpenAI,
     REPOSITORY,
     answer_in_the_requested_schema,
     python_blocks,
     run_as_one_file,
     tool_call_response,
 )
+import dotenv
 import httpx
 import openai
 import pytest
+from rich.console import Console
 
-GUIDES = REPOSITORY / "docs" / "guides"
+DOCS = REPOSITORY / "docs"
+GUIDES = DOCS / "guides"
+WHOLE_PAGE = None
+
+
+@pytest.mark.parametrize(
+    ("page", "section"),
+    [
+        ("guides/quickstart.md", WHOLE_PAGE),
+        ("guides/orchestration.md", WHOLE_PAGE),
+        ("guides/error-handling.md", WHOLE_PAGE),
+        ("guides/hooks.md", WHOLE_PAGE),
+        ("guides/performance.md", "Token Optimization"),
+        ("api/agents.md", "Schema Hierarchy"),
+    ],
+)
+def test_the_examples_run(page, section, monkeypatch):
+    chat = itertools.cycle(["Hello", "/exit"])
+    monkeypatch.setattr(Console, "input", lambda self, prompt: "openai" if "provider" in prompt else next(chat))
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda: None)
+    monkeypatch.setattr(openai, "OpenAI", OfflineOpenAI)
+    monkeypatch.setattr(openai, "AsyncOpenAI", OfflineAsyncOpenAI)
+    blocks = python_blocks(DOCS / page, section)
+    assert blocks
+
+    run_as_one_file(blocks, DOCS / page)
 
 
 @pytest.mark.asyncio

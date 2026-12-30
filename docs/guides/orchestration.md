@@ -106,21 +106,25 @@ from atomic_agents.context import SystemPromptGenerator
 
 # Stage 1: Query Generation
 class QueryGenInput(BaseIOSchema):
+    """A topic to research."""
     topic: str = Field(..., description="Research topic")
 
 
 class QueryGenOutput(BaseIOSchema):
+    """Search queries for the topic."""
     queries: List[str] = Field(..., description="Generated search queries")
     rationale: str = Field(..., description="Why these queries were chosen")
 
 
 # Stage 2: Analysis
 class AnalysisInput(BaseIOSchema):
+    """A topic with the search results about it."""
     topic: str = Field(..., description="Original topic")
     search_results: str = Field(..., description="Aggregated search results")
 
 
 class AnalysisOutput(BaseIOSchema):
+    """What the search results say about the topic."""
     summary: str = Field(..., description="Synthesized summary")
     key_points: List[str] = Field(..., description="Key findings")
     confidence: float = Field(..., ge=0.0, le=1.0, description="Confidence score")
@@ -209,20 +213,24 @@ from atomic_agents.context import SystemPromptGenerator
 
 
 class AnalysisRequest(BaseIOSchema):
+    """A text to analyze."""
     text: str = Field(..., description="Text to analyze")
 
 
 class SentimentOutput(BaseIOSchema):
+    """The sentiment of the text."""
     sentiment: str = Field(..., description="positive, negative, or neutral")
     confidence: float = Field(..., ge=0.0, le=1.0)
 
 
 class TopicOutput(BaseIOSchema):
+    """The topics in the text."""
     topics: List[str] = Field(..., description="Identified topics")
     primary_topic: str = Field(..., description="Main topic")
 
 
 class SummaryOutput(BaseIOSchema):
+    """A summary of the text."""
     summary: str = Field(..., description="Brief summary")
     word_count: int = Field(..., description="Original word count")
 
@@ -314,10 +322,12 @@ from atomic_agents.context import SystemPromptGenerator
 
 
 class RouterInput(BaseIOSchema):
+    """A user query."""
     query: str = Field(..., description="User query to route")
 
 
 class RouterOutput(BaseIOSchema):
+    """The category that fits the query."""
     category: Literal["technical", "creative", "analytical", "general"] = Field(
         ..., description="Query category"
     )
@@ -326,6 +336,7 @@ class RouterOutput(BaseIOSchema):
 
 
 class QueryResponse(BaseIOSchema):
+    """The answer to the query."""
     response: str = Field(..., description="Response to the query")
 
 
@@ -439,19 +450,23 @@ class SharedKnowledgeProvider(BaseDynamicContextProvider):
 
 
 class FactInput(BaseIOSchema):
+    """A text to take facts from."""
     query: str = Field(..., description="Query to process")
 
 
 class FactOutput(BaseIOSchema):
+    """The facts in the text."""
     facts: List[str] = Field(..., description="Extracted facts")
     has_new_info: bool = Field(..., description="Whether new facts were found")
 
 
 class DecisionInput(BaseIOSchema):
+    """A question that needs a decision."""
     question: str = Field(..., description="Decision to make")
 
 
 class DecisionOutput(BaseIOSchema):
+    """The decision and the reasons for it."""
     decision: str = Field(..., description="The decision made")
     reasoning: str = Field(..., description="Reasoning behind decision")
 
@@ -528,20 +543,24 @@ from atomic_agents.context import SystemPromptGenerator
 
 
 class TaskAssignment(BaseIOSchema):
+    """A task for the worker."""
     task: str = Field(..., description="Task to complete")
 
 
 class WorkerOutput(BaseIOSchema):
+    """The worker's result."""
     result: str = Field(..., description="Task result")
     confidence: float = Field(..., ge=0.0, le=1.0)
 
 
 class SupervisorReview(BaseIOSchema):
+    """A task and the result to review."""
     task: str = Field(..., description="Original task")
     worker_result: str = Field(..., description="Worker's result")
 
 
 class SupervisorOutput(BaseIOSchema):
+    """The supervisor's verdict."""
     approved: bool = Field(..., description="Whether result is approved")
     feedback: Optional[str] = Field(None, description="Feedback if not approved")
     final_result: str = Field(..., description="Final result (possibly refined)")
@@ -620,10 +639,12 @@ Define explicit input/output schemas for each agent:
 ```python
 # Good: Clear, typed interfaces
 class AgentAOutput(BaseIOSchema):
+    """What agent A hands over."""
     data: str
     metadata: dict
 
 class AgentBInput(BaseIOSchema):
+    """What agent B needs."""
     data: str  # Explicitly matches AgentAOutput.data
 ```
 
@@ -655,12 +676,14 @@ def logged_handoff(from_agent: str, to_agent: str, data):
 Each agent should have a single responsibility:
 
 ```python
+config = AgentConfig(client=client, model="gpt-6-luna")
+
 # Good: Single responsibility
-query_generator = AtomicAgent[...]  # Only generates queries
-analyzer = AtomicAgent[...]  # Only analyzes
+query_generator = AtomicAgent[QueryGenInput, QueryGenOutput](config)  # Only generates queries
+analyzer = AtomicAgent[AnalysisInput, AnalysisOutput](config)  # Only analyzes
 
 # Avoid: Multiple responsibilities in one agent
-do_everything_agent = AtomicAgent[...]  # Too complex
+do_everything_agent = AtomicAgent[QueryGenInput, AnalysisOutput](config)  # Too complex
 ```
 
 ## Summary

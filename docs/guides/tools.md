@@ -208,14 +208,14 @@ Once a tool is in your project, it's just a Python class:
 ```python
 from calculator.tool.calculator import (
     CalculatorTool,
-    CalculatorInputSchema,
+    CalculatorToolInputSchema,
     CalculatorToolConfig,
 )
 
 calculator = CalculatorTool(config=CalculatorToolConfig())
 
-result = calculator.run(CalculatorInputSchema(expression="2 + 2"))
-print(f"Result: {result.value}")  # Result: 4
+result = calculator.run(CalculatorToolInputSchema(expression="2 + 2"))
+print(f"Result: {result.result}")  # Result: 4.00000000000000
 ```
 
 This is Pattern 1 in its simplest form: you call `.run()` directly, no agent involved. The tool is reusable in any Python context — agent, script, test, web handler.

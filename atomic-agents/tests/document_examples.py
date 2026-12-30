@@ -31,31 +31,41 @@ def run_as_one_file(blocks: list[str], document: Path) -> dict[str, Any]:
     return pasted_file
 
 
-def value_that_fits(schema: dict[str, Any]) -> Any:
-    match schema["type"]:
-        case "string":
+def value_that_fits(schema: dict[str, Any], definitions: dict[str, Any]) -> Any:
+    match schema:
+        case {"$ref": reference}:
+            return value_that_fits(definitions[reference.removeprefix("#/$defs/")], definitions)
+        case {"anyOf": [first_choice, *_]}:
+            return value_that_fits(first_choice, definitions)
+        case {"enum": [first_choice, *_]}:
+            return first_choice
+        case {"type": "string"}:
             return "text"
-        case "integer":
+        case {"type": "integer" | "number"}:
             return 1
-        case "array":
-            return [value_that_fits(schema["items"])]
-        case "object":
-            return {name: value_that_fits(field) for name, field in schema["properties"].items()}
-        case other:
-            raise NotImplementedError(f"No example value for JSON schema type {other!r}")
+        case {"type": "boolean"}:
+            return True
+        case {"type": "array", "items": item}:
+            return [value_that_fits(item, definitions)]
+        case {"type": "object", "properties": fields}:
+            return {name: value_that_fits(field, definitions) for name, field in fields.items()}
+        case _:
+            raise NotImplementedError(f"No example value for JSON schema {schema}")
 
 
 def answer_in_the_requested_schema(request: httpx.Request) -> httpx.Response:
     body = json.loads(request.content)
     function = body["tools"][0]["function"]
-    return tool_call_response(function["name"], value_that_fits(function["parameters"]), stream=body.get("stream", False))
+    answer = value_that_fits(function["parameters"], function["parameters"].get("$defs", {}))
+    return tool_call_response(function["name"], answer, stream=body.get("stream", False))
 
 
 def tool_call_response(name: str, arguments: dict[str, Any], stream: bool = False) -> httpx.Response:
     call = {"index": 0, "id": "call-1", "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
     message = {"role": "assistant", "content": None, "tool_calls": [call]}
     choice = {"index": 0, "delta" if stream else "message": message, "finish_reason": "tool_calls"}
-    completion = {"id": "completion", "created": 0, "model": "m", "choices": [choice]}
+    usage = {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
+    completion = {"id": "completion", "created": 0, "model": "m", "choices": [choice], "usage": usage}
     if stream:
         chunk = json.dumps(completion | {"object": "chat.completion.chunk"})
         return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=f"data: {chunk}\n\ndata: [DONE]\n\n")
@@ -63,7 +73,7 @@ def tool_call_response(name: str, arguments: dict[str, Any], stream: bool = Fals
 
 
 class OfflineOpenAI(openai.OpenAI):
-    def __init__(self):
+    def __init__(self, **_):
         transport = httpx.MockTransport(answer_in_the_requested_schema)
         super().__init__(api_key="not-used", http_client=httpx.Client(transport=transport))
 
