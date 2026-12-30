@@ -727,6 +727,15 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
 
         return result
 
+    def _start_turn(self, user_input: Optional[InputSchema]) -> Optional[str]:
+        """Add the input to the history as a new turn and return that turn's id, or None when there is no input."""
+        if not user_input:
+            return None
+        self.history.initialize_turn()
+        self.current_user_input = user_input
+        self.history.add_message("user", user_input)
+        return self.history.get_current_turn_id()
+
     def _discard_turn(self, turn_id: Optional[str]) -> None:
         """
         Removes the turn a failed run started, so the history never keeps a user message
@@ -757,12 +766,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             self.client, instructor.AsyncInstructor
         ), "The run method is not supported for async clients. Use run_async instead."
 
-        added_turn_id = None
-        if user_input:
-            self.history.initialize_turn()
-            self.current_user_input = user_input
-            self.history.add_message("user", user_input)
-            added_turn_id = self.history.get_current_turn_id()
+        added_turn_id = self._start_turn(user_input)
 
         self._trim_context()
         try:
@@ -799,12 +803,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         ), "The run_stream method is not supported for async clients. Use run_async instead."
 
         completed = False
-        added_turn_id = None
-        if user_input:
-            self.history.initialize_turn()
-            self.current_user_input = user_input
-            self.history.add_message("user", user_input)
-            added_turn_id = self.history.get_current_turn_id()
+        added_turn_id = self._start_turn(user_input)
 
         self._trim_context()
         try:
@@ -856,12 +855,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """
         assert isinstance(self.client, instructor.AsyncInstructor), "The run_async method is for async clients."
 
-        added_turn_id = None
-        if user_input:
-            self.history.initialize_turn()
-            self.current_user_input = user_input
-            self.history.add_message("user", user_input)
-            added_turn_id = self.history.get_current_turn_id()
+        added_turn_id = self._start_turn(user_input)
 
         self._trim_context()
         try:
@@ -890,12 +884,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """
         assert isinstance(self.client, instructor.AsyncInstructor), "The run_async method is for async clients."
         completed = False
-        added_turn_id = None
-        if user_input:
-            self.history.initialize_turn()
-            self.current_user_input = user_input
-            self.history.add_message("user", user_input)
-            added_turn_id = self.history.get_current_turn_id()
+        added_turn_id = self._start_turn(user_input)
 
         self._trim_context()
         try:
