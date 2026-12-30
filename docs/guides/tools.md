@@ -35,11 +35,11 @@ When the workflow is fixed ("first generate a query, then run the search, then s
 
 ```python
 from atomic_agents import AtomicAgent, AgentConfig
-from my_tools.search import SearXNGSearchTool, SearXNGSearchToolConfig
+from my_tools.search import SearXNGSearchTool, SearXNGSearchToolConfig, SearXNGSearchToolInputSchema
 
 # 1. Agent generates structured search queries.
-#    Notice: query_agent's output_schema IS SearXNGSearchTool's input_schema.
-query_agent = AtomicAgent[QueryAgentInputSchema, SearXNGSearchTool.input_schema](
+#    Notice: what query_agent gives IS what SearXNGSearchTool takes.
+query_agent = AtomicAgent[QueryAgentInputSchema, SearXNGSearchToolInputSchema](
     AgentConfig(client=client, model="gpt-6-luna", ...)
 )
 
@@ -52,6 +52,8 @@ results = search_tool.run(queries)  # output of agent IS input of tool
 ```
 
 The schema alignment between `query_agent`'s `output_schema` and `SearXNGSearchTool.input_schema` is what makes this composable: the agent literally cannot produce something the tool cannot accept, because they share the same Pydantic schema.
+
+mypy, pyright and your editor see it too. Pass something else to `search_tool.run()` and they flag it before you run anything. In the brackets, write the name of the schema for that. `SearXNGSearchTool.input_schema` works there as well when the program runs, but a type checker can't follow it.
 
 Use this pattern when:
 - The order of operations is known at build time.
@@ -264,8 +266,6 @@ class MyToolConfig(BaseToolConfig):
 
 class MyTool(BaseTool[MyToolInputSchema, MyToolOutputSchema]):
     """Main tool implementation."""
-    input_schema = MyToolInputSchema
-    output_schema = MyToolOutputSchema
 
     def __init__(self, config: MyToolConfig = MyToolConfig()):
         super().__init__(config)
