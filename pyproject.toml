@@ -48,6 +48,7 @@ phoenix = [
 [project.urls]
 Homepage = "https://github.com/eigenwise/atomic-agents"
 Repository = "https://github.com/eigenwise/atomic-agents"
+Changelog = "https://github.com/eigenwise/atomic-agents/blob/main/CHANGELOG.md"
 
 [project.scripts]
 atomic = "atomic_assembler.main:main"
@@ -87,7 +88,7 @@ dev = [
 packages = ["atomic-agents/atomic_agents", "atomic-assembler/atomic_assembler"]
 
 [tool.hatch.build.targets.sdist]
-only-include = ["atomic-agents/atomic_agents", "atomic-assembler/atomic_assembler"]
+only-include = ["atomic-agents/atomic_agents", "atomic-assembler/atomic_assembler", "CHANGELOG.md"]
 
 [tool.uv.workspace]
 members = [
