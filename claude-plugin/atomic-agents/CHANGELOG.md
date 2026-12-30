@@ -5,6 +5,18 @@ All notable changes to the Atomic Agents Claude Code Plugin will be documented i
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-31
+
+### Changed
+
+- Facts that also live in the framework's docs or code (the hooks table, the retry example, the Forge tool list, the framework imports, the `AgentConfig` fields, the version floors, the `AGENTS.md` template of `new-app`) are now written from those sources, and a check fails when they differ.
+- The Python in the skills runs in the framework's tests, against a fake model.
+
+### Fixed
+
+- Calls, defaults and provider claims that didn't match the framework: the retry hook now gives up, the mode goes on the Instructor client, an agent without history still keeps every turn, tools come from the `atomic` menu (there is no download command), and the testing examples pass.
+- README: how updates arrive, the number of skills, and the agents' frontmatter.
+
 ## [2.2.0] - 2026-07-18
 
 ### Added
