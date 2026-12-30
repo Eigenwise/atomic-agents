@@ -6,7 +6,6 @@ import tempfile
 from contextlib import suppress
 
 import git
-from pathlib import Path
 from atomic_assembler.constants import TOOLS_SUBFOLDER
 
 
@@ -100,19 +99,6 @@ class AtomicToolManager:
         except Exception as e:
             logging.error(f"Error copying tool: {str(e)}", exc_info=True)
             raise Exception(f"Error copying tool: {e}")
-
-    @staticmethod
-    def load_env_file(file_path: Path) -> dict:
-        """Load environment variables from a .env file."""
-        env_vars = {}
-        if file_path.exists():
-            with open(file_path, "r") as file:
-                for line in file:
-                    line = line.strip()
-                    if line and not line.startswith("#"):
-                        key, value = line.split("=", 1)
-                        env_vars[key.strip()] = value.strip()
-        return env_vars
 
     @staticmethod
     def read_readme(tool_path: str) -> str:
