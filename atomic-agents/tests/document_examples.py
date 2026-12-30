@@ -99,14 +99,16 @@ def completion_response(message: dict[str, Any], finish_reason: str, stream: boo
 
 
 class OfflineOpenAI(openai.OpenAI):
-    def __init__(self, **_):
-        transport = httpx.MockTransport(answer_in_the_requested_schema)
-        super().__init__(api_key="not-used", http_client=httpx.Client(transport=transport))
+    answer = staticmethod(answer_in_the_requested_schema)
+
+    def __init__(self, **options):
+        transport = httpx.MockTransport(self.answer)
+        super().__init__(**options | {"api_key": "not-used", "http_client": httpx.Client(transport=transport)})
 
 
 class OfflineAsyncOpenAI(openai.AsyncOpenAI):
     answer = staticmethod(answer_in_the_requested_schema)
 
-    def __init__(self, **_):
+    def __init__(self, **options):
         transport = httpx.MockTransport(self.answer)
-        super().__init__(api_key="not-used", http_client=httpx.AsyncClient(transport=transport))
+        super().__init__(**options | {"api_key": "not-used", "http_client": httpx.AsyncClient(transport=transport)})

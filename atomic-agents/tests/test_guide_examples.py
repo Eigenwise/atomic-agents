@@ -5,18 +5,21 @@ import itertools
 import json
 import subprocess
 import sys
+import time
 
 from document_examples import (
     OfflineAsyncOpenAI,
     OfflineOpenAI,
     REPOSITORY,
     answer_in_the_requested_schema,
+    completion_response,
     python_blocks,
     run_as_one_file,
     tool_call_response,
 )
 import dotenv
 import httpx
+from instructor.core.exceptions import InstructorRetryException
 import openai
 import pytest
 from rich.console import Console
@@ -120,3 +123,69 @@ def test_a_batch_keeps_each_message_in_its_own_conversation(monkeypatch):
 
     questions_per_request = [len(conversation) for conversation in conversations_sent[-len(messages) :]]
     assert questions_per_request == [1] * len(messages)
+
+
+def refuse_with(status):
+    return lambda request: httpx.Response(status, json={"error": {"message": "The fake server says no"}})
+
+
+def refuse_the_connection(request):
+    raise httpx.ConnectError("The fake server is off", request=request)
+
+
+def answer_without_the_fields(request):
+    return completion_response({"role": "assistant", "content": "{}"}, "stop", stream=False)
+
+
+def cut_the_answer_off(request):
+    return completion_response({"role": "assistant", "content": '{"chat_message": "Hal'}, "length", stream=False)
+
+
+def serve_openai_with(server, monkeypatch) -> list[httpx.Request]:
+    """Point the OpenAI client at the given fake server, skip its waits and return the requests it gets."""
+    requests = []
+
+    def record(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return server(request)
+
+    monkeypatch.setattr(OfflineOpenAI, "answer", staticmethod(record))
+    monkeypatch.setattr(openai, "OpenAI", OfflineOpenAI)
+    monkeypatch.setattr(time, "sleep", lambda seconds: None)
+    return requests
+
+
+@pytest.mark.parametrize(
+    ("server", "printed", "requests_sent"),
+    [
+        pytest.param(refuse_with(429), "Rate limited. Try again later.", 3, id="rate limit"),
+        pytest.param(refuse_with(500), "The provider is down or out of reach.", 3, id="server error"),
+        pytest.param(refuse_the_connection, "The provider is down or out of reach.", 3, id="no connection"),
+        pytest.param(refuse_with(401), "The provider refused the API key.", 1, id="wrong key"),
+        pytest.param(answer_without_the_fields, "No answer that fits the schema after 4 tries.", 4, id="wrong shape"),
+        pytest.param(cut_the_answer_off, "The answer hit the token limit.", 1, id="cut off"),
+    ],
+)
+def test_the_error_guide_catches_a_failed_call(server, printed, requests_sent, monkeypatch, capsys):
+    guide = GUIDES / "error-handling.md"
+    requests = serve_openai_with(server, monkeypatch)
+
+    run_as_one_file(python_blocks(guide, "Catch a failed call"), guide)
+
+    assert capsys.readouterr().out == f"{printed}\n"
+    assert len(requests) == requests_sent
+
+
+@pytest.mark.parametrize(("setting", "requests_sent"), [(0, 6), (1, 3)], ids=["numbers", "tenacity"])
+def test_the_retry_settings_in_the_error_guide_send_the_requests_it_says(setting, requests_sent, monkeypatch):
+    guide = GUIDES / "error-handling.md"
+    requests = serve_openai_with(refuse_with(429), monkeypatch)
+    setting_block = python_blocks(guide, "Set the number of tries")[setting]
+    page = run_as_one_file(python_blocks(guide, "Catch a failed call") + [setting_block], guide)
+    requests.clear()
+
+    with pytest.raises(InstructorRetryException) as failure:
+        page["agent"].run(page["question"])
+
+    assert isinstance(failure.value.__cause__, openai.RateLimitError)
+    assert len(requests) == requests_sent
