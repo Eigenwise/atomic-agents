@@ -3,6 +3,8 @@
 import asyncio
 import itertools
 import json
+import subprocess
+import sys
 
 from document_examples import (
     OfflineAsyncOpenAI,
@@ -45,6 +47,18 @@ def test_the_examples_run(page, section, monkeypatch):
     assert blocks
 
     run_as_one_file(blocks, DOCS / page)
+
+
+def test_the_agent_tests_in_the_testing_guide_pass(tmp_path):
+    for block in python_blocks(GUIDES / "testing.md", "Testing Agents") + python_blocks(
+        GUIDES / "testing.md", "Async Testing"
+    ):
+        test_file = block.strip().splitlines()[0].removeprefix("# tests/")
+        (tmp_path / test_file).write_text(block.lstrip("\n"), encoding="utf-8")
+
+    pytest_run = subprocess.run([sys.executable, "-m", "pytest", "-q", tmp_path], capture_output=True, text=True, cwd=tmp_path)
+
+    assert pytest_run.returncode == 0, pytest_run.stdout
 
 
 @pytest.mark.asyncio
