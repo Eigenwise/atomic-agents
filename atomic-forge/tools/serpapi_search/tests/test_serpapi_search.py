@@ -309,6 +309,13 @@ def test_build_params_for_each_engine() -> None:
     assert "api_key" not in jobs
 
 
+@pytest.mark.parametrize("engine", ["google_maps", "google_shopping", "google_jobs"])
+def test_default_country_does_not_override_the_location(engine: str) -> None:
+    assert "gl" not in make_tool()._build_params("dev", params(engine, location="Berlin, Germany"))
+    assert make_tool()._build_params("dev", params(engine))["gl"] == "us"
+    assert make_tool(gl="at")._build_params("dev", params(engine, location="Berlin, Germany"))["gl"] == "at"
+
+
 @pytest.mark.parametrize(
     "fields",
     [

@@ -150,7 +150,13 @@ class SerpApiSearchToolConfig(BaseToolConfig):
     )
     base_url: str = Field(default="https://serpapi.com", description="SerpApi base URL.")
     hl: str = Field(default="en", description="Language code for the results, e.g. 'en' or 'de'.")
-    gl: str = Field(default="us", description="Country code for the search, e.g. 'us' or 'de'.")
+    gl: Optional[str] = Field(
+        default=None,
+        description=(
+            "Country code for the search, e.g. 'us' or 'de'. Overrides the country of a location. When unset, the location"
+            " decides, or 'us' without a location."
+        ),
+    )
     maps_zoom: int = Field(
         default=14, ge=3, le=21, description="Map zoom used with a location on Google Maps (3 = continent, 21 = street)."
     )
@@ -174,6 +180,7 @@ class SerpApiSearchTool(BaseTool[SerpApiSearchToolInputSchema, SerpApiSearchTool
         "google_jobs": "jobs_results",
     }
     OUTPUT_FIELDS: Dict[str, str] = {"google_maps": "places", "google_shopping": "products", "google_jobs": "jobs"}
+    DEFAULT_COUNTRY = "us"
     # A 200 with this error means Google found nothing: an empty search, not a failure.
     NO_RESULTS_PREFIX = "Google hasn't returned any results"
     # The key travels in the query string, so error text is scrubbed of api_key values and 64-hex SerpApi keys.
@@ -363,9 +370,12 @@ class SerpApiSearchTool(BaseTool[SerpApiSearchToolInputSchema, SerpApiSearchTool
             "engine": params.engine,
             "q": query,
             "hl": self.hl,
-            "gl": self.gl,
             "source": "atomic-agents",
         }
+        # SerpApi lets gl override the country of the location, so a default must not be sent next to one.
+        country = self.gl or (None if params.location else self.DEFAULT_COUNTRY)
+        if country:
+            request["gl"] = country
         if params.engine == "google_maps":
             request["type"] = "search"
         if params.location:

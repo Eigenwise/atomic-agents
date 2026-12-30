@@ -18,7 +18,7 @@ Searches Google Maps, Google Shopping or Google Jobs through [SerpApi](https://s
 - `api_key` (`SecretStr`, a plain string is accepted): SerpApi API key. Falls back to the `SERPAPI_API_KEY` environment variable when empty. SerpApi takes the key as a query parameter, so it is part of the request URL; raised errors, log messages and `failures` redact the configured key (when it is at least 8 characters), any `api_key=` parameter and anything in SerpApi's key format (64 hex characters). In tracebacks that capture local variables, the key does not appear in the tool's own state or in anything derived from a response; the inputs you pass in, such as a query, appear there as given, the same as in your own code's frames.
 - `base_url` (str): API base URL (default `https://serpapi.com`).
 - `hl` (str): language code for the results (default `en`).
-- `gl` (str): country code for the search (default `us`).
+- `gl` (str, optional): country code for the search, e.g. `us` or `de`. It overrides the country of a `location`, so leave it unset to let the location decide. Without either, `us` is used.
 - `maps_zoom` (int): map zoom used with a `location` on Google Maps, 3 (continent) to 21 (street). Default 14.
 - `max_description_chars` (int, optional): truncate each job description to this many characters. No limit when unset.
 - `timeout` (float): HTTP timeout in seconds (default 30).
