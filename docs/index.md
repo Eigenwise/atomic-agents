@@ -12,7 +12,10 @@ contributing
 
 # A Lightweight and Modular Framework for Building AI Agents
 
-![Atomic Agents](_static/logo.png)
+```{image} _static/logo.png
+:alt: Atomic Agents
+:width: 450px
+```
 
 ```{admonition} AI Assistant Resources
 :class: tip

@@ -1,6 +1,12 @@
 # Atomic Agents
 
-<img src="./.assets/logo.png" alt="Atomic Agents" width="350"/>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./.assets/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./.assets/logo-light.svg">
+    <img src="https://raw.githubusercontent.com/Eigenwise/atomic-agents/main/.assets/logo.png" alt="Atomic Agents" width="450"/>
+  </picture>
+</p>
 
 [![PyPI version](https://badge.fury.io/py/atomic-agents.svg)](https://badge.fury.io/py/atomic-agents)
 [![Documentation](https://img.shields.io/badge/docs-read%20the%20docs-blue?logo=readthedocs&style=flat-square)](https://eigenwise.github.io/atomic-agents/)
