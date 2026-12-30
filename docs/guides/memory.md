@@ -1246,15 +1246,19 @@ response2 = agent.run(Input(text="Next question"))
 ### "History is too large / context overflow"
 
 ```python
-# Option 1: Limit history size
+# Option 1: Give the agent a token budget. When a request would go over it, the oldest
+# turns are deleted first. A single turn that doesn't fit raises a ValueError.
+config = AgentConfig(client=client, model=model, max_context_tokens=20_000)
+
+# Option 2: Limit the number of messages
 history = ChatHistory(max_messages=30)
 
-# Option 2: Monitor and handle
+# Option 3: Monitor and handle
 if history.get_message_count() > 40:
     # Summarize or archive old messages
     pass
 
-# Option 3: Use context providers for persistent data
+# Option 4: Use context providers for persistent data
 # instead of relying on conversation history
 ```
 
