@@ -814,9 +814,9 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             if last_response:
                 # Keep non-idempotent values such as Json[T] valid for revalidation,
                 # and omit computed fields that are outputs rather than inputs.
-                # Dumped keys are field names, including for aliased schemas.
+                # Serialization aliases need not be valid input keys.
                 full_response_content = self.output_schema.model_validate(
-                    last_response.model_dump(round_trip=True), by_name=True
+                    last_response.model_dump(round_trip=True, by_alias=False), by_name=True
                 )
                 self.history.add_message(self.assistant_role, full_response_content)
                 completed = True
@@ -905,7 +905,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             if last_response:
                 # See run_stream(): preserve validation input types and field names.
                 full_response_content = self.output_schema.model_validate(
-                    last_response.model_dump(round_trip=True), by_name=True
+                    last_response.model_dump(round_trip=True, by_alias=False), by_name=True
                 )
                 self.history.add_message(self.assistant_role, full_response_content)
                 completed = True
