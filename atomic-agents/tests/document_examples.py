@@ -61,6 +61,8 @@ def why_openai_refuses(body: dict[str, Any]) -> str | None:
         return "Unsupported value: 'reasoning_effort' does not support 'none' with this model."
     if "tools" in body and reasoning_effort != "none":
         return "On this model, function tools conflict with the default 'reasoning_effort' in Chat Completions."
+    if "temperature" in body and reasoning_effort != "none":
+        return f"Unsupported value: 'temperature' does not support {body['temperature']} with this model."
     if "max_tokens" in body:
         return "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead."
     return None

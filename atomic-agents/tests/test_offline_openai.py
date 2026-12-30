@@ -49,6 +49,7 @@ def test_a_streamed_json_schema_request_is_answered_in_that_schema():
         ("gpt-6.2-sol", instructor.Mode.TOOLS, {"reasoning_effort": "none"}, "does not support 'none'"),
         ("gpt-6.2-sol", instructor.Mode.JSON_SCHEMA, {"reasoning_effort": "none"}, "does not support 'none'"),
         ("gpt-6.2-sol", instructor.Mode.JSON_SCHEMA, {"max_tokens": 100}, "max_completion_tokens"),
+        ("gpt-5.6-terra", instructor.Mode.JSON_SCHEMA, {"temperature": 0.7}, "does not support 0.7"),
     ],
 )
 def test_what_openai_refuses_is_refused(model, mode, model_api_parameters, refused_because_of):

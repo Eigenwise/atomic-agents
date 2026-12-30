@@ -81,6 +81,11 @@ works in `Mode.JSON`.
 Claude requires `max_tokens`. `gpt-5.6-terra` and `gpt-6.2-sol` refuse it on Chat Completions and want
 `max_completion_tokens`. Both go in `AgentConfig(model_api_parameters=...)`.
 
+### `temperature`
+
+`gpt-5.6-terra` only takes a `temperature` together with `"reasoning_effort": "none"`, in `JSON_SCHEMA` too (tried December
+2026).
+
 ### Streaming at Groq
 
 Groq's structured outputs don't stream. Use `Mode.JSON` for `run_stream()`, and `JSON_SCHEMA` only without streaming.
