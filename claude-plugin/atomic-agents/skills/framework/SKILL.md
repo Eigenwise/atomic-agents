@@ -19,6 +19,8 @@ This skill orients Claude on the framework and routes to focused reference files
 | Prompt | `SystemPromptGenerator` | Three-section prompt: background, steps, output_instructions |
 | History | `ChatHistory` | Conversation state, serializable, token-counted |
 | Tool | `BaseTool[In, Out]` | Deterministic capability the agent can invoke |
+| Decision | `AtomicDecision[In, Decision]` | A pick from fixed answers, with probabilities |
+| Custom memory | `BaseChatHistory` | The contract to implement for your own history backend |
 | Context | `BaseDynamicContextProvider` | Dynamic section injected into the system prompt at runtime |
 
 All communication between these uses `BaseIOSchema` subclasses with **docstring-required** descriptions.
@@ -96,6 +98,9 @@ Pick the reference file that matches the task. Each is loaded only when read.
 | Swap LLM provider or configure roles | [references/providers.md](references/providers.md) |
 | Decide the project layout or `pyproject.toml` | [references/project-structure.md](references/project-structure.md) |
 | Write tests for agents and tools | [references/testing.md](references/testing.md) |
+| Route or classify with probabilities (`AtomicDecision`) | [decisions guide](https://eigenwise.github.io/atomic-agents/guides/decisions.html) |
+| Trace agents and tools with OpenTelemetry | [observability guide](https://eigenwise.github.io/atomic-agents/guides/observability.html) |
+| Send video (`VideoURL`) or images | [references/memory.md](references/memory.md) |
 
 When a concept is unclear, start from the user's verb: *create a schema* → `create-atomic-schema` skill, *hook up a weather API* → `create-atomic-tool` skill, *inject user name into prompt* → `create-atomic-context-provider` skill, *route between agents* → orchestration reference.
 
@@ -121,7 +126,7 @@ Scaffolding a brand-new project (fresh directory, `pyproject.toml`, first agent)
 
 ## When the user wants to understand an existing codebase
 
-Delegate to the `atomic-explorer` subagent when the project has more than a handful of atomic-agents files and the user asks to "explore", "map", "understand how X works", or similar. The subagent reads the relevant files in isolated context and returns a compact architecture map (agents, tools, schemas, context providers, orchestration, essential-reading list). Invoke via the `Task` tool with the scope (project root, module path, or feature) in the prompt.
+Delegate to the `atomic-explorer` subagent when the project has more than a handful of atomic-agents files and the user asks to "explore", "map", "understand how X works", or similar. The subagent reads the relevant files in isolated context and returns a compact architecture map (agents, tools, schemas, context providers, orchestration, essential-reading list). Invoke via the `Agent` tool with the scope (project root, module path, or feature) in the prompt.
 
 For a small project (a single `main.py` + one or two agents), reading the files directly in the main thread is fine — the isolation upside is thin.
 
@@ -131,7 +136,7 @@ A concrete error, traceback, or wrong-output report routes to the `troubleshoot`
 
 ## When the user wants a review
 
-Delegate to the `atomic-reviewer` subagent — do not review in the main thread. The subagent runs in isolated context with read-only tools, keeping the review's file exploration out of the parent conversation. Invoke it via the `Task` tool with the scope (diff, paths, or module) in the prompt. Review findings return as a single structured report the parent thread can act on.
+Delegate to the `atomic-reviewer` subagent — do not review in the main thread. The subagent runs in isolated context with read-only tools, keeping the review's file exploration out of the parent conversation. Invoke it via the `Agent` tool with the scope (diff, paths, or module) in the prompt. Review findings return as a single structured report the parent thread can act on.
 
 ## Versioning and compatibility
 

@@ -32,7 +32,7 @@ State the plan in one short block:
 
 - File: `<project>/agents/<agent_name>.py` (or directly in `main.py` for a tiny project — see `../framework/references/project-structure.md`).
 - Schemas: which pair, where they live.
-- Provider + model + Instructor factory mode. Default models: OpenAI `gpt-5.6-terra`, Anthropic `claude-haiku-4-5`, Groq `openai/gpt-oss-120b`, Ollama `llama3.1`, Gemini `gemini-3.5-flash-lite`.
+- Provider + model + Instructor factory mode. Default models: OpenAI `gpt-5.6-terra`, Anthropic `claude-haiku-5-5`, Groq `openai/gpt-oss-120b`, Ollama `llama3.1`, Gemini `gemini-3.5-flash-lite`.
 - `SystemPromptGenerator` content — three sections: `background`, `steps`, `output_instructions`.
 - History? Hooks? Context providers?
 
@@ -63,7 +63,7 @@ api_params = {"reasoning_effort": "none"}  # OpenAI refuses this model's tool ca
 # Anthropic — Mode.TOOLS, max_tokens REQUIRED in model_api_parameters
 import anthropic
 client = instructor.from_anthropic(anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"]))
-model = "claude-haiku-4-5"
+model = "claude-haiku-5-5"
 api_params = {"max_tokens": 4096}
 
 # Gemini — Mode.GENAI_TOOLS, assistant_role="model"
@@ -106,7 +106,7 @@ agent = AtomicAgent[MyInput, MyOutput](
 
 ### Generics carry the truth
 
-`AtomicAgent[MyInput, MyOutput]` — write the type parameters explicitly. The framework reads them at class-definition time. Do **not** rely on subclass-level `input_schema` / `output_schema` class attributes.
+`AtomicAgent[MyInput, MyOutput]` — write the type parameters explicitly. The framework reads them from the instance. Do **not** rely on subclass-level `input_schema` / `output_schema` class attributes.
 
 ### Provider-specific knobs (most common gotchas)
 
@@ -146,12 +146,12 @@ Tell the user:
 
 ## Anti-patterns
 
-- Forgetting to wrap the client with `instructor.from_*` — structured outputs silently stop working.
+- Forgetting to wrap the client with `instructor.from_*` — `AgentConfig` refuses it with a `ValidationError`.
 - `BaseModel` instead of `BaseIOSchema` for the agent's input or output type.
 - Setting `AgentConfig.mode` to switch how a provider is called. Set it on the Instructor factory.
 - `assistant_role="assistant"` on Gemini — must be `"model"`.
 - Missing `max_tokens` on Anthropic — every call fails.
 - Hardcoded API keys in the source — read from env.
-- Unbounded `ChatHistory` in a long-running service — monitor `agent.get_context_token_count().utilization` or set `max_messages`.
+- Unbounded `ChatHistory` in a long-running service — set `max_context_tokens` on `AgentConfig` or `max_messages` on the history.
 
 For deep material — streaming, async, token counting, hooks, multi-agent history — load `../framework/references/agents.md`.

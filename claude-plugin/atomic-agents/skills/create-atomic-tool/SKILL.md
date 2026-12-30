@@ -60,10 +60,11 @@ class CalculatorTool(BaseTool[CalculatorInput, CalculatorOutput]):
 
     def run(self, params: CalculatorInput) -> CalculatorOutput:
         import ast, operator as op
-        ops = {ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul, ast.Div: op.truediv}
+        ops = {ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul, ast.Div: op.truediv, ast.USub: op.neg}
         def ev(n):
             if isinstance(n, ast.Constant): return n.value
-            if isinstance(n, ast.BinOp): return ops[type(n.op)](ev(n.left), ev(n.right))
+            if isinstance(n, ast.BinOp) and type(n.op) in ops: return ops[type(n.op)](ev(n.left), ev(n.right))
+            if isinstance(n, ast.UnaryOp) and type(n.op) in ops: return ops[type(n.op)](ev(n.operand))
             raise ValueError("unsupported")
         return CalculatorOutput(result=ev(ast.parse(params.expression, mode="eval").body))
 ```
@@ -150,7 +151,7 @@ class WeatherTool(BaseTool[WeatherInput, WeatherOutput]):
 - `run()` returns the **output schema instance**, not a dict.
 - Secrets via env / `BaseToolConfig`, never hardcoded.
 - HTTP tools always set a timeout. Tools run in the agent's request path.
-- The async hook is `async def run_async`, not `arun` — the framework calls `run_async`.
+- Name the async method `run_async`, as the Forge tools do. Your own code calls it, the framework doesn't.
 - Convert routine failures (rate limits, 404s, validation rejects from the upstream API) into a typed failure output. Reserve `raise` for programmer error.
 
 ## Phase 4 — Wire it into an agent
@@ -175,7 +176,7 @@ result = tool.run(call)
 uv run python -c "from <project>.tools.<tool_name>_tool import <ToolName>Tool, <ToolName>Input; t = <ToolName>Tool(); print(t.run(<ToolName>Input(...)))"
 ```
 
-If imports fail with the docstring error, add the docstring on the schema. If `self.input_schema` is `None`, the generic parameters are missing — write `class FooTool(BaseTool[FooInput, FooOutput]):`, not `class FooTool(BaseTool):`.
+If imports fail with the docstring error, add the docstring on the schema. If `self.input_schema` is plain `BaseIOSchema`, the generic parameters are missing — write `class FooTool(BaseTool[FooInput, FooOutput]):`, not `class FooTool(BaseTool):`.
 
 ## Phase 6 — Hand off
 
@@ -195,6 +196,6 @@ Tell the user:
 - Raising on routine upstream failures — model them as typed output.
 - No timeout on HTTP / DB calls.
 - `MCPTransportType.STREAMABLE_HTTP` — the correct value is `HTTP_STREAM`.
-- Implementing `async def arun(...)` — the framework calls `run_async`.
+- Implementing `async def arun(...)` — name it `run_async`, as the Forge tools do. Only tools made from an MCP server use `arun`.
 
 For deeper material — MCP interop, packaging a tool for the `atomic` menu, advanced router patterns — load `../framework/references/tools.md`.

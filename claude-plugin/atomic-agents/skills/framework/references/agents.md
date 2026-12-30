@@ -17,7 +17,7 @@ from atomic_agents.context import ChatHistory, SystemPromptGenerator
 
 config = AgentConfig(
     client=client,                      # required: instructor-wrapped client
-    model="gpt-5.6-terra",                 # required: model id
+    model="gpt-5.6-terra",                 # the default when left out
     history=ChatHistory(),              # optional: the agent makes its own when you leave it out
     system_prompt_generator=SystemPromptGenerator(
         background=["You are a concise research assistant."],
@@ -25,7 +25,7 @@ config = AgentConfig(
         output_instructions=["Reply under 100 words.", "Cite sources when used."],
     ),
     system_role="system",               # None = no system prompt sent
-    assistant_role="assistant",         # "model" for Gemini; default works for OpenAI/Anthropic
+    assistant_role="assistant",         # "model" for Gemini through instructor.from_genai
     tool_result_role=None,              # auto-detected; override for odd providers
     model_api_parameters={"reasoning_effort": "none", "temperature": 0.2, "max_completion_tokens": 2048},
 )
@@ -33,7 +33,7 @@ config = AgentConfig(
 
 The mode belongs on the Instructor factory, for example `instructor.from_openai(..., mode=Mode.JSON)`: that decides what gets sent. `AgentConfig.mode` defaults to `None`, follows the client and only changes how tokens are counted. Leave it out. See `providers.md` for the per-provider matrix.
 
-`assistant_role` must be `"model"` for Gemini; every other supported provider uses `"assistant"`.
+Gemini through `instructor.from_genai` needs `assistant_role="model"` and raises `Unsupported role: assistant` without it. Through OpenAI-compatible clients the default works.
 
 ## Creating the agent
 
@@ -45,7 +45,7 @@ from atomic_agents import AtomicAgent
 agent = AtomicAgent[MyInput, MyOutput](config=config)
 ```
 
-The PEP 695 generic parameters are the source of truth for both the agent and `BaseTool`. Do not rely on subclass-level `input_schema` / `output_schema` class attributes — the generic parameters feed `BaseTool.__init_subclass__` and populate the property at runtime.
+The PEP 695 generic parameters are the source of truth for both the agent and `BaseTool`. Do not set `input_schema` / `output_schema` class attributes as well — the properties read the generic parameters from the instance.
 
 ## Execution modes
 
@@ -95,7 +95,7 @@ info.max_tokens       # model's max context (None if unknown)
 info.utilization      # float in [0, 1], or None
 ```
 
-Use this to gate long operations or decide when to summarize history. Works across providers that Instructor can tokenize.
+Use this to gate long operations or decide when to summarize history. LiteLLM does the counting, for any model it knows.
 
 ## History and hooks
 
@@ -141,8 +141,8 @@ See `context-providers.md` for patterns (RAG, time, session, cached database sch
 
 ## Common mistakes
 
-- Forgetting to wrap the client with `instructor.from_*` — structured outputs silently stop working.
+- Forgetting to wrap the client with `instructor.from_*` — `AgentConfig` refuses it with a `ValidationError`.
 - Passing a raw Pydantic `BaseModel` as an input/output type — must be `BaseIOSchema`.
-- Using `assistant_role="assistant"` with Gemini — Gemini requires `"model"`.
+- Using `assistant_role="assistant"` with `instructor.from_genai` — it needs `"model"`.
 - Setting `AgentConfig.mode` to switch how a provider is called. It doesn't: set the mode on the Instructor factory.
-- Unbounded `ChatHistory` in a long-running service — monitor `get_context_token_count().utilization` or set `max_messages`.
+- Unbounded `ChatHistory` in a long-running service — set `max_context_tokens` on `AgentConfig` or `max_messages` on the history.

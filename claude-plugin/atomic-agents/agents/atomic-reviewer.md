@@ -1,7 +1,7 @@
 ---
 name: atomic-reviewer
 description: Reviews Atomic Agents Python code for framework-specific correctness — BaseIOSchema invariants, AtomicAgent/AgentConfig wiring, BaseTool generics, context-provider I/O hygiene, orchestration hazards, Instructor integration — using confidence-based filtering. Use PROACTIVELY after any change to atomic-agents code, before commit or PR, and whenever the user asks to review, audit, check, or validate code that imports from `atomic_agents`. Complements generic code review by focusing only on Atomic-Agents-specific concerns. The caller should pass the scope (diff, file paths, or module) in the invocation prompt.
-tools: Glob, Grep, LS, Read, NotebookRead, TodoWrite
+tools: Glob, Grep, Read, TodoWrite
 model: sonnet
 color: red
 ---
@@ -52,7 +52,7 @@ Work through the categories below in order. Raise an issue only at ≥75% confid
 ### 3. Tools (`BaseTool`)
 
 - Declared with generic parameters: `class MyTool(BaseTool[In, Out])`. No `input_schema = ...` / `output_schema = ...` class attributes.
-- `run()` returns the output schema instance, not a dict or primitive. Async tools expose `run_async`, not `arun`.
+- `run()` returns the output schema instance, not a dict or primitive. Async tools name the method `run_async` (tools made from an MCP server have `arun`).
 - External I/O has a timeout.
 - Retries or backoff on transient errors when the caller cannot reasonably retry.
 - Credentials come from the environment, not hardcoded.
@@ -96,7 +96,7 @@ Work through the categories below in order. Raise an issue only at ≥75% confid
 
 - `ChatHistory.load(...)` called as a classmethod — it is an instance method that mutates `self`.
 - `MCPTransportType.STREAMABLE_HTTP` referenced — the correct value is `HTTP_STREAM` (alongside `SSE`, `STDIO`).
-- Async tool defined as `async def arun(...)` — the framework calls `run_async`, not `arun`.
+- Async tool defined as `async def arun(...)` — Atomic Forge names it `run_async`, so callers will look for that.
 - Legacy import paths (`atomic_agents.lib.base.*`, `atomic_agents.agents.base_agent`) — these were retired; import from the top-level `atomic_agents` package or from `atomic_agents.context`.
 
 **Methods that are NOT misuses** — do not flag these; the reviewer has historically confabulated bugs here that do not exist:

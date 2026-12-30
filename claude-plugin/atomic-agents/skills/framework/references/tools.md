@@ -13,7 +13,7 @@
 
 ## The generic pattern
 
-`BaseTool` uses PEP 695 generics. The input and output schemas are declared as type parameters; the framework reads them back at class-creation time and exposes them as `self.input_schema` / `self.output_schema`.
+`BaseTool` uses PEP 695 generics. The input and output schemas are declared as type parameters; `self.input_schema` / `self.output_schema` look them up on the instance.
 
 ```python
 from pydantic import Field
@@ -35,10 +35,11 @@ class CalculatorTool(BaseTool[CalculatorInput, CalculatorOutput]):
 
     def run(self, params: CalculatorInput) -> CalculatorOutput:
         import ast, operator as op
-        ops = {ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul, ast.Div: op.truediv}
+        ops = {ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul, ast.Div: op.truediv, ast.USub: op.neg}
         def ev(n):
             if isinstance(n, ast.Constant): return n.value
-            if isinstance(n, ast.BinOp): return ops[type(n.op)](ev(n.left), ev(n.right))
+            if isinstance(n, ast.BinOp) and type(n.op) in ops: return ops[type(n.op)](ev(n.left), ev(n.right))
+            if isinstance(n, ast.UnaryOp) and type(n.op) in ops: return ops[type(n.op)](ev(n.operand))
             raise ValueError("unsupported")
         return CalculatorOutput(result=ev(ast.parse(params.expression, mode="eval").body))
 
@@ -46,7 +47,7 @@ class CalculatorTool(BaseTool[CalculatorInput, CalculatorOutput]):
 tool = CalculatorTool()
 ```
 
-Do not assign `input_schema` / `output_schema` as class attributes. The generic parameters carry the type information via `BaseTool.__init_subclass__`, and the base class exposes both as properties. Declaring them as class attributes in addition is redundant at best and masks the framework-managed property at worst.
+Do not assign `input_schema` / `output_schema` as class attributes. The generic parameters carry the type information and the base class exposes both as properties, so class attributes are redundant at best and mask the property at worst.
 
 `self.tool_name` and `self.tool_description` default to the input schema's `title` and docstring. Override them with `BaseToolConfig(title=..., description=...)` when a different surface is needed for the LLM.
 
@@ -197,5 +198,5 @@ In-project tools live alongside agents (`<project>/tools/<name>_tool.py`) — se
 - Returning dicts or primitives from `run()` instead of the output schema.
 - Raising on routine failures (rate limits, not-found) — model them as typed output instead.
 - Forgetting a timeout on HTTP / database calls — tools invoked by an agent run synchronously in the request path.
-- Implementing `async def arun(...)` — the framework calls `run_async`, not `arun`.
+- Implementing `async def arun(...)` — Atomic Forge tools name it `run_async`. The framework calls neither on your tool, your code does. Tools made from an MCP server have `run` and `arun`.
 - Using `MCPTransportType.STREAMABLE_HTTP` — the correct value is `HTTP_STREAM`.

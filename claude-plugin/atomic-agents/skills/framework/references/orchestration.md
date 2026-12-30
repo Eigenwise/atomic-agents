@@ -67,7 +67,7 @@ Each agent gets its own `ChatHistory` (or none at all). Sharing `ChatHistory` ac
 
 ## Router
 
-One agent classifies, others handle. Model the classification as a discriminated output:
+One agent classifies, others handle. For a pick from fixed answers with probabilities there's `AtomicDecision`, see the [decisions guide](https://eigenwise.github.io/atomic-agents/guides/decisions.html). With an agent, model the classification as a discriminated output:
 
 ```python
 from typing import Literal, Union

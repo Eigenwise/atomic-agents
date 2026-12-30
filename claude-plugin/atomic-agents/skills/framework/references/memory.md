@@ -69,7 +69,7 @@ restored = ChatHistory()
 restored.load(open("session.json").read())
 
 # Clone
-clone = history.copy()   # fully independent copy via dump/load
+clone = history.copy()   # fully independent deep copy
 ```
 
 `load()` re-imports the schema classes by fully qualified name (stored in the dumped payload), so the same module layout must be importable at load time.
@@ -88,11 +88,11 @@ history.delete_turn_id(turn_id)          # remove one turn; raises if not found
 agent.reset_history()                    # wipe and restore the initial seed
 ```
 
-For token-aware trimming (rather than message-count), use `agent.get_context_token_count()` to check utilization and either delete old turns or summarize them into a single synthetic message before continuing.
+For a token budget, set `max_context_tokens` on `AgentConfig`: when a request would go over it, the oldest turns are deleted first, and a single turn that doesn't fit raises a `ValueError`. To summarize old turns instead of dropping them, check `agent.get_context_token_count()` yourself.
 
 ## Multimodal content
 
-History handles Instructor's multimodal types (`Image`, `Audio`, `PDF`) transparently. Include them inside a `BaseIOSchema` field:
+History handles Instructor's multimodal types (`Image`, `Audio`, `PDF`) and `VideoURL` from `atomic_agents`. Include them inside a `BaseIOSchema` field:
 
 ```python
 from instructor.processing.multimodal import Image
@@ -160,5 +160,5 @@ When multiple workers should share a fact (current user, selected dataset, etc.)
 - Calling `ChatHistory.load(saved)` as a classmethod — `load` is an **instance** method; construct first, then `.load(...)`.
 - Treating `dump()` output as a dict — it's a JSON **string**; parse it with `json.loads` before inspection.
 - Storing secrets inside `BaseIOSchema` content — they will be serialized by `dump()` and replayed on every `run()`.
-- Unbounded `ChatHistory` in long-running services — set `max_messages` or monitor `agent.get_context_token_count().utilization`.
+- Unbounded `ChatHistory` in long-running services — set `max_context_tokens` on `AgentConfig` or `max_messages` on the history.
 - Expecting `run(None)` to work without seeded history — it needs existing messages to respond to.
