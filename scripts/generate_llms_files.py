@@ -8,11 +8,19 @@ Generate separate and combined llms.txt files:
 """
 
 import os
+import re
 import sys
+import textwrap
+import tomllib
 from pathlib import Path
 from typing import List, Tuple
+
 from bs4 import BeautifulSoup
 from markdownify import markdownify as md
+
+import atomic_agents
+import atomic_agents.context
+from docs_toctree import Page, read_docs
 
 # Define paths
 PROJECT_ROOT = Path(__file__).parent.parent
@@ -29,6 +37,7 @@ OUTPUT_EXAMPLES = DOCS_DIR / "llms-examples.txt"
 OUTPUT_FULL = DOCS_DIR / "llms-full.txt"
 
 SITE_URL = "https://eigenwise.github.io/atomic-agents"
+REPOSITORY_URL = "https://github.com/eigenwise/atomic-agents"
 GENERATED_FOR = "Generated for use with Large Language Models and AI assistants."
 
 # File extensions to include in source code
@@ -229,31 +238,18 @@ def generate_full_content() -> str:
     return content
 
 
-def generate_index() -> str:
-    """Generate the llms.txt index per the llmstxt.org spec: a small Markdown
-    navigation file at the site root pointing to the full bundles and key pages."""
-    return f"""# Atomic Agents
+def generate_index(docs: Path) -> str:
+    """The llms.txt index of llmstxt.org: links to the pages the toctrees list, and to the bundles."""
+    intro = index_intro()
+    check_names(intro)
 
-> Atomic Agents is a lightweight, modular Python framework for building agentic AI applications
-> as composable, schema-driven building blocks. Built on Instructor and Pydantic: every agent is
-> a typed transformer from an input schema to an output schema, with full developer control and
-> no hidden abstractions. Provider-agnostic (OpenAI, Anthropic, Groq, Gemini, Ollama, and more).
+    sections = read_docs(docs).children
+    content = intro
+    for section in sections:
+        if section.children:
+            content += f"\n## {section.title}\n\n" + "".join(page_link(page) for page in section.with_descendants())
 
-Key API facts: import from the top-level `atomic_agents` package (`AtomicAgent`, `AgentConfig`,
-`BaseIOSchema`, `BaseTool`) and from `atomic_agents.context` (`ChatHistory`,
-`SystemPromptGenerator`, `BaseDynamicContextProvider`). Agents are constructed as
-`AtomicAgent[InputSchema, OutputSchema](config=AgentConfig(...))` with an Instructor-wrapped
-client. Every `BaseIOSchema` subclass requires a docstring. Python 3.12+.
-
-## Documentation
-
-- [Quickstart guide]({SITE_URL}/guides/quickstart.html): first agent, providers, streaming
-- [Tools guide]({SITE_URL}/guides/tools.html): BaseTool, Atomic Forge, MCP interop
-- [Orchestration guide]({SITE_URL}/guides/orchestration.html): multi-agent patterns
-- [Memory guide]({SITE_URL}/guides/memory.html): ChatHistory, persistence, custom backends
-- [Hooks guide]({SITE_URL}/guides/hooks.html): telemetry, retries, error handling
-- [API reference]({SITE_URL}/api/index.html): full API documentation
-
+    content += f"""
 ## Bundles
 
 - [llms-full.txt]({SITE_URL}/llms-full.txt): complete documentation, framework source code, and all examples in one file
@@ -263,10 +259,56 @@ client. Every `BaseIOSchema` subclass requires a docstring. Python 3.12+.
 
 ## Optional
 
-- [GitHub repository](https://github.com/eigenwise/atomic-agents): source, issues, discussions
-- [Agent skills](https://github.com/eigenwise/atomic-agents/tree/main/claude-plugin/atomic-agents): installable skills for coding assistants (`npx skills add eigenwise/atomic-agents`)
+"""
+    content += "".join(page_link(section) for section in sections if not section.children)
+    content += f"""- [GitHub repository]({REPOSITORY_URL}): source, issues, discussions
+- [Agent skills]({REPOSITORY_URL}/tree/main/claude-plugin/atomic-agents): installable skills for coding \
+assistants (`npx skills add eigenwise/atomic-agents`)
 - [PyPI package](https://pypi.org/project/atomic-agents/): `pip install atomic-agents`
 """
+    return content
+
+
+def index_intro() -> str:
+    top_level = ", ".join(f"`{name}`" for name in atomic_agents.__all__)
+    context = ", ".join(f"`{name}`" for name in atomic_agents.context.__all__)
+    with open(PROJECT_ROOT / "pyproject.toml", "rb") as pyproject:
+        oldest_python = tomllib.load(pyproject)["project"]["requires-python"].removeprefix(">=")
+
+    facts = textwrap.fill(
+        f"Key API facts: import from the top-level `atomic_agents` package ({top_level}) and from "
+        f"`atomic_agents.context` ({context}). Agents are constructed as "
+        "`AtomicAgent[InputSchema, OutputSchema](config=AgentConfig(...))` with an Instructor-wrapped client. "
+        f"Every `BaseIOSchema` subclass requires a docstring. Python {oldest_python}+.",
+        width=100,
+        break_long_words=False,
+        break_on_hyphens=False,
+    )
+    return f"""# Atomic Agents
+
+> Atomic Agents is a lightweight, modular Python framework for building agentic AI applications
+> as composable, schema-driven building blocks. Built on Instructor and Pydantic: every agent is
+> a typed transformer from an input schema to an output schema, with full developer control and
+> no hidden abstractions. Provider-agnostic (OpenAI, Anthropic, Groq, Gemini, Ollama, and more).
+
+{facts}
+"""
+
+
+def check_names(text: str) -> None:
+    """Every class the text puts in backticks has to be one the framework exports."""
+    exported = {*atomic_agents.__all__, *atomic_agents.context.__all__, "InputSchema", "OutputSchema"}
+    named = {name for code in re.findall(r"`([^`]+)`", text) for name in re.findall(r"\b[A-Z]\w+", code)}
+    if unknown := sorted(named - exported):
+        sys.exit(
+            f"llms.txt names {', '.join(unknown)}, which atomic_agents doesn't export. "
+            "Fix index_intro() in scripts/generate_llms_files.py."
+        )
+
+
+def page_link(page: Page) -> str:
+    summary = f": {page.summary}" if page.summary else ""
+    return f"- [{page.title}]({SITE_URL}/{page.name}.html){summary}\n"
 
 
 def write_to_file_and_copy(output_file: Path, content: str):
@@ -310,7 +352,7 @@ def main():
 
     # Generate the spec-compliant index
     print("\nGenerating llms.txt index...")
-    write_to_file_and_copy(OUTPUT_INDEX, generate_index())
+    write_to_file_and_copy(OUTPUT_INDEX, generate_index(DOCS_DIR))
 
     print("\n" + "=" * 40)
     print("Successfully generated all llms.txt files!")
