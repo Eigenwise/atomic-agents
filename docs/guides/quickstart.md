@@ -293,7 +293,7 @@ The framework supports multiple AI providers:
     "anthropic": "claude-haiku-5-5",
     "groq": "openai/gpt-oss-120b",
     "ollama": "llama3",
-    "gemini": "gemini-2.0-flash-exp",
+    "gemini": "gemini-3.5-flash-lite",
     "openrouter": "mistral/ministral-8b"
 }
 ```
@@ -368,7 +368,7 @@ def setup_client(provider):
             ),
             mode=instructor.Mode.JSON
         )
-        model = "gemini-2.0-flash-exp"
+        model = "gemini-3.5-flash-lite"
         
     elif provider == "openrouter":
         from openai import OpenAI as OpenRouterClient

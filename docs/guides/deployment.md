@@ -47,7 +47,7 @@ class AgentDeploymentConfig:
 
         return cls(
             openai_api_key=api_key,
-            model=os.getenv("AGENT_MODEL", "gpt-4o-mini"),
+            model=os.getenv("AGENT_MODEL", "gpt-6-luna"),
             max_tokens=int(os.getenv("AGENT_MAX_TOKENS", "2048")),
             temperature=float(os.getenv("AGENT_TEMPERATURE", "0.7")),
             timeout=float(os.getenv("AGENT_TIMEOUT", "30.0")),
@@ -89,7 +89,7 @@ def load_config(env: str = None) -> dict:
 
 # config/production.json example:
 # {
-#     "model": "gpt-4o",
+#     "model": "gpt-6-luna",
 #     "max_tokens": 4096,
 #     "timeout": 60,
 #     "rate_limit": {
@@ -147,7 +147,7 @@ class ProductionAgentFactory:
                 history=history,
                 system_prompt_generator=system_prompt_gen,
                 model_api_parameters={
-                    "max_tokens": self.config.max_tokens,
+                    "max_completion_tokens": self.config.max_tokens,
                     "temperature": self.config.temperature
                 }
             )
@@ -220,7 +220,7 @@ async def lifespan(app: FastAPI):
     agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
-            model="gpt-4o-mini"
+            model="gpt-6-luna"
         )
     )
     yield
@@ -308,7 +308,7 @@ services:
       - "8000:8000"
     environment:
       - OPENAI_API_KEY=${OPENAI_API_KEY}
-      - AGENT_MODEL=gpt-4o-mini
+      - AGENT_MODEL=gpt-6-luna
       - DEPLOYMENT_ENV=production
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]

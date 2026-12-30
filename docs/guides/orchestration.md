@@ -56,7 +56,7 @@ client = instructor.from_openai(openai.OpenAI())
 orchestrator = AtomicAgent[OrchestratorInput, OrchestratorOutput](
     config=AgentConfig(
         client=client,
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
         system_prompt_generator=SystemPromptGenerator(
             background=[
                 "You are an orchestrator that routes queries to appropriate tools.",
@@ -134,7 +134,7 @@ class ResearchPipeline:
         self.query_agent = AtomicAgent[QueryGenInput, QueryGenOutput](
             config=AgentConfig(
                 client=client,
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
                 system_prompt_generator=SystemPromptGenerator(
                     background=["Generate effective search queries for research."],
                     steps=[
@@ -150,7 +150,7 @@ class ResearchPipeline:
         self.analysis_agent = AtomicAgent[AnalysisInput, AnalysisOutput](
             config=AgentConfig(
                 client=client,
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
                 system_prompt_generator=SystemPromptGenerator(
                     background=["Synthesize research into clear summaries."],
                     steps=[
@@ -234,7 +234,7 @@ class ParallelAnalyzer:
         self.sentiment_agent = AtomicAgent[AnalysisRequest, SentimentOutput](
             config=AgentConfig(
                 client=async_client,
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
                 system_prompt_generator=SystemPromptGenerator(
                     background=["Analyze sentiment of text."]
                 )
@@ -244,7 +244,7 @@ class ParallelAnalyzer:
         self.topic_agent = AtomicAgent[AnalysisRequest, TopicOutput](
             config=AgentConfig(
                 client=async_client,
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
                 system_prompt_generator=SystemPromptGenerator(
                     background=["Extract topics from text."]
                 )
@@ -254,7 +254,7 @@ class ParallelAnalyzer:
         self.summary_agent = AtomicAgent[AnalysisRequest, SummaryOutput](
             config=AgentConfig(
                 client=async_client,
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
                 system_prompt_generator=SystemPromptGenerator(
                     background=["Summarize text concisely."]
                 )
@@ -337,7 +337,7 @@ class AgentRouter:
         self.router = AtomicAgent[RouterInput, RouterOutput](
             config=AgentConfig(
                 client=client,
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
                 system_prompt_generator=SystemPromptGenerator(
                     background=[
                         "Classify queries into categories:",
@@ -377,7 +377,7 @@ class AgentRouter:
         return AtomicAgent[RouterInput, QueryResponse](
             config=AgentConfig(
                 client=client,
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
                 system_prompt_generator=SystemPromptGenerator(background=background)
             )
         )
@@ -466,7 +466,7 @@ class CollaborativeAgents:
         self.fact_agent = AtomicAgent[FactInput, FactOutput](
             config=AgentConfig(
                 client=client,
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
                 system_prompt_generator=SystemPromptGenerator(
                     background=["Extract factual information from queries."]
                 )
@@ -478,7 +478,7 @@ class CollaborativeAgents:
         self.decision_agent = AtomicAgent[DecisionInput, DecisionOutput](
             config=AgentConfig(
                 client=client,
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
                 system_prompt_generator=SystemPromptGenerator(
                     background=[
                         "Make decisions based on available facts.",
@@ -557,7 +557,7 @@ class SupervisedWorkflow:
         self.worker = AtomicAgent[TaskAssignment, WorkerOutput](
             config=AgentConfig(
                 client=client,
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
                 system_prompt_generator=SystemPromptGenerator(
                     background=["Complete assigned tasks thoroughly."]
                 )
@@ -568,7 +568,7 @@ class SupervisedWorkflow:
         self.supervisor = AtomicAgent[SupervisorReview, SupervisorOutput](
             config=AgentConfig(
                 client=client,
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
                 system_prompt_generator=SystemPromptGenerator(
                     background=[
                         "Review worker outputs for quality.",

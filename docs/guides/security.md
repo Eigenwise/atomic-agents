@@ -249,7 +249,7 @@ def create_secure_agent(client) -> AtomicAgent:
     return AtomicAgent[SecureInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
-            model="gpt-4o-mini",
+            model="gpt-6-luna",
             system_prompt_generator=PromptInjectionGuard.get_safe_system_prompt()
         )
     )
@@ -598,7 +598,7 @@ class SecureConfig:
             raise ValueError("rate_limit_rpm must be positive")
 
         # Model whitelist
-        valid_models = {"gpt-4o", "gpt-4o-mini", "gpt-4-turbo"}
+        valid_models = {"gpt-6-luna", "gpt-5.6-terra"}
         for model in self.allowed_models:
             if model not in valid_models:
                 raise ValueError(f"Invalid model: {model}")
@@ -610,7 +610,7 @@ def load_secure_config() -> SecureConfig:
 
     return SecureConfig(
         api_key=os.environ["OPENAI_API_KEY"],
-        allowed_models=os.getenv("ALLOWED_MODELS", "gpt-4o-mini").split(","),
+        allowed_models=os.getenv("ALLOWED_MODELS", "gpt-6-luna").split(","),
         max_tokens=int(os.getenv("MAX_TOKENS", "4096")),
         rate_limit_rpm=int(os.getenv("RATE_LIMIT_RPM", "60"))
     )

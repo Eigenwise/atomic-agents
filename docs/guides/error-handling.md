@@ -355,23 +355,23 @@ class FallbackAgentChain:
 
 # Create primary and fallback agents with different models/providers
 def create_fallback_chain() -> FallbackAgentChain:
-    # Primary: GPT-4
+    # Primary: the stronger model
     primary_client = instructor.from_openai(openai.OpenAI())
     primary_agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=primary_client,
-            model="gpt-4o",
+            model="gpt-5.6-terra",
+            model_api_parameters={"reasoning_effort": "none"},
             history=ChatHistory()
         )
     )
 
-    # Fallback: GPT-4o-mini (cheaper, faster)
+    # Fallback: a cheaper, faster model
     fallback_client = instructor.from_openai(openai.OpenAI())
     fallback_agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=fallback_client,
-            model="gpt-5.6-terra",
-            model_api_parameters={"reasoning_effort": "none"},
+            model="gpt-6-luna",
             history=ChatHistory()
         )
     )

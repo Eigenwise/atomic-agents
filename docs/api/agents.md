@@ -143,7 +143,7 @@ from atomic_agents.context import ChatHistory, SystemPromptGenerator
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=instructor.from_openai(OpenAI()),
-        model="gpt-4-turbo-preview",
+        model="gpt-6-luna",
         history=ChatHistory(),
         system_prompt_generator=SystemPromptGenerator()
     )
@@ -164,7 +164,7 @@ The `AgentConfig` class provides configuration options:
 ```python
 class AgentConfig:
     client: instructor.Instructor  # Client for interacting with the language model
-    model: str = "gpt-4-turbo-preview"  # Model to use
+    model: str = "gpt-5.6-terra"  # Model to use
     history: Optional[ChatHistory] = None  # History component
     system_prompt_generator: Optional[SystemPromptGenerator] = None  # Prompt generator
     mode: Optional[Mode] = None  # Instructor mode for token accounting; follows the client when None

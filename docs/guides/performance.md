@@ -48,7 +48,7 @@ async_client = instructor.from_openai(AsyncOpenAI())
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=async_client,
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
         history=ChatHistory()
     )
 )
@@ -180,8 +180,8 @@ def create_optimized_agent(client, message: str) -> AtomicAgent:
     return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
-            model="gpt-4o-mini",
-            model_api_parameters={"max_tokens": max_tokens}
+            model="gpt-6-luna",
+            model_api_parameters={"max_completion_tokens": max_tokens}
         )
     )
 ```
@@ -315,9 +315,9 @@ class ModelSelector:
     """Selects appropriate model based on task complexity."""
 
     MODEL_MAP = {
-        TaskComplexity.SIMPLE: "gpt-4o-mini",
-        TaskComplexity.MEDIUM: "gpt-4o-mini",
-        TaskComplexity.COMPLEX: "gpt-4o",
+        TaskComplexity.SIMPLE: ("gpt-6-luna", {}),
+        TaskComplexity.MEDIUM: ("gpt-6-luna", {}),
+        TaskComplexity.COMPLEX: ("gpt-5.6-terra", {"reasoning_effort": "none"}),
     }
 
     @classmethod
@@ -338,20 +338,21 @@ class ModelSelector:
             return TaskComplexity.SIMPLE
 
     @classmethod
-    def get_model(cls, message: str) -> str:
-        """Get appropriate model for the message."""
+    def get_model(cls, message: str) -> tuple[str, dict]:
+        """Get the model for the message and the API parameters that model needs."""
         complexity = cls.classify_task(message)
         return cls.MODEL_MAP[complexity]
 
 
 def create_adaptive_agent(client, message: str) -> AtomicAgent:
     """Create agent with model selected for task complexity."""
-    model = ModelSelector.get_model(message)
+    model, model_api_parameters = ModelSelector.get_model(message)
 
     return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
-            model=model
+            model=model,
+            model_api_parameters=model_api_parameters
         )
     )
 ```
@@ -401,10 +402,10 @@ client = instructor.from_openai(openai_client)
 
 # Create multiple agents sharing the connection pool
 agent1 = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
-    config=AgentConfig(client=client, model="gpt-4o-mini")
+    config=AgentConfig(client=client, model="gpt-6-luna")
 )
 agent2 = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
-    config=AgentConfig(client=client, model="gpt-4o-mini")
+    config=AgentConfig(client=client, model="gpt-6-luna")
 )
 ```
 
@@ -450,7 +451,7 @@ bounded_history = BoundedHistory(max_messages=10)
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
         history=bounded_history
     )
 )
@@ -477,7 +478,7 @@ class LazyAgentPool:
         return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
             config=AgentConfig(
                 client=self.client,
-                model="gpt-4o-mini"
+                model="gpt-6-luna"
             )
         )
 
@@ -487,7 +488,8 @@ class LazyAgentPool:
         return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
             config=AgentConfig(
                 client=self.client,
-                model="gpt-4o"
+                model="gpt-5.6-terra",
+                model_api_parameters={"reasoning_effort": "none"}
             )
         )
 

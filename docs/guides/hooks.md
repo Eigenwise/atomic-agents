@@ -60,7 +60,7 @@ client = instructor.from_openai(openai.OpenAI())
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
         history=ChatHistory()
     )
 )
