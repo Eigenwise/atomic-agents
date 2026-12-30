@@ -69,7 +69,7 @@ def test_the_index_lists_the_pages_of_the_toctrees_with_their_titles(tmp_path):
 @pytest.mark.parametrize(
     ("pages", "message"),
     [
-        ({"guides__new": "# New\n"}, "guides/new.md is in no toctree"),
+        ({"guides__new": "# New\n"}, "guides/new.md is in no toctree.*for example docs/guides/index.md"),
         ({"guides__index": GUIDES.replace("quickstart", "gone")}, "guides/index.md lists gone"),
         ({"guides__quickstart": "No heading.\n"}, "guides/quickstart.md has no '# ' title"),
     ],

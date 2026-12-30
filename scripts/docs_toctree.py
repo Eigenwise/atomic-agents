@@ -28,9 +28,10 @@ def read_docs(docs: Path) -> Page:
     for source in sorted(docs.rglob("*.md")):
         name = source.relative_to(docs).with_suffix("").as_posix()
         if name not in listed and not name.startswith("_"):
+            parent = (source.parent.relative_to(docs) / "index.md").as_posix()
             sys.exit(
                 f"docs/{name}.md is in no toctree, so llms.txt and llms-docs.txt would leave it out. "
-                f"Add it to the toctree of the page above it, for example docs/{source.parent.relative_to(docs) / 'index.md'}."
+                f"Add it to the toctree of the page above it, for example docs/{parent}."
             )
     return home
 
