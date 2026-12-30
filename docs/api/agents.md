@@ -153,7 +153,7 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
 response = agent.run(user_input)
 
 # Stream responses
-async for partial_response in agent.run_async(user_input):
+for partial_response in agent.run_stream(user_input):
     print(partial_response)
 ```
 
@@ -231,11 +231,14 @@ agent.register_context_provider(
 
 ### Streaming Support
 
-The agent supports streaming responses for more interactive experiences:
+`run_stream()` and `run_async_stream()` yield partial responses as JSON arrives.
+A partial can already contain all required fields while the model is still writing a string.
+If the JSON is cut short, consuming the stream to the end raises `ValueError` and the agent
+discards the unfinished turn. Wait for the stream to finish before treating the result as final.
 
 ```python
-async def chat():
-    async for partial_response in agent.run_async(user_input):
+async def chat(async_agent, user_input):
+    async for partial_response in async_agent.run_async_stream(user_input):
         # Handle each chunk of the response
         print(partial_response.chat_message)
 ```
