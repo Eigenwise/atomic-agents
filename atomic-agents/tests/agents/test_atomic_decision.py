@@ -121,13 +121,19 @@ def async_client(vendor: str, transport: httpx.MockTransport) -> AsyncDecisionsC
     return instructor.from_openai(openai.AsyncOpenAI(api_key="test", http_client=http_client), mode=instructor.Mode.DECISIONS)
 
 
-def call(method: str, vendor: str, answers: dict[str, dict[str, Any]]) -> Route | DecisionResult[Route]:
+def call(
+    method: str,
+    vendor: str,
+    answers: dict[str, dict[str, Any]],
+    user_input: object = QUESTION,
+    requests: list[dict[str, Any]] | None = None,
+) -> Route | DecisionResult[Route]:
     is_async = method.endswith("_async")
     build_client: Callable[[str, httpx.MockTransport], DecisionsClient | AsyncDecisionsClient] = (
         async_client if is_async else sync_client
     )
-    router = Router(DecisionConfig(client=build_client(vendor, replying(vendor, answers))))
-    outcome = getattr(router, method)(QUESTION)
+    router = Router(DecisionConfig(client=build_client(vendor, replying(vendor, answers, requests))))
+    outcome = getattr(router, method)(user_input)
     return asyncio.run(outcome) if is_async else outcome
 
 
@@ -162,10 +168,26 @@ def test_a_client_of_the_wrong_kind_names_the_method_to_use(method: str) -> None
     router = Router(DecisionConfig(client=build_client("typesafe", replying("typesafe", typesafe_answers()))))
     expected = "Use run or run_with_probabilities " if is_async else "Use run_async or run_with_probabilities_async "
 
-    with pytest.raises(AssertionError, match=expected):
+    with pytest.raises(TypeError, match=expected):
         outcome = getattr(router, method)(QUESTION)
         if is_async:
             asyncio.run(outcome)
+
+
+@pytest.mark.parametrize("method", METHODS)
+@pytest.mark.parametrize("wrong_input", ["I was charged twice.", None])
+def test_a_wrong_input_says_what_to_pass(method: str, wrong_input: object) -> None:
+    with pytest.raises(TypeError, match="Pass a Question, or a dict with its fields: chat_message."):
+        call(method, "typesafe", typesafe_answers(), wrong_input)
+
+
+@pytest.mark.parametrize("method", METHODS)
+def test_a_dict_is_the_same_as_its_schema(method: str) -> None:
+    from_dict, from_schema = [], []
+    call(method, "typesafe", typesafe_answers(), {"chat_message": "I was charged twice."}, from_dict)
+    call(method, "typesafe", typesafe_answers(), QUESTION, from_schema)
+
+    assert from_dict == from_schema
 
 
 @pytest.mark.parametrize("method", METHODS)
