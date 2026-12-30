@@ -18,7 +18,7 @@ Searches arXiv for academic papers via the free public API and returns each pape
 ### Input Schema
 - `queries` (list[str]): plain keywords or arXiv field-prefixed expressions (`ti:`, `au:`, `abs:`, `co:`, `jr:`, `cat:`, `rn:`, `id:`, `all:`), including `submittedDate:` date ranges.
 - `max_results_per_query` (int): 1–50 (default 5).
-- `sort_by` (str): `relevance`, `lastUpdatedDate`, or `submittedDate` (default `relevance`).
+- `sort_by` (str): `relevance`, `lastUpdatedDate`, or `submittedDate` (default `relevance`). With a date order, a paper must match every plain keyword of the query. With `relevance`, any keyword can match and the best matches come first.
 - `sort_order` (str): `ascending` or `descending` (default `descending`).
 - `category` (str, optional): arXiv category filter (e.g. `cs.AI`).
 
