@@ -86,6 +86,9 @@ dev = [
 [tool.hatch.build.targets.wheel]
 packages = ["atomic-agents/atomic_agents", "atomic-assembler/atomic_assembler"]
 
+[tool.hatch.build.targets.sdist]
+only-include = ["atomic-agents/atomic_agents", "atomic-assembler/atomic_assembler"]
+
 [tool.uv.workspace]
 members = [
     "atomic-examples/*",
