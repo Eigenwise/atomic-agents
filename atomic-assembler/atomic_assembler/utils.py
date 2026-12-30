@@ -6,7 +6,6 @@ import tempfile
 from contextlib import suppress
 
 import git
-import yaml
 from pathlib import Path
 from atomic_assembler.constants import TOOLS_SUBFOLDER
 
@@ -39,17 +38,6 @@ class GithubRepoCloner:
 
 
 class AtomicToolManager:
-    @staticmethod
-    def read_tool_config(tool_path):
-        config_path = os.path.join(tool_path, "config.yaml")
-        try:
-            with open(config_path, "r") as f:
-                return yaml.safe_load(f)
-        except FileNotFoundError:
-            return None
-        except Exception as e:
-            return f"Error reading config file: {e}"
-
     @staticmethod
     def get_atomic_tools(tools_path: str) -> list[dict]:
         """

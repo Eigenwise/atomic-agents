@@ -30,7 +30,6 @@ brings the OpenInference packages, so the Phoenix auto path works without the `p
 | mcp[cli] (≥1.8,<2) | Model Context Protocol client + CLI; `mcp.client.streamable_http` first shipped in 1.8.0 and was renamed in 2.0.0, so 2.x waits for a migration |
 | requests (≥2.32,<3) | HTTP |
 | gitpython (≥3.1.43,<4) | Clone the repo to fetch forge tools |
-| pyyaml (≥6,<7) | Read tool `config.yaml` metadata |
 | pyfiglet (≥1,<2) | ASCII-art banners in the TUI |
 
 ## Development
