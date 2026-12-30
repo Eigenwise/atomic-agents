@@ -17,7 +17,7 @@ A tool in Atomic Agents is just an object with:
 - A typed `output_schema` (a `BaseIOSchema`)
 - A `run()` method that takes one and returns the other
 
-It does not know about agents, prompts, memory, or any LLM. **You** decide when to call it. That control is the whole point — you can read the call site, set a breakpoint on it, and reason about cost and latency the same way you reason about any other function call.
+It does not know about agents, prompts, memory, or any LLM. **You** decide when to call it. That control is the whole point: you can read the call site, set a breakpoint on it, and reason about cost and latency the same way you reason about any other function call.
 
 This buys you three things other frameworks struggle with:
 
@@ -31,7 +31,7 @@ In practice, every tool call in Atomic Agents falls into one of two patterns. Pi
 
 ### Pattern 1: Direct call (you know which tool to use)
 
-When the workflow is fixed — "first generate a query, then run the search, then summarize" — call the tool directly. This is the default. It's faster, cheaper, more debuggable, and harder for an LLM to derail.
+When the workflow is fixed ("first generate a query, then run the search, then summarize"), call the tool directly. This is the default. It's faster, cheaper, more debuggable, and harder for an LLM to derail.
 
 ```python
 from atomic_agents import AtomicAgent, AgentConfig
@@ -46,7 +46,7 @@ query_agent = AtomicAgent[QueryAgentInputSchema, SearXNGSearchTool.input_schema]
 # 2. Tool is just an object you instantiate.
 search_tool = SearXNGSearchTool(config=SearXNGSearchToolConfig(base_url="..."))
 
-# 3. You wire them together with normal Python — no framework glue.
+# 3. You wire them together with normal Python, no framework glue.
 queries = query_agent.run(QueryAgentInputSchema(instruction="Find recent papers on..."))
 results = search_tool.run(queries)  # output of agent IS input of tool
 ```
@@ -57,11 +57,11 @@ Use this pattern when:
 - The order of operations is known at build time.
 - You care about latency and cost (no extra LLM call to "decide").
 - You want the call site to show up in stack traces and code search.
-- The tool is non-optional — skipping it would be a bug.
+- The tool is non-optional: skipping it would be a bug.
 
 ### Pattern 2: Choice agent (LLM picks the tool)
 
-When the workflow genuinely depends on the user's input — "if it's math, use the calculator; if it's a fact lookup, search the web" — let an LLM pick. The mechanism is a normal agent whose `output_schema` is a **`Union` of tool input schemas**. Instructor will validate the model's response against the union, so the agent can only return well-formed input for one of your tools.
+When the workflow genuinely depends on the user's input ("if it's math, use the calculator; if it's a fact lookup, search the web"), let an LLM pick. The mechanism is a normal agent whose `output_schema` is a **`Union` of tool input schemas**. Instructor will validate the model's response against the union, so the agent can only return well-formed input for one of your tools.
 
 ```python
 from typing import Union
@@ -102,7 +102,7 @@ orchestrator = AtomicAgent[OrchestratorInput, OrchestratorOutput](
     )
 )
 
-# YOU still dispatch on the type the LLM picked — there's no hidden routing.
+# YOU still dispatch on the type the LLM picked, there's no hidden routing.
 result = orchestrator.run(OrchestratorInput(chat_message=user_input))
 
 if isinstance(result.tool_parameters, SearXNGSearchToolInputSchema):
@@ -111,11 +111,11 @@ elif isinstance(result.tool_parameters, CalculatorToolInputSchema):
     tool_output = calculator_tool.run(result.tool_parameters)
 ```
 
-The `isinstance` dispatch is deliberate. It keeps tool selection visible and traceable — adding a tool means adding a `Union` member, a system-prompt line, and an `isinstance` branch, all in one file.
+The `isinstance` dispatch is deliberate. It keeps tool selection visible and traceable: adding a tool means adding a `Union` member, a system-prompt line, and an `isinstance` branch, all in one file.
 
 Use this pattern when:
 - The tool to call genuinely depends on natural-language input.
-- The set of candidate tools is small (a handful, not dozens — Union grows the prompt).
+- The set of candidate tools is small (a handful, not dozens, since a Union grows the prompt).
 - You want the LLM's reasoning for the choice to be inspectable (extend the output schema with a `reasoning: str` field).
 
 A complete, runnable version of this pattern lives in [`atomic-examples/orchestration-agent`](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/orchestration-agent). The [Orchestration guide](orchestration.md) covers tool-selection, multi-agent pipelines, dynamic routing, and parallel execution in more depth.
@@ -127,7 +127,7 @@ A complete, runnable version of this pattern lives in [`atomic-examples/orchestr
 | Is the next tool always the same? | ✅ | |
 | Does the choice depend on free-form user input? | | ✅ |
 | Latency budget tight? | ✅ | (extra LLM round-trip) |
-| Want full debuggability? | ✅ | (still good — choice is in the schema) |
+| Want full debuggability? | ✅ | (still good: choice is in the schema) |
 | Tool is required for correctness? | ✅ | |
 | Tool set growing past ~5–7? | (still works) | (consider hierarchical routing instead) |
 
@@ -135,7 +135,7 @@ When in doubt, start with Pattern 1. Add a choice agent only when you actually h
 
 ## The Atomic Forge: where tools live
 
-Tools themselves are distributed via the **Atomic Forge** — a registry of standalone, modular tool packages that you download into your project. The Forge approach gives you:
+Tools themselves are distributed via the **Atomic Forge**, a registry of standalone, modular tool packages that you download into your project. The Forge approach gives you:
 
 1. **Full Control**: You own the tool's source. Modify behavior locally without forking the framework.
 2. **Dependency Management**: Tools live in your codebase, so their dependencies are yours to pin.
@@ -151,7 +151,7 @@ The Atomic Forge ships with several pre-built tools:
 - **Datacircle**: Datacircle's GTM API rankings and prices (email finders, LinkedIn profiles, company data, SERP and more), each plan with Datacircle's score out of 100 (no key required)
 - **DateTime**: Timezone-aware now / parse / convert / shift / diff (no key required)
 - **deed.page Publisher**: Publish HTML pages to a public URL via the deed.page API (no key required)
-- **Fía Signals**: Crypto market intelligence — market regime, trading signals, DeFi yields, gas prices, Solana trending tokens, and wallet risk scoring
+- **Fía Signals**: Crypto market intelligence: market regime, trading signals, DeFi yields, gas prices, Solana trending tokens, and wallet risk scoring
 - **Firecrawl Search**: Web and news search via the Firecrawl API, with optional page content as Markdown
 - **FXMacroData**: Macroeconomic releases with official announcement times, release calendars, FX rates, and COT positioning (USD data needs no key)
 - **Hacker News Search**: Search HN stories, comments, Show HN, Ask HN, polls (free Algolia API)
@@ -218,7 +218,7 @@ result = calculator.run(CalculatorToolInputSchema(expression="2 + 2"))
 print(f"Result: {result.result}")  # Result: 4.00000000000000
 ```
 
-This is Pattern 1 in its simplest form: you call `.run()` directly, no agent involved. The tool is reusable in any Python context — agent, script, test, web handler.
+This is Pattern 1 in its simplest form: you call `.run()` directly, no agent involved. The tool is reusable in any Python context: agent, script, test, web handler.
 
 ## Creating custom tools
 
@@ -279,10 +279,10 @@ class MyTool(BaseTool[MyToolInputSchema, MyToolOutputSchema]):
 ### Best practices
 
 - **Single responsibility**: Each tool should do one thing well.
-- **Clear interfaces**: Use explicit input/output schemas with `Field(..., description=...)` — those descriptions become the LLM's prompt when the tool is reached via Pattern 2.
+- **Clear interfaces**: Use explicit input/output schemas with `Field(..., description=...)`. Those descriptions become the LLM's prompt when the tool is reached via Pattern 2.
 - **Error handling**: Validate inputs and return structured errors via the output schema rather than raising opaquely.
 - **Documentation**: Include clear usage examples and runtime requirements.
-- **Tests**: Tools are pure Python — test them like any other function, no agent needed.
+- **Tests**: Tools are pure Python. Test them like any other function, no agent needed.
 - **Dependencies**: Manually maintain `requirements.txt` with only runtime dependencies.
 
 ### Tool requirements
