@@ -44,7 +44,7 @@ brings the OpenInference packages, so the Phoenix auto path works without the `p
 
 ## Docs
 `sphinx`, `sphinx-rtd-theme`, `myst-parser`, `sphinx-copybutton`, `sphinx-design`,
-`sphinx-autobuild`, `sphinxcontrib-mermaid`, `pdoc3`, `beautifulsoup4`, `markdownify`.
+`sphinx-autobuild`, `sphinxcontrib-mermaid`, `beautifulsoup4`, `markdownify`.
 
 ## Console script
 `atomic = atomic_assembler.main:main` (from `[project.scripts]`).
