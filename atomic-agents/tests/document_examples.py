@@ -11,10 +11,17 @@ import openai
 REPOSITORY = Path(__file__).resolve().parents[2]
 
 
-def python_blocks(document: Path) -> list[str]:
+def python_blocks(document: Path, section: str | None = None) -> list[str]:
     """Return each Python block, padded so an error names the line in the document itself."""
+    blocks = []
+    current_section = None
     tokens = MarkdownIt().parse(document.read_text(encoding="utf-8"))
-    return ["\n" * (token.map[0] + 1) + token.content for token in tokens if token.type == "fence" and token.info == "python"]
+    for position, token in enumerate(tokens):
+        if token.type == "heading_open" and token.tag == "h2":
+            current_section = tokens[position + 1].content
+        if token.type == "fence" and token.info == "python" and section in (None, current_section):
+            blocks.append("\n" * (token.map[0] + 1) + token.content)
+    return blocks
 
 
 def run_as_one_file(blocks: list[str], document: Path) -> dict[str, Any]:
@@ -39,19 +46,31 @@ def value_that_fits(schema: dict[str, Any]) -> Any:
 
 
 def answer_in_the_requested_schema(request: httpx.Request) -> httpx.Response:
-    function = json.loads(request.content)["tools"][0]["function"]
-    call = {"name": function["name"], "arguments": json.dumps(value_that_fits(function["parameters"]))}
-    message = {
-        "role": "assistant",
-        "content": None,
-        "tool_calls": [{"id": "call-1", "type": "function", "function": call}],
-    }
-    completion = {"id": "completion", "object": "chat.completion", "created": 0, "model": "m"}
-    completion["choices"] = [{"index": 0, "message": message, "finish_reason": "tool_calls"}]
-    return httpx.Response(200, json=completion)
+    body = json.loads(request.content)
+    function = body["tools"][0]["function"]
+    return tool_call_response(function["name"], value_that_fits(function["parameters"]), stream=body.get("stream", False))
+
+
+def tool_call_response(name: str, arguments: dict[str, Any], stream: bool = False) -> httpx.Response:
+    call = {"index": 0, "id": "call-1", "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
+    message = {"role": "assistant", "content": None, "tool_calls": [call]}
+    choice = {"index": 0, "delta" if stream else "message": message, "finish_reason": "tool_calls"}
+    completion = {"id": "completion", "created": 0, "model": "m", "choices": [choice]}
+    if stream:
+        chunk = json.dumps(completion | {"object": "chat.completion.chunk"})
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=f"data: {chunk}\n\ndata: [DONE]\n\n")
+    return httpx.Response(200, json=completion | {"object": "chat.completion"})
 
 
 class OfflineOpenAI(openai.OpenAI):
     def __init__(self):
         transport = httpx.MockTransport(answer_in_the_requested_schema)
         super().__init__(api_key="not-used", http_client=httpx.Client(transport=transport))
+
+
+class OfflineAsyncOpenAI(openai.AsyncOpenAI):
+    answer = staticmethod(answer_in_the_requested_schema)
+
+    def __init__(self, **_):
+        transport = httpx.MockTransport(self.answer)
+        super().__init__(api_key="not-used", http_client=httpx.AsyncClient(transport=transport))
