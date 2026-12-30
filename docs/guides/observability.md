@@ -132,6 +132,15 @@ export OTEL_EXPORTER_OTLP_ENDPOINT=https://cloud.langfuse.com/api/public/otel
 export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic%20<base64 of public_key:secret_key>"
 ```
 
+**LangWatch** (untested against a live account): LangWatch takes OTLP over HTTP only (protobuf or JSON, no gRPC) and
+reads the `gen_ai.*` attributes for the model and the token counts. See
+[LangWatch's OpenTelemetry guide](https://langwatch.ai/docs/integration/opentelemetry/guide).
+
+```bash
+export OTEL_EXPORTER_OTLP_ENDPOINT=https://app.langwatch.ai/api/otel
+export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer%20<api key>"
+```
+
 **PostHog** (untested): PostHog AI Observability ingests OTLP over HTTP only (protobuf or JSON, no gRPC). Use the
 `TRACES` variables, because the generic endpoint variable appends `/v1/traces` and gets a 404. Use your project's client
 API host in the URL, see [PostHog's OpenTelemetry page](https://posthog.com/docs/ai-observability/installation/opentelemetry).
