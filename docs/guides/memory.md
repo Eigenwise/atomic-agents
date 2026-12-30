@@ -1160,7 +1160,7 @@ def test_conversation_continuity(agent_with_history):
     agent_with_history.run(Input(text="My name is Bob"))
     response = agent_with_history.run(Input(text="What's my name?"))
 
-    assert "Bob" in response.response
+    assert "Bob" in response.reply
 
 def test_history_persistence(agent_with_history):
     """Test serialization/deserialization."""

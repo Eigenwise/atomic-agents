@@ -34,13 +34,17 @@ WHOLE_PAGE = None
         ("guides/error-handling.md", WHOLE_PAGE),
         ("guides/hooks.md", WHOLE_PAGE),
         ("guides/performance.md", "Token Optimization"),
+        ("guides/performance.md", "Connection Pooling"),
+        ("guides/security.md", "Input Validation"),
         ("api/agents.md", "Schema Hierarchy"),
     ],
 )
+@pytest.mark.filterwarnings("error:Error in .* handler")
 def test_the_examples_run(page, section, monkeypatch):
     chat = itertools.cycle(["Hello", "/exit"])
     monkeypatch.setattr(Console, "input", lambda self, prompt: "openai" if "provider" in prompt else next(chat))
     monkeypatch.setattr(dotenv, "load_dotenv", lambda: None)
+    monkeypatch.setenv("OPENAI_API_KEY", "not-used")
     monkeypatch.setattr(openai, "OpenAI", OfflineOpenAI)
     monkeypatch.setattr(openai, "AsyncOpenAI", OfflineAsyncOpenAI)
     blocks = python_blocks(DOCS / page, section)

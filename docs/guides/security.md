@@ -195,9 +195,7 @@ class InputSanitizer:
 Guard against prompt injection attacks:
 
 ```python
-from typing import List
-from pydantic import Field
-from atomic_agents import BaseIOSchema
+from atomic_agents import AgentConfig, AtomicAgent, BasicChatOutputSchema
 from atomic_agents.context import SystemPromptGenerator
 
 

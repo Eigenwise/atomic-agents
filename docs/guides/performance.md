@@ -370,9 +370,12 @@ def create_adaptive_agent(client, message: str) -> AtomicAgent:
 Reuse connections for better performance:
 
 ```python
+import os
+
 import httpx
 import instructor
 from openai import AsyncOpenAI
+from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
 
 
 class ConnectionPool:
@@ -405,7 +408,7 @@ class ConnectionPool:
 
 # Usage
 pool = ConnectionPool(max_connections=50)
-openai_client = pool.create_openai_client(api_key)
+openai_client = pool.create_openai_client(os.environ["OPENAI_API_KEY"])
 client = instructor.from_openai(openai_client)
 
 # Create multiple agents sharing the connection pool

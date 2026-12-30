@@ -238,6 +238,7 @@ The agent supports streaming responses for more interactive experiences:
 
 ```python
 async def chat():
+    # The async methods need an agent with an async client: instructor.from_openai(AsyncOpenAI())
     async for partial_response in agent.run_async_stream(user_input):
         # Handle each chunk of the response
         print(partial_response.chat_message)
