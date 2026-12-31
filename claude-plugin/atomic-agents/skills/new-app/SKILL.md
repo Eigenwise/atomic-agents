@@ -87,12 +87,7 @@ from atomic_agents.context import ChatHistory, SystemPromptGenerator
 from instructor import Mode
 ```
 
-The mode goes on the Instructor factory. Leave `AgentConfig.mode` out, it follows the client. Per provider:
-
-- **OpenAI / Ollama / OpenRouter**: `mode=Mode.JSON_SCHEMA`.
-- **Anthropic**: `mode=Mode.JSON_SCHEMA`, and `max_tokens` in `model_api_parameters`.
-- **Groq / MiniMax**: `mode=Mode.JSON`.
-- **Gemini**: `mode=Mode.JSON`, and `assistant_role="model"` on `AgentConfig`.
+The mode goes on the Instructor factory. Leave `AgentConfig.mode` out, it follows the client. Which mode, and what else the provider needs, stands in the provider matrix of `framework/references/providers.md`.
 
 ### `README.md`
 
@@ -137,7 +132,7 @@ Then add to it:
 - Test: `uv run pytest`
 ```
 
-The provider-specific line is the provider's line from `main.py` above, for example: "`mode=Mode.JSON_SCHEMA` on the Instructor factory, and `max_tokens` in `model_api_parameters`."
+The provider-specific line says which mode `main.py` puts on the Instructor factory, and what else the matrix says the provider needs, such as `max_tokens` in `model_api_parameters` for Anthropic.
 
 ## Phase 4 — Install and smoke-test
 

@@ -33,7 +33,8 @@ Diagnostic workflow for the "it's broken" moment. Most atomic-agents failures ar
 | Anthropic 400: `tool_choice` type `tool` and `any` are not supported for this model | Claude Opus and Sonnet 5.6 refuse a forced tool call | Create the client with `mode=Mode.JSON_SCHEMA` |
 | Anthropic error mentioning `max_tokens` is required | Anthropic requires it per request | `model_api_parameters={"max_tokens": 4096}` on `AgentConfig` |
 | Gemini error about invalid role / role ordering | Gemini names the assistant role `model` | `assistant_role="model"` on `AgentConfig`; use `instructor.from_genai(...)` with `mode=Mode.JSON` |
-| Empty output, `None` fields, or JSON-parse noise on Groq / Ollama / MiniMax | The model doesn't take tool calls well | Create the client with `mode=Mode.JSON` and leave `AgentConfig.mode` out, it follows the client |
+| Empty output, `None` fields, or JSON-parse noise on Groq / Ollama / MiniMax | The model doesn't take tool calls well | Create the client with the mode the provider matrix gives and leave `AgentConfig.mode` out, it follows the client |
+| Another refusal about a mode, a parameter or a field in the schema | The model doesn't take it | Look the message up under [When a model refuses](../framework/references/providers.md#when-a-model-refuses) |
 | Works on OpenAI, breaks on another provider with no code change | Provider quirks live in `AgentConfig`, not the agent | Check the per-provider matrix in [framework/references/providers.md](../framework/references/providers.md) |
 
 ### Wrong or degraded behavior (no exception)

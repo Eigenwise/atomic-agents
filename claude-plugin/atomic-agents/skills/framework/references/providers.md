@@ -14,7 +14,7 @@ Model IDs in this file are illustrative. Provider model names change often — c
 - OpenRouter
 - MiniMax
 - Picking a model
-- `model_api_parameters` per provider
+- What to know
 - When a model refuses
 - Installation
 
@@ -54,12 +54,7 @@ api_params = {"max_completion_tokens": 2048}
 
 Without `mode=` the factory asks with a tool call (`Mode.TOOLS`). `gpt-6.2-sol` refuses that, and `gpt-5.6-terra` takes it only with `"reasoning_effort": "none"`. An agent that leaves `model` out gets that setting along with the default model.
 
-To set how much the model reasons, add `"reasoning_effort": "low"`. To keep the reasoning across tool turns, or to use OpenAI's own tools, use the Responses API, where the setting has another name:
-
-```python
-client = instructor.from_openai(OpenAI(api_key=os.environ["OPENAI_API_KEY"]), mode=Mode.RESPONSES_TOOLS)
-api_params = {"reasoning": {"effort": "low"}}
-```
+To set how much the model reasons, or to use OpenAI's Responses API, see [Reasoning](#reasoning).
 
 ## Anthropic
 
@@ -87,7 +82,7 @@ model = "openai/gpt-oss-120b"
 api_params = {"max_tokens": 2048}
 ```
 
-Groq doesn't support tool calls for all models, and its structured outputs don't stream. `Mode.JSON` does both.
+Groq doesn't support tool calls for all models. For `Mode.JSON` or its structured outputs, see [Streaming at Groq](#streaming-at-groq).
 
 ## Ollama (local)
 
@@ -122,7 +117,7 @@ api_params = {}
 # In AgentConfig: assistant_role="model"
 ```
 
-Gemini is the only provider where `assistant_role` must be `"model"`. Forgetting this causes silent role confusion in multi-turn chats.
+Gemini is the only provider where `assistant_role` must be `"model"`. Without it a run raises `Unsupported role: assistant` as soon as the history holds an answer.
 
 ## OpenRouter
 
@@ -165,17 +160,86 @@ api_params = {"max_tokens": 2048}
 
 The framework is indifferent to provider choice: schemas and hooks behave the same. Swap `model` and the provider wiring, leave the rest alone.
 
-## `model_api_parameters` per provider
+## What to know
 
-Common keys:
+`model_api_parameters` goes to the provider as it is, and the provider raises when it doesn't take a key.
 
-- `max_tokens`: Anthropic requires it. OpenAI's reasoning models refuse it on Chat Completions: use `max_completion_tokens` there.
-- `temperature`: not on Claude Opus and Sonnet 5.6. `gpt-5.6-terra` takes it only together with `"reasoning_effort": "none"`.
-- `top_p`: most providers.
-- `reasoning_effort`: OpenAI reasoning models only. `gpt-6.2-sol` doesn't take `"none"`.
-- `frequency_penalty`, `presence_penalty`: OpenAI/OpenRouter.
+<!-- shared: docs/guides/models-and-modes.md#What to know -->
+### A free dictionary in your schema
 
-Unknown keys are forwarded verbatim; the provider raises if it dislikes them.
+A field like `dict[str, str]` has no fixed keys, and providers handle that badly:
+
+- **OpenAI** with `JSON_SCHEMA`: Instructor raises a `ValueError` before anything is sent. Set
+  `model_api_parameters={"strict": False}` (tried on `gpt-6.2-sol`). `RESPONSES_TOOLS` refuses the field even with that.
+- **Claude** with `JSON_SCHEMA`: you get no error, and the dictionary comes back empty. `strict: False` changes nothing.
+- **Gemini**, Google's SDK: the request is refused.
+
+A list of pairs works in all of these:
+
+```python
+from atomic_agents import BaseIOSchema
+
+
+class Label(BaseIOSchema):
+    """One label."""
+
+    name: str
+    value: str
+
+
+class LabelledAnswer(BaseIOSchema):
+    """An answer with its labels."""
+
+    answer: str
+    labels: list[Label]
+```
+
+The same goes for an MCP tool that takes a free-form object. On OpenAI it fails in `JSON_SCHEMA` and `RESPONSES_TOOLS`, and
+works in `Mode.JSON`.
+
+`JSON_SCHEMA` on OpenAI also makes every optional field required. The model can still answer `null`.
+
+### URL fields
+
+OpenAI's strict mode refuses a `HttpUrl` field, because it doesn't take the `uri` format. Set
+`model_api_parameters={"strict": False}` (tried on `gpt-5.6-terra` and `gpt-6.2-sol`, December 2026), or type the field as
+`str`.
+
+### `max_tokens` and `max_completion_tokens`
+
+Claude requires `max_tokens`. `gpt-5.6-terra` and `gpt-6.2-sol` refuse it on Chat Completions and want
+`max_completion_tokens`. Both go in `AgentConfig(model_api_parameters=...)`.
+
+### `temperature`
+
+`gpt-5.6-terra` only takes a `temperature` together with `"reasoning_effort": "none"`, in `JSON_SCHEMA` too (tried December
+2026).
+
+### Streaming at Groq
+
+Groq's structured outputs don't stream. Use `Mode.JSON` for `run_stream()`, and `JSON_SCHEMA` only without streaming.
+
+### Reasoning
+
+You can leave it alone. To set how much an OpenAI model reasons with `JSON_SCHEMA`, pass
+`{"reasoning_effort": "low"}`. `gpt-6.2-sol` doesn't take `"none"`.
+
+To keep reasoning across tool turns, or to use OpenAI's own tools, use OpenAI's Responses API. The setting has another name
+there, and a free dictionary doesn't work:
+
+```python
+import instructor
+import openai
+from atomic_agents import AgentConfig
+
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.RESPONSES_TOOLS)
+config = AgentConfig(client=client, model="gpt-6.2-sol", model_api_parameters={"reasoning": {"effort": "low"}})
+```
+
+### Token counts
+
+`get_context_token_count()` works in every mode. It's an estimate, so don't expect the number your provider bills.
+<!-- /shared -->
 
 ## When a model refuses
 

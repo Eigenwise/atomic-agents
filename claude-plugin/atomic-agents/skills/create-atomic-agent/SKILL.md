@@ -72,7 +72,7 @@ client = instructor.from_genai(genai.Client(api_key=os.environ["GEMINI_API_KEY"]
 model = "gemini-3.5-flash-lite"
 api_params = {}
 
-# Groq / MiniMax: mode=Mode.JSON on the factory. Ollama / OpenRouter: mode=Mode.JSON_SCHEMA
+# Groq, Ollama, OpenRouter, MiniMax: see providers.md
 ```
 
 ### Build the agent
@@ -111,7 +111,7 @@ agent = AtomicAgent[MyInput, MyOutput](
 ### Provider-specific knobs (most common gotchas)
 
 - **Anthropic** without `max_tokens` in `model_api_parameters` → API rejects every call.
-- **Gemini** without `assistant_role="model"` → role mismatch on every turn.
+- **Gemini** without `assistant_role="model"` → `Unsupported role: assistant` as soon as the history holds an answer.
 - **The mode** goes on the Instructor factory. `AgentConfig.mode` follows the client, leave it out. Without `mode=` the factory asks with a tool call, which the newest OpenAI and Claude models refuse.
 - **OpenAI** takes `max_completion_tokens`, not `max_tokens`. To set how much the model reasons, pass `"reasoning_effort": "low"`.
 

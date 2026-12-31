@@ -1,5 +1,6 @@
 """Run the Python in the plugin's skills the way an assistant pastes it into a project."""
 
+import ast
 import asyncio
 import inspect
 import re
@@ -96,3 +97,26 @@ def test_every_repository_path_the_plugin_names_exists():
     }
 
     assert not sorted((document, path) for document, path in named if not (REPOSITORY / path).exists())
+
+
+def modes_in_the_code(document) -> set[tuple[str, str]]:
+    """Each Instructor factory called with a mode, as in ("from_genai", "JSON")."""
+    calls = [
+        node
+        for block in python_blocks(document)
+        for node in ast.walk(ast.parse(block))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr.startswith("from_")
+    ]
+    return {(call.func.attr, option.value.attr) for call in calls for option in call.keywords if option.arg == "mode"}
+
+
+def modes_in_the_guide() -> set[tuple[str, str]]:
+    guide = REPOSITORY / "docs" / "guides" / "models-and-modes.md"
+    rows = re.findall(r"^\|[^|]+\|([^|]+)\| `(from_\w+)\(", guide.read_text(encoding="utf-8"), re.MULTILINE)
+    in_the_table = {(factory, mode) for modes, factory in rows for mode in re.findall(r"`(\w+)`", modes)}
+    return in_the_table | modes_in_the_code(guide)
+
+
+@pytest.mark.parametrize("document", DOCUMENTS, ids=name_in_plugin)
+def test_each_client_uses_a_mode_the_guide_gives(document):
+    assert modes_in_the_code(document) <= modes_in_the_guide(), "Bring this page in line with docs/guides/models-and-modes.md"

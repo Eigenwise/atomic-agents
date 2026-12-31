@@ -85,10 +85,8 @@ The async calls need an async client, a sync one raises:
 import instructor, openai
 from atomic_agents import AgentConfig, AtomicAgent
 
-async_client = instructor.from_openai(openai.AsyncOpenAI())
-async_agent = AtomicAgent[MyInput, MyOutput](
-    config=AgentConfig(client=async_client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"})
-)
+async_client = instructor.from_openai(openai.AsyncOpenAI(), mode=instructor.Mode.JSON_SCHEMA)
+async_agent = AtomicAgent[MyInput, MyOutput](config=AgentConfig(client=async_client, model="gpt-5.6-terra"))
 
 # Async single-shot
 out = await async_agent.run_async(MyInput(...))
