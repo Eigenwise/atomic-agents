@@ -14,6 +14,8 @@ from atomic_agents.context.system_prompt_generator import (
 )
 from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base._checked_input import checked_input, counts_as_no_input
+from atomic_agents.base._caller_warning import warn_caller
+from atomic_agents.base._checked_config import CheckedConfig
 from atomic_agents.base._schema_types import resolve_schema_types, schema_property
 from atomic_agents.utils.token_counter import get_token_counter, TokenCountResult
 import json
@@ -122,7 +124,9 @@ class BasicChatOutputSchema(BaseIOSchema):
     )
 
 
-class AgentConfig(BaseModel):
+class AgentConfig(CheckedConfig):
+    _provider_settings_option = "model_api_parameters"
+
     client: _InstructorClient = Field(..., description="Client for interacting with the language model.")
     name: Optional[str] = Field(
         default=None,
@@ -182,6 +186,16 @@ class AgentConfig(BaseModel):
             "Uses LiteLLM's provider-agnostic token counter — works with any supported model."
         ),
     )
+
+    def model_post_init(self, context: Any) -> None:
+        # Not a model validator: Pydantic runs those again when a config sits inside another model.
+        super().model_post_init(context)
+        if "model" not in self.model_fields_set and self.model == _DEFAULT_MODEL:
+            warn_caller(
+                f"{type(self).__name__} got no model, so {_DEFAULT_MODEL} is used. In 3.0 you have to name one. "
+                f"To keep this one, write model='{_DEFAULT_MODEL}', and with an OpenAI client made without mode= also "
+                "model_api_parameters={'reasoning_effort': 'none'}."
+            )
 
 
 class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
@@ -1063,3 +1077,4 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
 
 def _agent_schemas(agent: object) -> tuple[Type[Any], Type[Any]]:
     return resolve_schema_types(agent, AtomicAgent) or (BasicChatInputSchema, BasicChatOutputSchema)
+

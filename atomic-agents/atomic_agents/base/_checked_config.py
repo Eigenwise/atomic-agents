@@ -1,0 +1,87 @@
+"""The base of every config, which says so when it gets an option it doesn't know."""
+
+from collections import Counter
+from collections.abc import Mapping
+from difflib import get_close_matches
+from typing import ClassVar
+
+from pydantic import AliasChoices, AliasPath, BaseModel, model_validator
+
+from atomic_agents.base._caller_warning import warn_caller
+
+_PROVIDER_SETTINGS = frozenset(
+    {
+        "frequency_penalty",
+        "max_completion_tokens",
+        "max_output_tokens",
+        "max_retries",
+        "max_tokens",
+        "presence_penalty",
+        "reasoning",
+        "reasoning_effort",
+        "seed",
+        "stop",
+        "stop_sequences",
+        "strict",
+        "temperature",
+        "thinking",
+        "timeout",
+        "top_k",
+        "top_p",
+    }
+)
+
+
+class CheckedConfig(BaseModel):
+    """
+    A config that warns about an option it doesn't know, and ignores it as before.
+
+    A subclass that sets `extra` in its `model_config` has said what happens to such an option, so it gets no warning.
+    A config that hands settings on to a provider names the option that takes them in `_provider_settings_option`.
+    """
+
+    _provider_settings_option: ClassVar[str | None] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _warn_about_unknown_options(cls, data: object) -> object:
+        if isinstance(data, Mapping) and cls.model_config.get("extra") is None:
+            known = _option_names(cls)
+            for name, value in data.items():
+                if name not in known:
+                    advice = _advice(str(name), value, known, cls._provider_settings_option)
+                    warn_caller(
+                        f"{cls.__name__} has no option '{name}', so it's ignored.{advice} This becomes an error in 3.0."
+                    )
+        return data
+
+
+def _option_names(config: type[BaseModel]) -> set[str]:
+    """Every name Pydantic can read an option of this config from."""
+    names = set(config.model_fields)
+    for field in config.model_fields.values():
+        alias = field.validation_alias
+        for choice in alias.choices if isinstance(alias, AliasChoices) else [alias]:
+            if isinstance(choice, AliasPath):
+                names.add(str(choice.path[0]))
+            elif choice is not None:
+                names.add(choice)
+    return names
+
+
+def _advice(unknown: str, value: object, options: set[str], provider_settings_option: str | None) -> str:
+    candidates = options | _PROVIDER_SETTINGS if provider_settings_option else options
+    meant = _closest(unknown, sorted(candidates))
+    if meant is None:
+        return ""
+    advice = f" Did you mean '{meant}'?" if meant != unknown else ""
+    if meant not in options:
+        written_right = {meant: value}
+        advice += f" Pass {provider_settings_option}={written_right!r} instead."
+    return advice
+
+
+def _closest(unknown: str, candidates: list[str]) -> str | None:
+    # difflib rates "modle" closer to "mode" than to "model", so swapped letters are tried first.
+    swapped = [candidate for candidate in candidates if Counter(candidate) == Counter(unknown)]
+    return next(iter(swapped or get_close_matches(unknown, candidates, n=1)), None)
