@@ -16,7 +16,7 @@ from atomic_agents.context.system_prompt_generator import (
 from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base._caller_warning import warn_caller
 from atomic_agents.base._checked_config import CheckedConfig
-from atomic_agents.base._checked_input import checked_input, counts_as_no_input
+from atomic_agents.base._checked_input import checked_agent_input, counts_as_no_input
 from atomic_agents.base._schema_types import resolve_schema_types, schema_property
 from atomic_agents.utils.token_counter import get_token_counter, TokenCountResult
 import json
@@ -774,7 +774,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """Add the input to the history as a new turn and return that turn's id, or None when there is no input."""
         if counts_as_no_input(user_input):
             return None
-        checked = checked_input(user_input, self.input_schema)
+        checked = checked_agent_input(user_input, self.input_schema)
         self.history.initialize_turn()
         self.current_user_input = checked
         self.history.add_message("user", checked)

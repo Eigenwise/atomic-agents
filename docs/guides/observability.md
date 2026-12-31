@@ -460,8 +460,8 @@ A truncated value gets a companion attribute with the original size, for example
 Hiding wins over truncation, and a hidden payload is never serialized in the first place.
 
 A dict you pass to an agent or a decision is recorded as its input schema shows it, so a `SecretStr` field stays
-masked. A dict that doesn't fit the schema isn't recorded, but Pydantic's error message can quote it. `hide_inputs`
-covers that message too.
+masked. A dict that doesn't fit the schema isn't recorded. An agent then runs on with an empty input and a warning. A
+decision raises Pydantic's error, and its message can quote the dict. `hide_inputs` covers that message too.
 
 Covered by hiding and truncation: `atomic_agents.input`, `atomic_agents.output`, `input.value`, `output.value`,
 `gen_ai.tool.call.arguments`, `gen_ai.tool.call.result` and `atomic_agents.llm.last_validation_error`. `tool.parameters`

@@ -222,12 +222,13 @@ agent.run(BasicChatInputSchema(chat_message="Where is my parcel?"))
 agent.run({"chat_message": "Where is my parcel?"})
 ```
 
-The dict is checked against the schema first. When it doesn't fit you get Pydantic's `ValidationError` with a note on what to pass, and nothing is sent. A string or anything else raises a `TypeError`.
+The dict is checked against the schema first. One that doesn't fit an `AtomicDecision` raises Pydantic's `ValidationError`, and anything else, like a string, raises a `TypeError`. Nothing is sent then.
 
 Pydantic ignores a key it doesn't know, so a typo in the name of a field with a default goes unnoticed. Set `model_config = ConfigDict(extra="forbid")` on your schema to get an error instead.
 
-Two things still run and give a `FutureWarning`. In 3.0 they become errors:
+Three things still run and give a `FutureWarning`. In 3.0 they become errors:
 
+- A dict that doesn't fit the input schema of an agent. The model gets an empty input, `{}`, so it answers without your text. The warning names the fields that don't fit.
 - An instance of another schema than the declared one.
 - Something empty that isn't a schema, like `""` or `{}`. An agent runs without new input then, so leave the input out instead.
 

@@ -4,7 +4,7 @@ import copy
 import json
 import logging
 import traceback
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 
 from instructor.core.exceptions import InstructorError
 
@@ -79,10 +79,10 @@ def _set_input_safely(span: Span, value: object, primary: str = ATTR_INPUT) -> N
 
 def _set_run_input_safely(span: Span, runner: AtomicAgent | AtomicDecision, user_input: object) -> None:
     """Record a dict as its schema shows it: only the schema knows which fields are secret."""
-    if isinstance(user_input, dict) and user_input and span.is_recording():
+    if isinstance(user_input, Mapping) and user_input and span.is_recording():
         try:
             # A validator of the schema may change the dict, and the run still has to get what the caller gave.
-            user_input = checked_input(copy.deepcopy(user_input), runner.input_schema)
+            user_input = checked_input(copy.deepcopy(dict(user_input)), runner.input_schema)
         except Exception as error:
             logger.debug("Left a dict that doesn't fit out of the trace: %s", type(error).__name__)
             return

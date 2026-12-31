@@ -1,6 +1,7 @@
 """A dict as input is recorded the way its schema shows it, so a secret field stays hidden."""
 
 import asyncio
+from collections import UserDict
 import json
 
 import instructor
@@ -98,6 +99,13 @@ def test_a_dict_is_recorded_as_its_schema_shows_it(exporter, call, method) -> No
     assert "private-" not in span.to_json()
 
 
+def test_another_mapping_is_recorded_as_its_schema_shows_it_too(exporter) -> None:
+    run_agent("run", UserDict({"user_name": "ada", "password": PASSWORD}))
+
+    (span,) = exporter.get_finished_spans()
+    assert PASSWORD not in span.to_json()
+
+
 def test_recording_a_dict_leaves_it_as_the_caller_gave_it(exporter) -> None:
     client = instructor_client(instructor.Mode.TOOLS, [ScriptedResponse()])
     order = {"order_id": 7}
@@ -123,10 +131,20 @@ def test_an_empty_dict_is_recorded_without_the_defaults_the_model_never_got(expo
     assert json.loads(span.attributes["atomic_agents.input"]) == {}
 
 
-@pytest.mark.parametrize(("call", "method"), CALLS)
-def test_a_dict_that_does_not_fit_marks_the_span_failed_without_an_input(exporter, call, method) -> None:
+@pytest.mark.parametrize("method", AGENT_METHODS)
+def test_a_dict_that_does_not_fit_an_agent_is_left_out_of_its_span(exporter, method) -> None:
+    with pytest.warns(FutureWarning, match="user_name: missing"):
+        run_agent(method, {"password": PASSWORD})
+
+    (span,) = exporter.get_finished_spans()
+    assert "atomic_agents.input" not in span.attributes
+    assert PASSWORD not in span.to_json()
+
+
+@pytest.mark.parametrize("method", DECISION_METHODS)
+def test_a_dict_that_does_not_fit_a_decision_marks_the_span_failed_without_an_input(exporter, method) -> None:
     with pytest.raises(ValidationError):
-        call(method, {"password": PASSWORD})
+        run_decision(method, {"password": PASSWORD})
 
     (span,) = exporter.get_finished_spans()
     assert span.status.status_code is StatusCode.ERROR
