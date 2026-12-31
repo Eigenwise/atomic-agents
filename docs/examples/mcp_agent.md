@@ -440,8 +440,6 @@ class MCPConfig:
     openai_api_key: str = os.getenv("OPENAI_API_KEY")
 ```
 
-`main_sse.py` and `main_stdio_async.py` default to `gpt-5.1` instead.
-
 For STDIO transport, additional options are available:
 ```python
 @dataclass
