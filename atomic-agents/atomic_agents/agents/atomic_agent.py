@@ -3,7 +3,7 @@ import instructor
 from instructor import Mode, Provider
 from instructor.processing.multimodal import Image, Audio, PDF
 from pydantic import Field
-from typing import Optional, Type, Generator, AsyncGenerator, Dict, List, Callable, Self, Union, Any
+from typing import Annotated, Optional, Type, Generator, AsyncGenerator, Dict, List, Callable, Self, Union, Any
 import logging
 from atomic_agents.agents._wrong_client import WrongClientError
 from atomic_agents.context.chat_history import ChatHistory
@@ -17,6 +17,7 @@ from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base._caller_warning import warn_caller
 from atomic_agents.base._checked_config import CheckedConfig
 from atomic_agents.base._checked_input import checked_input, counts_as_no_input
+from atomic_agents.base._instructor_client import client_of_type, how_to_wrap_for_an_agent
 from atomic_agents.base._schema_types import resolve_schema_types, schema_property
 from atomic_agents.utils.token_counter import get_token_counter, TokenCountResult
 import json
@@ -128,7 +129,9 @@ class BasicChatOutputSchema(BaseIOSchema):
 class AgentConfig(CheckedConfig):
     _provider_settings_option = "model_api_parameters"
 
-    client: _InstructorClient = Field(..., description="Client for interacting with the language model.")
+    client: Annotated[_InstructorClient, client_of_type(instructor.Instructor, or_else=how_to_wrap_for_an_agent)] = Field(
+        ..., description="Client for interacting with the language model."
+    )
     name: Optional[str] = Field(
         default=None,
         description=(

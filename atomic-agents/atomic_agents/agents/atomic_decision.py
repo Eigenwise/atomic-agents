@@ -1,7 +1,7 @@
 """Decisions: a model picks from the answers a schema offers and gives a probability for each."""
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Annotated, Any
 
 from instructor.decisions.client import AsyncDecisionsClient, DecisionsClient
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from atomic_agents.agents._wrong_client import WrongClientError
 from atomic_agents.base._checked_config import CheckedConfig
 from atomic_agents.base._checked_input import checked_input
+from atomic_agents.base._instructor_client import client_of_type, how_to_make_for_a_decision
 from atomic_agents.base._schema_types import resolve_schema_types, schema_property
 from atomic_agents.base.base_io_schema import BaseIOSchema
 
@@ -19,9 +20,10 @@ _YES_PROBABILITY_KEYS = {"noul": "noul", "predicate": "probability"}
 class DecisionConfig(CheckedConfig):
     """Configuration for an AtomicDecision."""
 
-    client: DecisionsClient | AsyncDecisionsClient = Field(
-        ..., description="Instructor client in decisions mode. It carries the model name."
-    )
+    client: Annotated[
+        DecisionsClient | AsyncDecisionsClient,
+        client_of_type(DecisionsClient, AsyncDecisionsClient, or_else=how_to_make_for_a_decision),
+    ] = Field(..., description="Instructor client in decisions mode. It carries the model name.")
     name: str | None = Field(default=None, description="Stable name for this decision in logs and traces.")
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
