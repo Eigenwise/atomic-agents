@@ -3,6 +3,7 @@ import warnings
 
 import instructor
 import openai
+import pydantic
 from pydantic import AliasChoices, AliasPath, BaseModel, ConfigDict, Field, model_validator
 import pytest
 
@@ -59,10 +60,9 @@ def test_misspelled_agent_option_names_the_one_it_looks_like(client, written, lo
 def test_provider_setting_points_at_model_api_parameters(client, setting, value):
     messages = messages_from(lambda: AgentConfig(client=client, model="gpt-6-luna", **{setting: value}))
 
-    written_right = {setting: value}
     assert messages == [
         f"AgentConfig has no option '{setting}', so it's ignored. "
-        f"Pass model_api_parameters={written_right!r} instead. This becomes an error in 3.0."
+        f"Pass model_api_parameters={{'{setting}': ...}} instead. This becomes an error in 3.0."
     ]
 
 
@@ -71,8 +71,15 @@ def test_misspelled_provider_setting_is_named_and_placed(client):
 
     assert messages == [
         "AgentConfig has no option 'temperatur', so it's ignored. Did you mean 'temperature'? "
-        "Pass model_api_parameters={'temperature': 0} instead. This becomes an error in 3.0."
+        "Pass model_api_parameters={'temperature': ...} instead. This becomes an error in 3.0."
     ]
+
+
+def test_value_never_stands_in_the_warning(client):
+    messages = messages_from(lambda: AgentConfig(client=client, model="gpt-6-luna", auth_token="sk-secret"))
+
+    assert len(messages) == 1
+    assert "sk-secret" not in messages[0]
 
 
 def test_name_that_looks_like_nothing_gets_no_guess(client):
@@ -228,6 +235,29 @@ def test_validating_a_config_again_warns_about_nothing(client, model):
         AgentConfig.model_validate(agent_config.model_dump())
         SearchToolConfig.model_validate(tool_config.model_dump())
         Holder(agent=agent_config, tool=tool_config)
+
+    assert messages_from(build) == []
+
+
+class CalculatorToolConfig(BaseToolConfig):
+    """Another tool's config, to choose from."""
+
+    precision: int = 2
+
+
+class ToolSettings(BaseModel):
+    """Settings that take one of two configs."""
+
+    tool: SearchToolConfig | CalculatorToolConfig
+
+
+@pytest.mark.skipif(
+    tuple(map(int, pydantic.VERSION.split(".")[:2])) < (2, 12),
+    reason="Pydantic doesn't tell yet that a config is inside another model",
+)
+def test_config_that_is_chosen_by_its_options_warns_about_nothing():
+    def build():
+        assert ToolSettings(tool={"precision": 3}).tool == CalculatorToolConfig(precision=3)
 
     assert messages_from(build) == []
 

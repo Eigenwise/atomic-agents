@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from difflib import get_close_matches
 from typing import ClassVar
 
-from pydantic import AliasChoices, AliasPath, BaseModel, model_validator
+from pydantic import AliasChoices, AliasPath, BaseModel, ValidationInfo, model_validator
 
 from atomic_agents.base._caller_warning import warn_caller
 
@@ -37,6 +37,7 @@ class CheckedConfig(BaseModel):
     A config that warns about an option it doesn't know, and ignores it as before.
 
     A subclass that sets `extra` in its `model_config` has said what happens to such an option, so it gets no warning.
+    Neither does a config inside another model: with a union Pydantic tries each one, and the options pick which it is.
     A config that hands settings on to a provider names the option that takes them in `_provider_settings_option`.
     """
 
@@ -44,12 +45,13 @@ class CheckedConfig(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _warn_about_unknown_options(cls, data: object) -> object:
-        if isinstance(data, Mapping) and cls.model_config.get("extra") is None:
+    def _warn_about_unknown_options(cls, data: object, info: ValidationInfo) -> object:
+        inside_another_model = info.field_name is not None
+        if isinstance(data, Mapping) and cls.model_config.get("extra") is None and not inside_another_model:
             known = _option_names(cls)
-            for name, value in data.items():
+            for name in data:
                 if name not in known:
-                    advice = _advice(str(name), value, known, cls._provider_settings_option)
+                    advice = _advice(str(name), known, cls._provider_settings_option)
                     warn_caller(
                         f"{cls.__name__} has no option '{name}', so it's ignored.{advice} This becomes an error in 3.0."
                     )
@@ -69,15 +71,14 @@ def _option_names(config: type[BaseModel]) -> set[str]:
     return names
 
 
-def _advice(unknown: str, value: object, options: set[str], provider_settings_option: str | None) -> str:
+def _advice(unknown: str, options: set[str], provider_settings_option: str | None) -> str:
     candidates = options | _PROVIDER_SETTINGS if provider_settings_option else options
     meant = _closest(unknown, sorted(candidates))
     if meant is None:
         return ""
     advice = f" Did you mean '{meant}'?" if meant != unknown else ""
     if meant not in options:
-        written_right = {meant: value}
-        advice += f" Pass {provider_settings_option}={written_right!r} instead."
+        advice += f" Pass {provider_settings_option}={{'{meant}': ...}} instead."
     return advice
 
 
