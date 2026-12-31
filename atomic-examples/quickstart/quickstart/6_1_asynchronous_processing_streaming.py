@@ -8,6 +8,9 @@ from rich.table import Table
 from rich.text import Text
 from atomic_agents import BaseIOSchema, AtomicAgent, AgentConfig, BasicChatInputSchema
 from atomic_agents.context import SystemPromptGenerator
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # API Key setup
 API_KEY = ""

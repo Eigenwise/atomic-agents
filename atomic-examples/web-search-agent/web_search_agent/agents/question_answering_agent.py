@@ -4,6 +4,10 @@ from pydantic import Field, HttpUrl
 from typing import List
 from atomic_agents import BaseIOSchema, AtomicAgent, AgentConfig
 from atomic_agents.context import SystemPromptGenerator
+from dotenv import load_dotenv
+
+
+load_dotenv()
 
 
 class QuestionAnsweringAgentInputSchema(BaseIOSchema):

@@ -5,6 +5,10 @@ from typing import List, Optional
 
 from atomic_agents import AtomicAgent, AgentConfig, BaseIOSchema
 from atomic_agents.context import BaseDynamicContextProvider, SystemPromptGenerator
+from dotenv import load_dotenv
+
+
+load_dotenv()
 
 
 class YtTranscriptProvider(BaseDynamicContextProvider):

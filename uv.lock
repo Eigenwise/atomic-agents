@@ -417,6 +417,7 @@ dependencies = [
     { name = "atomic-agents" },
     { name = "instructor" },
     { name = "openai" },
+    { name = "python-dotenv" },
 ]
 
 [package.metadata]
@@ -424,6 +425,7 @@ requires-dist = [
     { name = "atomic-agents", editable = "." },
     { name = "instructor", specifier = ">=1.18.0,<2" },
     { name = "openai", specifier = ">=2.0.0,<3.0.0" },
+    { name = "python-dotenv", specifier = ">=1.0.1,<2.0.0" },
 ]
 
 [[package]]
@@ -433,12 +435,14 @@ source = { editable = "atomic-examples/basic-pdf-analysis" }
 dependencies = [
     { name = "atomic-agents" },
     { name = "instructor", extra = ["google-genai"] },
+    { name = "python-dotenv" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "atomic-agents", editable = "." },
     { name = "instructor", extras = ["google-genai"], specifier = ">=1.18.0,<2" },
+    { name = "python-dotenv", specifier = ">=1.0.1,<2.0.0" },
 ]
 
 [[package]]
@@ -1293,6 +1297,7 @@ dependencies = [
     { name = "mcp", extra = ["cli"] },
     { name = "openai" },
     { name = "pydantic" },
+    { name = "python-dotenv" },
     { name = "rich" },
 ]
 
@@ -1304,6 +1309,7 @@ requires-dist = [
     { name = "mcp", extras = ["cli"], specifier = ">=1.9.4" },
     { name = "openai", specifier = ">=2.0.0,<3.0.0" },
     { name = "pydantic", specifier = ">=2.10.3,<3.0.0" },
+    { name = "python-dotenv", specifier = ">=1.0.1,<2.0.0" },
     { name = "rich", specifier = ">=13.0.0" },
 ]
 
@@ -1364,6 +1370,7 @@ dependencies = [
     { name = "instructor" },
     { name = "openai" },
     { name = "pydantic" },
+    { name = "python-dotenv" },
     { name = "rich" },
     { name = "uvicorn" },
 ]
@@ -1376,6 +1383,7 @@ requires-dist = [
     { name = "instructor", specifier = ">=1.18.0,<2" },
     { name = "openai", specifier = ">=2.0.0,<3.0.0" },
     { name = "pydantic", specifier = ">=2.10.3,<3.0.0" },
+    { name = "python-dotenv", specifier = ">=1.0.1,<2.0.0" },
     { name = "rich", specifier = ">=13.9.4,<14.0.0" },
     { name = "uvicorn", specifier = ">=0.32.1,<1.0.0" },
 ]
