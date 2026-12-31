@@ -17,10 +17,10 @@ Read before upgrading:
 - The demos at the bottom of `atomic_agent.py` and `chat_history.py` are gone, so running those modules with `python -m` does nothing.
 - `run()` and its three siblings check their input before anything is sent. A dict that fits the input schema reaches the model
   whole now, where the model used to get `{}`. A string or a list raises a `TypeError` that says what to pass, it used to be a
-  `ValidationError` about a message. (#594)
+  `ValidationError` about a message. (#594, #605)
 - A dict that doesn't fit the input schema still runs, and the model still gets `{}`. So does an instance of another schema
   than the declared one, and something empty like `""` or `{}`, which counts as no input. All three give a `FutureWarning` and
-  become errors in 3.0. (#594)
+  become errors in 3.0. (#594, #605)
 - The package tells type checkers that it has types (`py.typed`), so mypy reads them and can report mistakes it couldn't see
   before. (#595)
 - A config warns about an option it doesn't know and names the one it looks like. `AgentConfig(modell=...)` used to run the
