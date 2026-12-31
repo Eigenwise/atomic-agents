@@ -238,8 +238,6 @@ class MyToolConfig(BaseToolConfig):
 
 class MyTool(BaseTool[MyToolInputSchema, MyToolOutputSchema]):
     """Tool implementation"""
-    input_schema = MyToolInputSchema
-    output_schema = MyToolOutputSchema
 
     def __init__(self, config: MyToolConfig = MyToolConfig()):
         super().__init__(config)

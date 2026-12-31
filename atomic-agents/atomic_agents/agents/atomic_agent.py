@@ -14,7 +14,7 @@ from atomic_agents.context.system_prompt_generator import (
 )
 from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base._checked_input import checked_input, counts_as_no_input
-from atomic_agents.base._schema_types import resolve_schema_types
+from atomic_agents.base._schema_types import resolve_schema_types, schema_property
 from atomic_agents.utils.token_counter import get_token_counter, TokenCountResult
 import json
 
@@ -197,6 +197,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         OutputSchema: Schema for the agent's output, must be a subclass of BaseIOSchema.
 
     Attributes:
+        input_schema (Type[InputSchema]): The input schema, BasicChatInputSchema when none is named. The class gives it too.
+        output_schema (Type[OutputSchema]): The output schema, BasicChatOutputSchema when none is named. The class gives it too.
         client: Client for interacting with the language model.
         model (str): The model to use for generating responses.
         history (BaseChatHistory): History component for storing chat history.
@@ -286,7 +288,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """
         return "user" if assistant_role == "model" else "system"
 
-    def reset_history(self):
+    def reset_history(self) -> None:
         """
         Resets the history to its initial state.
         """
@@ -371,19 +373,15 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """
         self.history.add_message(self.tool_result_role, content)
 
-    def _resolve_schema_types(self) -> tuple[Type[BaseIOSchema], Type[BaseIOSchema]]:
-        """Resolve schemas using the same inheritance rule as component bases."""
-        return resolve_schema_types(self, AtomicAgent) or (BasicChatInputSchema, BasicChatOutputSchema)
+    @schema_property
+    def input_schema(self) -> Type[InputSchema]:
+        """The input schema this agent was declared with, or BasicChatInputSchema. The class gives it too."""
+        return _agent_schemas(self)[0]
 
-    @property
-    def input_schema(self) -> Type[BaseIOSchema]:
-        """Return the concrete input schema, or the default for an untyped agent."""
-        return self._resolve_schema_types()[0]
-
-    @property
-    def output_schema(self) -> Type[BaseIOSchema]:
-        """Return the concrete output schema, or the default for an untyped agent."""
-        return self._resolve_schema_types()[1]
+    @schema_property
+    def output_schema(self) -> Type[OutputSchema]:
+        """The output schema this agent was declared with, or BasicChatOutputSchema. The class gives it too."""
+        return _agent_schemas(self)[1]
 
     def _build_system_messages(self) -> List[Dict]:
         """
@@ -802,7 +800,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
 
         Yields:
-            OutputSchema: Partial responses from the chat agent.
+            OutputSchema: The answer so far, whole each time. A field that hasn't come in yet is None,
+                also when its type doesn't allow that.
 
         Returns:
             OutputSchema: The final response from the chat agent.
@@ -887,7 +886,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
 
         Yields:
-            OutputSchema: Partial responses from the chat agent.
+            OutputSchema: The answer so far, whole each time. A field that hasn't come in yet is None,
+                also when its type doesn't allow that.
         """
         self._require_client(is_async=True, other_method="run_stream")
         completed = False
@@ -924,7 +924,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         if completed:
             self._prepare_messages()
 
-    def get_context_provider(self, provider_name: str) -> Type[BaseDynamicContextProvider]:
+    def get_context_provider(self, provider_name: str) -> BaseDynamicContextProvider:
         """
         Retrieves a context provider by name.
 
@@ -941,7 +941,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             raise KeyError(f"Context provider '{provider_name}' not found.")
         return self.system_prompt_generator.context_providers[provider_name]
 
-    def register_context_provider(self, provider_name: str, provider: BaseDynamicContextProvider):
+    def register_context_provider(self, provider_name: str, provider: BaseDynamicContextProvider) -> None:
         """
         Registers a new context provider.
 
@@ -951,7 +951,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """
         self.system_prompt_generator.context_providers[provider_name] = provider
 
-    def unregister_context_provider(self, provider_name: str):
+    def unregister_context_provider(self, provider_name: str) -> None:
         """
         Unregisters an existing context provider.
 
@@ -1059,3 +1059,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
     def hooks_enabled(self) -> bool:
         """Check if hooks are enabled."""
         return self._hooks_enabled
+
+
+def _agent_schemas(agent: object) -> tuple[Type[Any], Type[Any]]:
+    return resolve_schema_types(agent, AtomicAgent) or (BasicChatInputSchema, BasicChatOutputSchema)

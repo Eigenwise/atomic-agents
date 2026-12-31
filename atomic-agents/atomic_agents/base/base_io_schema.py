@@ -1,4 +1,6 @@
 import inspect
+from typing import Any
+
 from pydantic import BaseModel
 from rich.json import JSON
 
@@ -6,15 +8,15 @@ from rich.json import JSON
 class BaseIOSchema(BaseModel):
     """Base schema for input/output in the Atomic Agents framework."""
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.model_dump_json()
 
-    def __rich__(self):
+    def __rich__(self) -> JSON:
         json_str = self.model_dump_json()
         return JSON(json_str)
 
     @classmethod
-    def __pydantic_init_subclass__(cls, **kwargs):
+    def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:
         super().__pydantic_init_subclass__(**kwargs)
         # Pydantic creates parametrized subclasses without copying the docstring.
         # An explicitly declared subclass has no generic origin and must document itself.
@@ -36,7 +38,7 @@ class BaseIOSchema(BaseModel):
         return cls.__module__.startswith("instructor.") or hasattr(cls, "from_streaming_response")
 
     @classmethod
-    def model_json_schema(cls, *args, **kwargs):
+    def model_json_schema(cls, *args: Any, **kwargs: Any) -> dict[str, Any]:
         schema = super().model_json_schema(*args, **kwargs)
         if "description" not in schema and cls.__doc__:
             schema["description"] = inspect.cleandoc(cls.__doc__)

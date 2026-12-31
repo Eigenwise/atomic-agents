@@ -54,8 +54,8 @@ jobs:
         run: uv run flake8 --extend-exclude=.venv atomic-agents atomic-assembler atomic-examples atomic-forge
         if: success()
 
-      - name: Check AgentConfig constructor typing
-        run: uvx --from pyright==1.1.414 pyright atomic-agents/tests/agents/test_config_defaults_typing.py
+      - name: Check with pyright what a user's editor sees
+        run: uvx --from pyright==1.1.414 pyright atomic-agents/tests/agents/test_config_defaults_typing.py atomic-agents/tests/test_typed_program.py
 
       - name: Run Tests
         run: uv run pytest --cov=atomic_agents atomic-agents
@@ -116,6 +116,14 @@ jobs:
           uv venv fresh-install-venv
           uv pip install --python fresh-install-venv "atomic-agents[observability] @ $(ls dist/*.whl)"
           uv pip install --python fresh-install-venv opentelemetry-sdk
+
+      - name: Check with mypy that the installed package shares its types
+        run: |
+          uv pip install --python fresh-install-venv mypy==2.5.0 pytest
+          mkdir typed-program
+          cp atomic-agents/tests/test_typed_program.py typed-program/
+          cd typed-program
+          ../fresh-install-venv/bin/python -m mypy --strict --warn-unused-ignores test_typed_program.py
 
       - name: Verify OpenInference is absent
         run: |
