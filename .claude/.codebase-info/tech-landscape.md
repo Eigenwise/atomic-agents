@@ -36,9 +36,10 @@
 ## Infrastructure
 
 - **CI (GitHub Actions):**
-  - `code-quality.yml` — on push/PR to `main`, three jobs: `quality` (`uv sync`,
+  - `code-quality.yml` — on push/PR to `main`, four jobs: `quality` (`uv sync`,
     `black --check` and `flake8` across all four project directories, a focused Pyright 1.1.414 constructor check, then
-    `pytest --cov=atomic_agents` for the core); `fresh-install` (build the wheel, install
+    `pytest --cov=atomic_agents` for the core); `forge-tools` (every tool's own tests, each in its own
+    environment); `fresh-install` (build the wheel, install
     it with the `observability` extra plus `opentelemetry-sdk` into a clean venv without the lockfile, prove
     `openinference` is not importable, run a real `instructor.from_openai` client over `httpx.MockTransport`
     through a tool and an agent and assert the GenAI span names, usage keys and the absence of every OpenInference
