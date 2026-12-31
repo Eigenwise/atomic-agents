@@ -64,7 +64,7 @@ Examples and docs:
 - The error guide shows how to catch the errors that really come: one `InstructorRetryException`, with the cause inside it. (#592)
 - The streaming examples print each answer once, and no page or example names a model its provider has stopped. (#593)
 - Every example reads its key from a `.env` file in its own folder, so it runs with the command in its README. (#598)
-- The texts for AI assistants (`llms.txt` and its siblings) come out of the docs by themselves, with every page in them. (#600)
+- The texts for AI assistants (`llms.txt` and its siblings) come out of the docs by themselves, with every page in them. (#601)
 - The calculators in the orchestration and Phoenix examples no longer run the model's text as Python. (#581)
 
 ## 2.17.0 (2026-12-22)
