@@ -1,3 +1,4 @@
+from copy import deepcopy
 from typing import Union
 import openai
 from pydantic import Field
@@ -87,8 +88,11 @@ orchestrator_agent_config = AgentConfig(
         ],
     ),
 )
+final_answer_agent_config = orchestrator_agent_config.model_copy(
+    update={"system_prompt_generator": deepcopy(orchestrator_agent_config.system_prompt_generator)}
+)
 orchestrator_agent = AtomicAgent[OrchestratorInputSchema, OrchestratorOutputSchema](config=orchestrator_agent_config)
-orchestrator_agent_final = AtomicAgent[OrchestratorInputSchema, FinalAnswerSchema](config=orchestrator_agent_config)
+orchestrator_agent_final = AtomicAgent[OrchestratorInputSchema, FinalAnswerSchema](config=final_answer_agent_config)
 
 # Register the current date provider
 orchestrator_agent.register_context_provider("current_date", CurrentDateProvider("Current Date"))

@@ -142,12 +142,19 @@ class AgentConfig(CheckedConfig):
             "calls on Chat Completions otherwise."
         ),
     )
-    history: Optional[BaseChatHistory] = Field(default=None, description="History component for storing chat history.")
+    history: Optional[BaseChatHistory] = Field(
+        default=None,
+        description=(
+            "History component for storing chat history. Left out, each agent makes its own. One you give is used as it "
+            "is, so two agents made from this config share it."
+        ),
+    )
     system_prompt_generator: Optional[BaseSystemPromptGenerator] = Field(
         default=None,
         description=(
             "Component for generating system prompts. "
-            "Defaults to SystemPromptGenerator if no subclass of BaseSystemPromptGenerator is passed."
+            "Left out, each agent makes its own SystemPromptGenerator. One you give is used as it is, so two agents "
+            "made from this config share it, and the context providers registered on it."
         ),
     )
     system_role: Optional[str] = Field(
