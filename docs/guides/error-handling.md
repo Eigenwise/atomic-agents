@@ -123,9 +123,11 @@ A rate limit or a wrong key still arrives as `InstructorRetryException`. These c
 `run_async_stream()` without that wrapper:
 
 - `pydantic.ValidationError` or `ValueError` for an answer that doesn't fit
-- `IndexError` for an answer without any text, such as a refusal
 - `httpx.ReadError` or `httpx.ReadTimeout` when the connection drops
 - `openai.APIError` when the provider sends an error inside the stream
+
+When the model refuses to answer, OpenAI's stream ends without an error and without a single part. If nothing came
+through the loop, treat it as a refusal.
 
 In a stream, Instructor can only ask again for a bad answer in `run_stream()`, before the first part arrives. A stream
 cut off at the token limit doesn't raise for that: if the half answer passes your schema, it goes into the history.
