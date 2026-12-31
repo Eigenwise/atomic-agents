@@ -25,12 +25,18 @@ Read before upgrading:
 - A config warns about an option it doesn't know and names the one it looks like. `AgentConfig(modell=...)` used to run the
   default model without a word. `AgentConfig` also warns when no `model` is named. What gets sent stays the same, and both
   become errors in 3.0. (#596)
+- MCP: a server that's down, refuses the login or stops raises an `MCPConnectionError` that says so, a `RuntimeError`. A web
+  server over HTTP stream used to raise an `ExceptionGroup`, so an `except*` no longer catches it. The MCP package's own
+  error isn't attached any more, because it can hold your key.
+- The lowest `mcp` goes from 1.8 to 1.11. `httpx` and `anyio`, which came along with it, are direct dependencies now.
 - The source archive on PyPI holds only the two packages and the files needed to build them. Tests, examples, docs and Forge tools are in the Git repository.
 
 New:
 
 - A tool, resource, prompt, agent or decision has its `input_schema` and `output_schema` on the class too, so
   `AtomicAgent[Question, SearchTool.input_schema]` works without making the tool first. (#595)
+- `MCPConnection`: the address or the command of an MCP server together with its headers, environment and time limit, for a
+  server that wants a key. Pass it to `fetch_mcp_tools` and its siblings in place of the address.
 - Tested on Python 3.14, on Linux and Windows. (#599)
 
 Fixes:
