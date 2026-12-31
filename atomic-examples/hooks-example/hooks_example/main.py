@@ -104,6 +104,8 @@ def display_metrics():
 def on_parse_error(error):
     metrics["parse_errors"] += 1
     metrics["failed_requests"] += 1
+    # The answer did arrive, so on_completion_response already counted it as a success.
+    metrics["successful_requests"] -= 1
     logger.error(f"🚨 Parse error occurred: {type(error).__name__}: {error}")
 
     if isinstance(error, ValidationError):
