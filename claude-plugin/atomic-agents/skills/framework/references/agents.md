@@ -43,8 +43,8 @@ Every field:
 | `client` | required | Client for interacting with the language model. |
 | `name` | `None` | Stable name for this agent in logs and traces, for example the role it plays. Defaults to the class name. |
 | `model` | `"gpt-5.6-terra"` | The model to use for generating responses. When left out, an OpenAI client in TOOLS mode also sends reasoning_effort='none', unless model_api_parameters sets it: OpenAI refuses the default model's tool calls on Chat Completions otherwise. |
-| `history` | `None` | History component for storing chat history. |
-| `system_prompt_generator` | `None` | Component for generating system prompts. Defaults to SystemPromptGenerator if no subclass of BaseSystemPromptGenerator is passed. |
+| `history` | `None` | History component for storing chat history. Left out, each agent makes its own. One you give is used as it is, so two agents made from this config share it. |
+| `system_prompt_generator` | `None` | Component for generating system prompts. Left out, each agent makes its own SystemPromptGenerator. One you give is used as it is, so two agents made from this config share it, and the context providers registered on it. |
 | `system_role` | `"system"` | The role of the system in the conversation. None means no system prompt. |
 | `assistant_role` | `"assistant"` | The role of the assistant in the conversation. Use 'model' for Gemini, 'assistant' for OpenAI/Anthropic. |
 | `tool_result_role` | `None` | The role to use for mid-conversation tool results and context injections. Defaults to 'user' when assistant_role is 'model' (Gemini), otherwise 'system'. Set explicitly to override auto-detection. |

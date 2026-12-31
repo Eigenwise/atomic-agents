@@ -22,7 +22,7 @@ from opentelemetry.trace import StatusCode
 from pydantic import Field, ValidationError
 
 from atomic_agents import AgentConfig, AtomicAgent, BaseIOSchema, BaseTool
-from atomic_agents.context import BaseDynamicContextProvider, SystemPromptGenerator
+from atomic_agents.context import BaseDynamicContextProvider, ChatHistory, SystemPromptGenerator
 from atomic_agents.observability import AtomicAgentsInstrumentor
 import atomic_agents.observability as observability
 from atomic_agents.observability import agent_spans, installation, span_attributes, span_payloads, tracing as tracing
@@ -214,6 +214,47 @@ def test_second_turn_reports_history_size_entering_the_turn(exporter):
     first, second = spans_of(exporter)
     assert first.attributes[span_attributes.ATTR_HISTORY_MESSAGE_COUNT] == 0
     assert second.attributes[span_attributes.ATTR_HISTORY_MESSAGE_COUNT] == 2
+
+
+def test_runs_at_once_with_their_own_history_each_get_their_own_span(exporter):
+    client = async_client()
+    both_are_waiting = asyncio.Barrier(2)
+
+    async def repeat_the_question(messages, **kwargs):
+        async with asyncio.timeout(5):
+            await both_are_waiting.wait()
+        return AnswerSchema(answer=json.loads(messages[-1]["content"])["question"])
+
+    client.chat.completions.create = repeat_the_question
+    agent = make_agent(client)
+    earlier = ChatHistory()
+    earlier.add_message("user", QuestionSchema(question="earlier"))
+
+    async def ask_both():
+        await asyncio.gather(
+            agent.run_async(QuestionSchema(question="fresh"), history=ChatHistory()),
+            agent.run_async(QuestionSchema(question="continued"), history=earlier),
+        )
+
+    asyncio.run(ask_both())
+
+    seen = {
+        input_json(span)["question"]: (
+            output_json(span)["answer"],
+            span.attributes[span_attributes.ATTR_HISTORY_MESSAGE_COUNT],
+        )
+        for span in spans_of(exporter)
+    }
+    assert seen == {"fresh": ("fresh", 0), "continued": ("continued", 1)}
+
+
+def test_a_stream_with_its_own_history_reports_the_size_of_that_one(exporter):
+    agent = make_agent(sync_client())
+    agent.run(QuestionSchema(question="remembered"))
+
+    list(agent.run_stream(QuestionSchema(question="aside"), history=ChatHistory()))
+
+    assert spans_of(exporter)[-1].attributes[span_attributes.ATTR_HISTORY_MESSAGE_COUNT] == 0
 
 
 def test_agent_without_system_role_has_no_prompt_hash(exporter):

@@ -37,6 +37,7 @@ WHOLE_PAGE = None
         ("guides/orchestration.md", WHOLE_PAGE),
         ("guides/error-handling.md", WHOLE_PAGE),
         ("guides/hooks.md", WHOLE_PAGE),
+        ("guides/memory.md", "A Run That Stands Alone"),
         ("guides/performance.md", "Token Optimization"),
         ("guides/performance.md", "Connection Pooling"),
         ("guides/security.md", "Input Validation"),
