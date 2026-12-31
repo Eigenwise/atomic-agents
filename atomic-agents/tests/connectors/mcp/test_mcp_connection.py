@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import replace
 import logging
 from pathlib import Path
+import re
 import shlex
 import sys
 import time
@@ -452,6 +453,11 @@ def test_parts_that_do_not_fit_together_are_refused(parts):
     with pytest.raises(ValueError) as refused:
         MCPConnection(**parts)
     assert KEY not in str(refused.value)
+
+
+def test_command_given_as_an_address_says_how_to_start_it():
+    with pytest.raises(RuntimeError, match=re.escape("For a server you start with a command, write MCPConnection(command=")):
+        fetch_mcp_tools("python server.py")
 
 
 def test_a_working_directory_beside_a_connection_is_refused():

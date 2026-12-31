@@ -52,7 +52,10 @@ class MCPConnection:
                 raise ValueError("`env` and `working_directory` go with a `command`, not with a `url`")
             address = urlsplit(self.url)
             if address.scheme not in ("http", "https") or not address.hostname:
-                raise ValueError("The `url` of an MCP server starts with http:// or https://")
+                raise ValueError(
+                    "The `url` of an MCP server starts with http:// or https://. "
+                    "For a server you start with a command, write MCPConnection(command=...)"
+                )
         else:
             if self.headers is not None or self.sse:
                 raise ValueError("`headers` and `sse` go with a `url`, not with a `command`")
