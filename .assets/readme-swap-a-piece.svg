@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 452" role="img">
+  <title>The same chain twice: Email, read_order, Order, check_shelf, Stock, write_reply, Reply. In the second one fill_template, plain Python, stands in the place of the agent write_reply and everything else is the same</title>
+  <style>
+    text { font: 17px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: #1f2328 }
+    .title { font-size: 27px; font-weight: 700 }
+    .name { font-size: 20px; font-weight: 700 }
+    .middle { text-anchor: middle }
+    .page { fill: #ffffff; stroke: #d1d9e0 }
+    .gap { fill: #ffffff }
+    .agent { fill: #1f62e0 }
+    .yours { fill: #1a7f37 }
+    .on { fill: #ffffff }
+    .card { fill: #ffd33d; stroke: #9a6700; stroke-width: 1.5; stroke-linejoin: round }
+    .ink { font-size: 18px; font-weight: 600; fill: #1f2328 }
+    .arrow { fill: none; stroke: #1f2328; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #f0f6fc }
+      .on { fill: #ffffff }
+      .ink { fill: #1f2328 }
+      .page { fill: #0d1117; stroke: #3d444d }
+      .gap { fill: #0d1117 }
+      .arrow { stroke: #f0f6fc }
+    }
+  </style>
+  <rect class="page" x=".5" y=".5" width="439" height="451" rx="10"/>
+  <text class="title" x="24" y="46">Swap one piece,</text>
+  <text class="title" x="24" y="80">the rest stays the same</text>
+
+  <rect class="agent" x="24" y="130" width="172" height="88" rx="10"/>
+  <text class="name on middle" x="110" y="174">read_order</text>
+  <text class="on middle" x="110" y="193">AI agent</text>
+  <rect class="yours" x="24" y="226" width="172" height="88" rx="10"/>
+  <text class="name on middle" x="110" y="270">check_shelf</text>
+  <text class="on middle" x="110" y="289">your Python</text>
+  <rect class="agent" x="24" y="322" width="172" height="88" rx="10"/>
+  <text class="name on middle" x="110" y="366">write_reply</text>
+  <text class="on middle" x="110" y="385">AI agent</text>
+  <rect class="gap" x="52" y="104" width="116" height="44" rx="4"/>
+  <rect class="card" x="56" y="108" width="108" height="36" rx="4"/>
+  <text class="ink middle" x="110" y="132">Email</text>
+  <path class="gap" d="M52 222 72 200H148L168 222 148 244H72z"/>
+  <path class="card" d="M56 222 76 204H144L164 222 144 240H76z"/>
+  <text class="ink middle" x="110" y="228">Order</text>
+  <rect class="gap" x="52" y="296" width="116" height="44" rx="22"/>
+  <rect class="card" x="56" y="300" width="108" height="36" rx="18"/>
+  <text class="ink middle" x="110" y="324">Stock</text>
+  <rect class="gap" x="52" y="392" width="116" height="44" rx="12"/>
+  <rect class="card" x="56" y="396" width="108" height="36" rx="12"/>
+  <text class="ink middle" x="110" y="420">Reply</text>
+
+  <rect class="agent" x="244" y="130" width="172" height="88" rx="10"/>
+  <text class="name on middle" x="330" y="174">read_order</text>
+  <text class="on middle" x="330" y="193">AI agent</text>
+  <rect class="yours" x="244" y="226" width="172" height="88" rx="10"/>
+  <text class="name on middle" x="330" y="270">check_shelf</text>
+  <text class="on middle" x="330" y="289">your Python</text>
+  <rect class="yours" x="244" y="322" width="172" height="88" rx="10"/>
+  <text class="name on middle" x="330" y="366">fill_template</text>
+  <text class="on middle" x="330" y="385">your Python</text>
+  <rect class="gap" x="272" y="104" width="116" height="44" rx="4"/>
+  <rect class="card" x="276" y="108" width="108" height="36" rx="4"/>
+  <text class="ink middle" x="330" y="132">Email</text>
+  <path class="gap" d="M272 222 292 200H368L388 222 368 244H292z"/>
+  <path class="card" d="M276 222 296 204H364L384 222 364 240H296z"/>
+  <text class="ink middle" x="330" y="228">Order</text>
+  <rect class="gap" x="272" y="296" width="116" height="44" rx="22"/>
+  <rect class="card" x="276" y="300" width="108" height="36" rx="18"/>
+  <text class="ink middle" x="330" y="324">Stock</text>
+  <rect class="gap" x="272" y="392" width="116" height="44" rx="12"/>
+  <rect class="card" x="276" y="396" width="108" height="36" rx="12"/>
+  <text class="ink middle" x="330" y="420">Reply</text>
+
+  <path class="arrow" d="M204 366h32m-9-8 9 8-9 8"/>
+</svg>
