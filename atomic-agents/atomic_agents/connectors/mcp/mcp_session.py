@@ -222,11 +222,12 @@ def _refusal(connection: MCPConnection, status_code: int) -> str:
 
 
 def _hide_keys(connection: MCPConnection, text: str) -> str:
-    """Take every header, environment and query value out of a text, in case the server repeats it."""
+    """Take every value that can be a key out of a text, in case the server repeats it."""
     values = [*_headers(connection).values(), *(connection.env or {}).values()]
     if connection.url is not None:
         address = urlsplit(connection.url)
         values += [value for _, value in parse_qsl(address.query)] + [address.query, address.password or ""]
+        values += address.path.split("/")
     keys: set[str] = set()
     for value in values:
         # `Cookie: session=...; lang=en` holds a key among other things.

@@ -6,7 +6,7 @@ from enum import Enum
 import re
 import shlex
 import sys
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 
 class MCPTransportType(Enum):
@@ -56,6 +56,7 @@ class MCPConnection:
                     "The `url` of an MCP server starts with http:// or https://. "
                     "For a server you start with a command, write MCPConnection(command=...)"
                 )
+            _refuse_a_port_that_is_no_number(address)
         else:
             if self.headers is not None or self.sse:
                 raise ValueError("`headers` and `sse` go with a `url`, not with a `command`")
@@ -79,9 +80,20 @@ class MCPConnection:
     def server(self) -> str:
         """The server in words, without the parts of an address or a command that can hold a key."""
         if self.url is None:
-            return f"the MCP server started with '{self.command_parts[0]}'"
+            program = self.command_parts[0]
+            # An address, or a variable written in front of the program.
+            can_hold_a_key = "://" in program or "=" in program
+            return f"the MCP server started with {'a command' if can_hold_a_key else repr(program)}"
         address = urlsplit(self.url)
         return f"the MCP server at {address.scheme}://{address.netloc.rpartition('@')[2]}"
+
+
+def _refuse_a_port_that_is_no_number(address: SplitResult) -> None:
+    try:
+        address.port
+    except ValueError:
+        # The original error shows that text, which is a part of the password when there's a / or # in it.
+        raise ValueError("The `url` has no number as its port. In a password, write / as %2F and # as %23") from None
 
 
 def connection_to(

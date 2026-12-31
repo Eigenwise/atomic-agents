@@ -208,7 +208,8 @@ async def test_a_local_server_that_stops(arguments, everything_shown):
     ("app", "options", "message"),
     [
         (shop_behind_a_key(), {"headers": {"X API Key:": KEY}}, "failed: Illegal header name b'X API Key:'"),
-        (Starlette(routes=[Route("/sse", web_page)]), {"sse": True}, "failed: .*text/html"),
+        # Older MCP packages keep this one to themselves, so then the time limit ends it.
+        (Starlette(routes=[Route("/sse", web_page)]), {"sse": True}, "failed: .*text/html|didn't answer within 5 seconds"),
     ],
     ids=["header-name", "web-page-as-sse"],
 )
@@ -405,6 +406,21 @@ async def test_a_key_inside_a_header_or_an_address_is_hidden(repeated):
                 await call(connection, "repeats_the_key", key=repeated)
 
 
+@pytest.mark.asyncio
+async def test_a_key_in_the_path_is_hidden_when_the_server_repeats_it():
+    shop = shop_behind_a_key()
+
+    async def path_with_a_key(scope, receive, send):
+        if scope["type"] == "http":
+            scope = {**scope, "path": scope["path"].replace("/account-5521", "")}
+        await shop(scope, receive, send)
+
+    async with serving(path_with_a_key) as address:
+        connection = MCPConnection(url=f"{address}/account-5521", headers=bearer(KEY))
+        with pytest.raises(RuntimeError, match=r"No account for \*\*\*$"):
+            await call(connection, "repeats_the_key", key="account-5521")
+
+
 def test_a_headers_function_that_returns_nothing_is_told_what_to_return():
     with pytest.raises(RuntimeError, match="`headers` has to give back a dict of names and values, not NoneType"):
         fetch_mcp_tools(MCPConnection(url=NOWHERE, headers=lambda: None))
@@ -458,6 +474,20 @@ def test_parts_that_do_not_fit_together_are_refused(parts):
 def test_command_given_as_an_address_says_how_to_start_it():
     with pytest.raises(RuntimeError, match=re.escape("For a server you start with a command, write MCPConnection(command=")):
         fetch_mcp_tools("python server.py")
+
+
+@pytest.mark.parametrize("command", [f"https://shop.example/mcp?key={KEY}", f"SHOP_KEY={KEY} npx shop-server"])
+def test_a_command_that_holds_a_key_in_front_does_not_show_it(command, caplog):
+    caplog.set_level(logging.DEBUG)
+    with pytest.raises(RuntimeError, match="The MCP server started with a command can't be started") as missing:
+        fetch_mcp_tools(command, transport_type=MCPTransportType.STDIO)
+    assert KEY not in "".join(traceback.format_exception(missing.value)) + caplog.text
+
+
+def test_a_password_that_ends_the_address_too_early_is_not_shown():
+    with pytest.raises(ValueError, match="no number as its port") as refused:
+        MCPConnection(url=f"https://user:{KEY}/x@shop.example/mcp")
+    assert KEY not in "".join(traceback.format_exception(refused.value))
 
 
 def test_a_working_directory_beside_a_connection_is_refused():
