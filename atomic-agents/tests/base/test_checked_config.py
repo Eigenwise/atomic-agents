@@ -41,6 +41,7 @@ def messages_from(build):
         ("modle", "model"),
         ("max_context_token", "max_context_tokens"),
         ("sytem_prompt_generator", "system_prompt_generator"),
+        ("system_prompt", "system_prompt_generator"),
     ],
 )
 def test_misspelled_agent_option_names_the_one_it_looks_like(client, written, looks_like):

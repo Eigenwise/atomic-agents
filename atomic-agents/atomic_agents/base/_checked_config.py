@@ -82,6 +82,8 @@ def _advice(unknown: str, value: object, options: set[str], provider_settings_op
 
 
 def _closest(unknown: str, candidates: list[str]) -> str | None:
-    # difflib rates "modle" closer to "mode" than to "model", so swapped letters are tried first.
+    # difflib rates "modle" closer to "mode" than to "model", and "system_prompt" closer to "system_role" than to
+    # "system_prompt_generator", so swapped letters and a name cut short are tried first.
     swapped = [candidate for candidate in candidates if Counter(candidate) == Counter(unknown)]
-    return next(iter(swapped or get_close_matches(unknown, candidates, n=1)), None)
+    cut_short = [candidate for candidate in candidates if candidate.startswith(f"{unknown}_")]
+    return next(iter(swapped or cut_short or get_close_matches(unknown, candidates, n=1)), None)
