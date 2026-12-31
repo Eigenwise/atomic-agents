@@ -45,8 +45,6 @@ agent = AtomicAgent[InputSchema, ExtractionResult](
         client=client,
         model="gemini-3.5-flash-lite",
         system_prompt_generator=system_prompt_generator,
-        input_schema=InputSchema,
-        output_schema=ExtractionResult,
     )
 )
 

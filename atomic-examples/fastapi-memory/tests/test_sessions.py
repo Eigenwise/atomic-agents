@@ -18,7 +18,7 @@ def created_agents(monkeypatch):
 
     def create_offline_agent():
         client = instructor.from_openai(openai.AsyncOpenAI(api_key="offline-placeholder"))
-        agent = AtomicAgent[ChatRequest, ChatResponse](AgentConfig(client=client))
+        agent = AtomicAgent[ChatRequest, ChatResponse](AgentConfig(client=client, model="gpt-6-luna"))
         answer = ChatResponse(response="offline answer", session_id="unused")
 
         async def answer_chunks(**kwargs):
