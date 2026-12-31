@@ -31,7 +31,12 @@ class BaseIOSchema(BaseModel):
 
         if not description or not description.strip():
             if not cls._is_generated_by_instructor():
-                raise ValueError(f"{cls.__name__} must have a non-empty docstring to serve as its description")
+                raise ValueError(
+                    f"{cls.__name__} has no docstring. The model reads it to know what this schema is for, so put one "
+                    "under the class line:\n\n"
+                    f"    class {cls.__name__}({cls.__bases__[0].__name__}):\n"
+                    '        """What this holds, in one sentence."""'
+                )
 
     @classmethod
     def _is_generated_by_instructor(cls) -> bool:

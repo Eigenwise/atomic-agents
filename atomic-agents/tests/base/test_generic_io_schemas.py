@@ -153,7 +153,7 @@ def test_type_adapter_includes_the_description_in_nested_definitions():
 
 @pytest.mark.parametrize("description", [None, "", " \n  "])
 def test_user_defined_undocumented_subclasses_still_fail(description):
-    with pytest.raises(ValueError, match="Undocumented must have a non-empty docstring"):
+    with pytest.raises(ValueError, match="Undocumented has no docstring"):
         type("Undocumented", (BaseIOSchema,), {"__doc__": description, "__module__": __name__})
 
 
@@ -164,7 +164,7 @@ def test_subclassing_a_specialization_still_requires_a_new_docstring():
         payload: T
 
     specialized = Result[int]
-    with pytest.raises(ValueError, match="Undocumented must have a non-empty docstring"):
+    with pytest.raises(ValueError, match="Undocumented has no docstring"):
 
         class Undocumented(specialized):
             pass
@@ -176,7 +176,7 @@ def test_subclassing_a_specialization_still_requires_a_new_docstring():
 
 
 def test_undocumented_generic_template_is_not_exempt():
-    with pytest.raises(ValueError, match="Undocumented must have a non-empty docstring"):
+    with pytest.raises(ValueError, match="Undocumented has no docstring"):
 
         class Undocumented[T](BaseIOSchema):
             payload: T

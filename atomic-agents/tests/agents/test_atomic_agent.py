@@ -408,7 +408,7 @@ def test_base_agent_io_str_and_rich():
 
 
 def test_base_io_schema_empty_docstring():
-    with pytest.raises(ValueError, match="must have a non-empty docstring"):
+    with pytest.raises(ValueError, match="has no docstring"):
 
         class EmptyDocStringSchema(BaseIOSchema):
             """"""
