@@ -264,8 +264,7 @@ def test_a_connection_works_on_trio():
 def server_behind_a_launcher(tmp_path: Path) -> tuple[list[str], Path]:
     """A command that starts the server as a child, the way npx does, and the file the server writes to while it lives."""
     heartbeat, server, launcher = tmp_path / "heartbeat", tmp_path / "server.py", tmp_path / "launcher.py"
-    server.write_text(
-        f"""
+    server.write_text(f"""
 import pathlib, runpy, threading, time
 
 def beat():
@@ -275,8 +274,7 @@ def beat():
 
 threading.Thread(target=beat, daemon=True).start()
 runpy.run_path({COMMAND[1]!r}, run_name="__main__")
-"""
-    )
+""")
     launcher.write_text(f"import subprocess, sys\nsubprocess.run([sys.executable, {str(server)!r}])\n")
     return [sys.executable, str(launcher)], heartbeat
 
