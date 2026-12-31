@@ -41,6 +41,7 @@ Fixes:
 - MCP: tuple schemas written the draft-07 way, with `items` as a list, generate a working model. (#527, #577)
 - MCP: a field's own keywords win over those of its single `allOf` member. (#578)
 - MCP: backslashes in STDIO commands are kept on Windows. (#562)
+- MCP: the query parameters of a resource template, as in FastMCP's `{?query,limit}`, are separate optional parameters. They used to be one required parameter whose value ended up in the path.
 - The `atomic` command deletes its temporary clone on Windows. (#553)
 - The tool list in the `atomic` command takes the keyboard as soon as it has loaded. (#589)
 
