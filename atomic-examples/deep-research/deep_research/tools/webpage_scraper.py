@@ -9,6 +9,8 @@ from pydantic import Field, HttpUrl
 from readability import Document
 from atomic_agents import BaseIOSchema, BaseTool, BaseToolConfig
 
+MINIMUM_SHARE_OF_PAGE_TEXT = 0.25
+
 
 ################
 # INPUT SCHEMA #
@@ -253,7 +255,7 @@ class WebpageScraperTool(BaseTool[WebpageScraperToolInputSchema, WebpageScraperT
                 return candidate.name in media_tags or candidate.find(media_tags) is not None
             # Menus, banners, skip links and tables of contents match "main" or "content"
             # too, but hold little of the page's text. <main> is explicit, so trust it.
-            return candidate.name == "main" or text_length >= page_text_length * 0.25
+            return candidate.name == "main" or text_length >= page_text_length * MINIMUM_SHARE_OF_PAGE_TEXT
 
         main_content = next(filter(holds_main_content, content_candidates), None)
 
