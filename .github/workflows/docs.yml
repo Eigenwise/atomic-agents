@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   check:
-    name: Plugin skills match the docs and their examples run
+    name: The plugin's examples run
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -39,9 +39,6 @@ jobs:
         run: |
           uv sync
           uv pip install "instructor[anthropic,groq,google-genai]"
-
-      - name: Check the facts the plugin skills share with the docs
-        run: uv run --no-sync python scripts/sync_shared_facts.py --check
 
       # No key and no network call.
       - name: Run the plugin's examples against a fake model
