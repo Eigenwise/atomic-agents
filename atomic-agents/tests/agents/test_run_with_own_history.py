@@ -245,11 +245,16 @@ def test_an_empty_history_counts_as_one_when_it_is_falsy(model):
     assert texts(agent.history) == []
 
 
-@pytest.mark.parametrize("not_a_history", [[], ChatHistory], ids=["list", "class"])
-def test_something_else_than_a_history_says_what_to_pass(model, not_a_history):
-    with pytest.raises(TypeError, match=r"history takes a history object such as ChatHistory\(\)"):
+@pytest.mark.parametrize(
+    ("not_a_history", "named"),
+    [([{"role": "user", "content": "a private text"}], "a list"), (ChatHistory, "the class ChatHistory")],
+    ids=["list", "class"],
+)
+def test_something_else_than_a_history_says_what_to_pass(model, not_a_history, named):
+    with pytest.raises(TypeError) as refused:
         make_agent(model).run(Document(text="first"), history=not_a_history)
 
+    assert str(refused.value) == f"history takes a history object such as ChatHistory(), not {named}."
     assert model.documents_per_request == []
 
 

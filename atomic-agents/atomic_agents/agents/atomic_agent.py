@@ -766,7 +766,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         if history is None:
             return self
         if not isinstance(history, BaseChatHistory):
-            raise TypeError(f"history takes a history object such as ChatHistory(), not {history!r:.80}.")
+            given = f"the class {history.__name__}" if isinstance(history, type) else f"a {type(history).__name__}"
+            raise TypeError(f"history takes a history object such as ChatHistory(), not {given}.")
         run_agent = copy.copy(self)
         run_agent.history = history
         return run_agent
