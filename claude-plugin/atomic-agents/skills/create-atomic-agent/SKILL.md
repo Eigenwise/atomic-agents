@@ -54,25 +54,25 @@ from instructor import Mode
 The full per-provider matrix lives in `../framework/references/providers.md`. Quick recap:
 
 ```python
-# OpenAI — the factory's default mode is Mode.TOOLS
+# OpenAI
 import os, instructor, openai
-client = instructor.from_openai(openai.OpenAI(api_key=os.environ["OPENAI_API_KEY"]))
+client = instructor.from_openai(openai.OpenAI(api_key=os.environ["OPENAI_API_KEY"]), mode=Mode.JSON_SCHEMA)
 model = "gpt-5.6-terra"
-api_params = {"reasoning_effort": "none"}  # OpenAI refuses this model's tool calls without it
+api_params = {}
 
-# Anthropic — Mode.TOOLS, max_tokens REQUIRED in model_api_parameters
+# Anthropic: max_tokens REQUIRED in model_api_parameters
 import anthropic
-client = instructor.from_anthropic(anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"]))
+client = instructor.from_anthropic(anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"]), mode=Mode.JSON_SCHEMA)
 model = "claude-haiku-5-5"
 api_params = {"max_tokens": 4096}
 
-# Gemini — Mode.GENAI_TOOLS, assistant_role="model"
+# Gemini: assistant_role="model"
 from google import genai
-client = instructor.from_genai(genai.Client(api_key=os.environ["GEMINI_API_KEY"]), mode=Mode.GENAI_TOOLS)
+client = instructor.from_genai(genai.Client(api_key=os.environ["GEMINI_API_KEY"]), mode=Mode.JSON)
 model = "gemini-3.5-flash-lite"
 api_params = {}
 
-# Groq / Ollama / MiniMax — mode=Mode.JSON on the factory
+# Groq / MiniMax: mode=Mode.JSON on the factory. Ollama / OpenRouter: mode=Mode.JSON_SCHEMA
 ```
 
 ### Build the agent
@@ -112,8 +112,8 @@ agent = AtomicAgent[MyInput, MyOutput](
 
 - **Anthropic** without `max_tokens` in `model_api_parameters` → API rejects every call.
 - **Gemini** without `assistant_role="model"` → role mismatch on every turn.
-- **Groq / Ollama / MiniMax** need `mode=Mode.JSON` on the Instructor factory. `AgentConfig.mode` follows the client, leave it out.
-- **OpenAI since GPT-5.4** with `Mode.TOOLS` → needs `"reasoning_effort": "none"` in `model_api_parameters`, and `max_completion_tokens` instead of `max_tokens`. To let the model reason, use `Mode.RESPONSES_TOOLS` with `{"reasoning": {"effort": "low"}}`.
+- **The mode** goes on the Instructor factory. `AgentConfig.mode` follows the client, leave it out. Without `mode=` the factory asks with a tool call, which the newest OpenAI and Claude models refuse.
+- **OpenAI** takes `max_completion_tokens`, not `max_tokens`. To set how much the model reasons, pass `"reasoning_effort": "low"`.
 
 ## Phase 4 — Run and verify
 

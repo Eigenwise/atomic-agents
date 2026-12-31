@@ -193,7 +193,7 @@ The Atomic Forge ships with several pre-built tools:
 - **Datacircle**: Datacircle's GTM API rankings and prices (email finders, LinkedIn profiles, company data, SERP and more), each plan with Datacircle's score out of 100 (no key required)
 - **DateTime**: Timezone-aware now / parse / convert / shift / diff (no key required)
 - **deed.page Publisher**: Publish HTML pages to a public URL via the deed.page API (no key required)
-- **Fía Signals**: Crypto market intelligence — market regime, trading signals, DeFi yields, gas prices, Solana trending tokens, and wallet risk scoring
+- **Fía Signals**: Crypto market intelligence: market regime, trading signals, DeFi yields, gas prices, Solana trending tokens, and wallet risk scoring
 - **Firecrawl Search**: Web and news search via the Firecrawl API, with optional page content as Markdown
 - **FXMacroData**: Macroeconomic releases with official announcement times, release calendars, FX rates, and COT positioning (USD data needs no key)
 - **Hacker News Search**: Search HN stories, comments, Show HN, Ask HN, polls (free Algolia API)

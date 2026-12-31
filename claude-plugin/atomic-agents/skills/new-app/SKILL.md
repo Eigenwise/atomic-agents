@@ -89,11 +89,10 @@ from instructor import Mode
 
 The mode goes on the Instructor factory. Leave `AgentConfig.mode` out, it follows the client. Per provider:
 
-- **OpenAI**: include `"reasoning_effort": "none"` in `model_api_parameters`.
-- **Anthropic**: include `max_tokens` in `model_api_parameters`.
-- **Groq / Ollama / MiniMax**: `mode=Mode.JSON` on the factory.
-- **Gemini**: `mode=Mode.GENAI_TOOLS` on the factory and `assistant_role="model"` on `AgentConfig`.
-- **OpenRouter**: nothing extra.
+- **OpenAI / Ollama / OpenRouter**: `mode=Mode.JSON_SCHEMA`.
+- **Anthropic**: `mode=Mode.JSON_SCHEMA`, and `max_tokens` in `model_api_parameters`.
+- **Groq / MiniMax**: `mode=Mode.JSON`.
+- **Gemini**: `mode=Mode.JSON`, and `assistant_role="model"` on `AgentConfig`.
 
 ### `README.md`
 
@@ -129,7 +128,7 @@ https://eigenwise.github.io/atomic-agents/llms.txt
 Then add to it:
 
 ```markdown
-- Provider: <chosen provider>. <Provider-specific line, if any.>
+- Provider: <chosen provider>. <Provider-specific line.>
 
 ## Commands
 
@@ -138,7 +137,7 @@ Then add to it:
 - Test: `uv run pytest`
 ```
 
-Provider-specific lines for the template: OpenAI → "Requires `"reasoning_effort": "none"` in `model_api_parameters` with `Mode.TOOLS`." Anthropic → "Requires `max_tokens` in `model_api_parameters`." Gemini → "`mode=Mode.GENAI_TOOLS` on the Instructor factory and `assistant_role='model'`." Groq/Ollama/MiniMax → "`mode=Mode.JSON` on the Instructor factory." OpenRouter → omit.
+The provider-specific line is the provider's line from `main.py` above, for example: "`mode=Mode.JSON_SCHEMA` on the Instructor factory, and `max_tokens` in `model_api_parameters`."
 
 ## Phase 4 — Install and smoke-test
 

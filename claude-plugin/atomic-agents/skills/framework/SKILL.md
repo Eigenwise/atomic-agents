@@ -63,14 +63,13 @@ from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicC
 history = ChatHistory()
 
 # Set up client with your preferred provider
-client = instructor.from_openai(openai.OpenAI())  # Pass your API key here if not in environment
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)  # Pass your API key here if not in environment
 
 # Create an agent
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",  # Use your provider's model
-        model_api_parameters={"reasoning_effort": "none"},
         history=history
     )
 )
@@ -87,7 +86,7 @@ print(response)
 ```
 <!-- /shared -->
 
-OpenAI takes this model's tool calls only with `"reasoning_effort": "none"`. Read the key from the environment, never from the code.
+The mode belongs to the model: [providers.md](references/providers.md) has the table. Read the key from the environment, never from the code.
 
 `AtomicAgent` and `BaseTool` use PEP 695 generics — the type parameters carry runtime information, so write them explicitly and keep them accurate. Full runnable version: `atomic-examples/quickstart/quickstart/1_0_basic_chatbot.py`.
 

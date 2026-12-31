@@ -29,10 +29,11 @@ Diagnostic workflow for the "it's broken" moment. Most atomic-agents failures ar
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| OpenAI 400: function tools conflict with the default or requested `reasoning_effort` in Chat Completions | Since GPT-5.4, Chat Completions takes tools only with reasoning off | `model_api_parameters={"reasoning_effort": "none"}` on `AgentConfig`; to keep reasoning, `mode=Mode.RESPONSES_TOOLS` on the client with `{"reasoning": {"effort": "low"}}` |
+| OpenAI 400: function tools conflict with the default or requested `reasoning_effort` in Chat Completions | Without `mode=` the client asks with a tool call, and the model takes that only with reasoning off, or not at all | Create the client with `mode=Mode.JSON_SCHEMA` |
+| Anthropic 400: `tool_choice` type `tool` and `any` are not supported for this model | Claude Opus and Sonnet 5.6 refuse a forced tool call | Create the client with `mode=Mode.JSON_SCHEMA` |
 | Anthropic error mentioning `max_tokens` is required | Anthropic requires it per request | `model_api_parameters={"max_tokens": 4096}` on `AgentConfig` |
-| Gemini error about invalid role / role ordering | Gemini names the assistant role `model` | `assistant_role="model"` on `AgentConfig`; use `instructor.from_genai(...)` with `mode=Mode.GENAI_TOOLS` |
-| Empty output, `None` fields, or JSON-parse noise on Groq / Ollama / MiniMax | Provider needs JSON mode | Create the client with `mode=Mode.JSON` and leave `AgentConfig.mode` out, it follows the client |
+| Gemini error about invalid role / role ordering | Gemini names the assistant role `model` | `assistant_role="model"` on `AgentConfig`; use `instructor.from_genai(...)` with `mode=Mode.JSON` |
+| Empty output, `None` fields, or JSON-parse noise on Groq / Ollama / MiniMax | The model doesn't take tool calls well | Create the client with `mode=Mode.JSON` and leave `AgentConfig.mode` out, it follows the client |
 | Works on OpenAI, breaks on another provider with no code change | Provider quirks live in `AgentConfig`, not the agent | Check the per-provider matrix in [framework/references/providers.md](../framework/references/providers.md) |
 
 ### Wrong or degraded behavior (no exception)
