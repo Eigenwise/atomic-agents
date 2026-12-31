@@ -42,9 +42,10 @@ uv run pytest atomic-agents
 GitHub runs the same checks on your pull request. `uv run pre-commit install` lets Black and Flake8 run on every commit.
 
 - Repairing something? Add a test that fails without your change.
-- Adding something? Add tests for what it does and for what can go wrong.
+- Adding something? Add tests for what it does and for what can go wrong, and cover all of the new code. `uv run pytest --cov=atomic_agents atomic-agents` lists the lines no test reaches.
 - Give public functions type hints and a docstring in [Google's style](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings).
 - Change the docs along with the code. `cd docs && uv run sphinx-build -b html . _build/html` builds this site on your computer.
+- Say in the pull request what changes and why, and link the issue it's about.
 
 ## What gets reviewed
 
@@ -61,7 +62,7 @@ Review time is the scarce resource here, so a few rules keep the queue workable:
 
 ## Making a tool for the Forge
 
-Start with an issue here too. The [tools guide](guides/tools.md) shows how to write a tool, and [the folder layout](https://github.com/eigenwise/atomic-agents/blob/main/atomic-forge/guides/tool_structure.md) shows which files it needs. This is the smallest one:
+The [tools guide](guides/tools.md) shows how to write a tool, and [the folder layout](https://github.com/eigenwise/atomic-agents/blob/main/atomic-forge/guides/tool_structure.md) shows which files it needs. This is the smallest one:
 
 ```python
 from pydantic import Field
@@ -98,11 +99,11 @@ def test_my_tool():
     assert result.doubled == 6
 ```
 
-Run it from the tool's own folder with `uv run pytest`. The README of the tool says how to use it, which settings it has and what it does when something fails.
+Run it from the tool's own folder with `uv run pytest`. The README of the tool says how to use it, which settings and dependencies it has and what it does when something fails.
 
 ## Working with a coding assistant
 
-[`AGENTS.md`](https://github.com/eigenwise/atomic-agents/blob/main/AGENTS.md) tells an assistant how this repository works. Cursor, Windsurf, Cline and Continue read it by themselves. Claude Code gets it through `CLAUDE.md`, and Aider through `.aider.conf.yml`.
+[`AGENTS.md`](https://github.com/eigenwise/atomic-agents/blob/main/AGENTS.md) tells an assistant how this repository works. Cursor, Windsurf, Cline, Continue and Claude Code read it by themselves. Aider gets it through `.aider.conf.yml`.
 
 To teach your assistant to build *with* Atomic Agents, install [the skills](https://github.com/eigenwise/atomic-agents#working-with-a-coding-assistant) in your own project.
 
