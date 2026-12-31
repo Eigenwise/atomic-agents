@@ -28,9 +28,9 @@ This example demonstrates the powerful hook system integration in AtomicAgent, w
    uv sync
    ```
 
-4. Set up your OpenAI API key:
-   ```bash
-   export OPENAI_API_KEY="your-api-key-here"
+4. Create a `.env` file in the `hooks-example` directory with your OpenAI API key:
+   ```env
+   OPENAI_API_KEY=your_openai_api_key
    ```
 
 5. Run the example:
