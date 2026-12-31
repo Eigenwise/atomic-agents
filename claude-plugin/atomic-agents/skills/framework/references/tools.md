@@ -13,7 +13,7 @@
 
 ## The generic pattern
 
-`BaseTool` uses PEP 695 generics. The input and output schemas are declared as type parameters; the framework reads them back at class-creation time and exposes them as `self.input_schema` / `self.output_schema`.
+`BaseTool` uses PEP 695 generics. The input and output schemas are declared as type parameters; `self.input_schema` / `self.output_schema` look them up on the instance.
 
 ```python
 from pydantic import Field
@@ -35,10 +35,11 @@ class CalculatorTool(BaseTool[CalculatorInput, CalculatorOutput]):
 
     def run(self, params: CalculatorInput) -> CalculatorOutput:
         import ast, operator as op
-        ops = {ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul, ast.Div: op.truediv}
+        ops = {ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul, ast.Div: op.truediv, ast.USub: op.neg}
         def ev(n):
             if isinstance(n, ast.Constant): return n.value
-            if isinstance(n, ast.BinOp): return ops[type(n.op)](ev(n.left), ev(n.right))
+            if isinstance(n, ast.BinOp) and type(n.op) in ops: return ops[type(n.op)](ev(n.left), ev(n.right))
+            if isinstance(n, ast.UnaryOp) and type(n.op) in ops: return ops[type(n.op)](ev(n.operand))
             raise ValueError("unsupported")
         return CalculatorOutput(result=ev(ast.parse(params.expression, mode="eval").body))
 
@@ -46,7 +47,7 @@ class CalculatorTool(BaseTool[CalculatorInput, CalculatorOutput]):
 tool = CalculatorTool()
 ```
 
-Do not assign `input_schema` / `output_schema` as class attributes. The generic parameters carry the type information via `BaseTool.__init_subclass__`, and the base class exposes both as properties. Declaring them as class attributes in addition is redundant at best and masks the framework-managed property at worst.
+Do not assign `input_schema` / `output_schema` as class attributes. The generic parameters carry the type information and the base class exposes both as properties, so class attributes are redundant at best and mask the property at worst.
 
 `self.tool_name` and `self.tool_description` default to the input schema's `title` and docstring. Override them with `BaseToolConfig(title=..., description=...)` when a different surface is needed for the LLM.
 
@@ -166,6 +167,7 @@ For larger tool surfaces (dozens+), see `orchestration.md` for the search+execut
 
 `atomic_agents.connectors.mcp` turns an MCP server's tools into `BaseTool` subclasses:
 
+<!-- not run: needs a live MCP server -->
 ```python
 from atomic_agents.connectors.mcp import fetch_mcp_tools, MCPTransportType
 
@@ -182,18 +184,40 @@ Full client-side example: `atomic-examples/mcp-agent/example-client/`. A matchin
 
 ## Prebuilt tools (Atomic Forge)
 
-The `atomic-forge` workspace ships production-ready tools: arXiv search, Bocha, calculator, datetime, Fía Signals, Hacker News search, PDF reader, SearXNG, Tavily, weather (Open-Meteo), webpage scraper, Wikipedia search, and YouTube transcript scraper. Install into a project with:
+<!-- shared: docs/guides/tools.md#Available tools -->
+The Atomic Forge ships with several pre-built tools:
 
-```bash
-atomic download calculator
-atomic download tavily_search
-```
+- **arXiv Search**: Search arXiv for academic papers (free public API)
+- **BoCha Search**: Web search
+- **Calculator**: Perform mathematical calculations
+- **Datacircle**: Datacircle's GTM API rankings and prices (email finders, LinkedIn profiles, company data, SERP and more), each plan with Datacircle's score out of 100 (no key required)
+- **DateTime**: Timezone-aware now / parse / convert / shift / diff (no key required)
+- **deed.page Publisher**: Publish HTML pages to a public URL via the deed.page API (no key required)
+- **Fía Signals**: Crypto market intelligence: market regime, trading signals, DeFi yields, gas prices, Solana trending tokens, and wallet risk scoring
+- **Firecrawl Search**: Web and news search via the Firecrawl API, with optional page content as Markdown
+- **FXMacroData**: Macroeconomic releases with official announcement times, release calendars, FX rates, and COT positioning (USD data needs no key)
+- **Hacker News Search**: Search HN stories, comments, Show HN, Ask HN, polls (free Algolia API)
+- **Keenable Search**: Web search via the Keenable API (no key required, rate limited without one)
+- **Outcrawl Search**: Web search via the Outcrawl API, with optional page content as Markdown
+- **PDF Reader**: Extract text and metadata from local or remote PDFs, with page-range filtering
+- **SearXNG Search**: Search the web using SearXNG
+- **SerpApi Search**: Google Maps places, Google Shopping products and Google Jobs postings via SerpApi
+- **Serply Search**: Google web, news, and scholar search via the Serply API
+- **Sofya Search**: Web and news search via the Sofya API, with page text for each result
+- **Tavily Search**: AI-powered web search
+- **Weather**: Current conditions and daily/hourly forecasts via Open-Meteo (no key required)
+- **Webpage Scraper**: Extract content from web pages
+- **Wikipedia Search**: Search Wikipedia in any language edition (no key required)
+- **YouTube Transcript Scraper**: Extract transcripts from YouTube videos
+<!-- /shared -->
+
+To copy one into a project, run `atomic` and pick it from the menu. There is no subcommand that names a tool.
 
 Treat them as reference implementations when writing new tools.
 
 ## Distributing a standalone tool
 
-In-project tools live alongside agents (`<project>/tools/<name>_tool.py`) — see `project-structure.md`. A tool meant to be **distributed** (installable via `atomic download` or as its own package) uses a different layout: its own `pyproject.toml`, `tests/`, `requirements.txt`, `README.md`, and a `tool/` subdirectory for the implementation. Follow `atomic-forge/guides/tool_structure.md` when packaging for distribution.
+In-project tools live alongside agents (`<project>/tools/<name>_tool.py`) — see `project-structure.md`. A tool meant to be **distributed** (picked from the `atomic` menu or installed as its own package) uses a different layout: its own `pyproject.toml`, `tests/`, `requirements.txt`, `README.md`, and a `tool/` subdirectory for the implementation. Follow `atomic-forge/guides/tool_structure.md` when packaging for distribution.
 
 ## Common mistakes
 
@@ -201,5 +225,5 @@ In-project tools live alongside agents (`<project>/tools/<name>_tool.py`) — se
 - Returning dicts or primitives from `run()` instead of the output schema.
 - Raising on routine failures (rate limits, not-found) — model them as typed output instead.
 - Forgetting a timeout on HTTP / database calls — tools invoked by an agent run synchronously in the request path.
-- Implementing `async def arun(...)` — the framework calls `run_async`, not `arun`.
+- Implementing `async def arun(...)` — Atomic Forge tools name it `run_async`. The framework calls neither on your tool, your code does. Tools made from an MCP server have `run` and `arun`.
 - Using `MCPTransportType.STREAMABLE_HTTP` — the correct value is `HTTP_STREAM`.

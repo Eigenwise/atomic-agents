@@ -1,7 +1,7 @@
 # Hooks
 
 ## Contents
-- The five events
+- The events
 - Registration and management
 - Telemetry pattern
 - Validation-error inspection
@@ -13,23 +13,29 @@ Atomic Agents surfaces Instructor's hook system on every agent. Use hooks for te
 
 Full working example in the repo: `atomic-examples/hooks-example/hooks_example/main.py`.
 
-## The five events
+## The events
 
-| Event | Fires | Handler receives |
-|---|---|---|
-| `completion:kwargs` | Before the model call | Full kwargs dict (model, messages, `response_model`, tools, …) |
-| `completion:response` | After a successful model response | Raw completion object |
-| `completion:error` | On any provider/HTTP error | Exception instance |
-| `parse:error` | When Pydantic validation fails on the parsed response | `ValidationError` instance |
-| `completion:last_attempt` | On the final retry before `run()` raises | Exception instance |
+<!-- shared: docs/guides/hooks.md#Supported Hook Events -->
+| Event | Fires | The handler receives |
+|-------|-------|----------------------|
+| `completion:kwargs` | Before each request | The request as keyword arguments (`messages`, `model`, `tools`, `tool_choice`), so take `**kwargs` |
+| `completion:response` | After each answer, also one that then fails validation | The raw completion |
+| `completion:usage` | After an answer that reports token usage | The usage object |
+| `parse:error` | Each time an answer fails validation | The `ValidationError` |
+| `completion:error` | When the call to the provider fails | The exception |
+| `completion:last_attempt` | When the last attempt fails, before `run()` raises | The exception |
+| `token:counted` | Each time `get_context_token_count()` runs | The `TokenCountResult` |
 
-`parse:error` fires *before* Instructor retries. If Instructor's built-in retry succeeds, `completion:response` fires and `parse:error` does not re-fire for that call.
+`parse:error`, `completion:error` and `completion:last_attempt` also pass `attempt_number`, `max_attempts` and
+`is_last_attempt` as keyword arguments, and `completion:usage` passes `attempt_number`. A handler that doesn't take
+them is called without them.
+<!-- /shared -->
 
 ## Registration and management
 
 ```python
-def on_response(resp): ...
-def on_error(err):     ...
+def on_response(response): ...
+def on_error(error):    ...
 
 agent.register_hook("completion:response", on_response)
 agent.register_hook("completion:error",    on_error)
@@ -58,13 +64,13 @@ Keep handlers cheap. They run synchronously in the request path — a slow logge
 ```python
 import time
 
-metrics = {"requests": 0, "errors": 0, "parse_errors": 0, "total_ms": 0.0}
+metrics = {"attempts": 0, "errors": 0, "parse_errors": 0, "total_ms": 0.0}
 _t0: float | None = None
 
 def on_kwargs(**_):
     global _t0
     _t0 = time.perf_counter()
-    metrics["requests"] += 1
+    metrics["attempts"] += 1
 
 def on_response(_resp, **_):
     metrics["total_ms"] += (time.perf_counter() - _t0) * 1000
@@ -135,6 +141,6 @@ Don't log full request/response payloads — they can contain user PII and infla
 
 - Raising from a hook to stop a call. Instructor catches it and only warns, so `run()` carries on.
 - Doing slow I/O in a hook — blocks every `run()`. Push to a queue if the work is heavy.
-- Assuming `parse:error` fires on every validation failure — Instructor's internal retry may resolve it before the handler sees a definitive failure. Pair with `completion:last_attempt` for final-failure signals.
+- Reading `parse:error` as a failed `run()` — a retry may still succeed. `completion:last_attempt` is the final failure.
 - Using `agent.hooks_enabled()` — it is a read-only **property**, not a method. Drop the parentheses.
 - Registering the same handler twice — duplicates run twice. `unregister_hook` the old one first.

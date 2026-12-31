@@ -270,6 +270,10 @@ uv run --frozen --isolated --package webpage-scraper pytest atomic-forge/tools/w
 
 # Build documentation
 cd docs && make html
+
+# Rewrite what the plugin skills and the docs copy from one source, between
+# their <!-- shared: ... --> markers. A test fails when one is out of date.
+uv run python scripts/sync_shared_facts.py
 ```
 
 ### Code Quality Standards
@@ -284,7 +288,7 @@ cd docs && make html
 Three GitHub Actions workflows:
 
 1. **code-quality.yml** - On push/PR to main: Black, Flake8 and a Pyright check; the core and assembler tests on Python 3.12, 3.13 and 3.14, on Windows too; each Forge tool's and each example's tests in its own environment; a fresh install of the wheel that imports every subpackage; the core tests on the lowest allowed versions of the dependencies
-2. **docs.yml** - Builds and deploys Sphinx documentation
+2. **docs.yml** - Builds the Sphinx documentation and runs the plugin's examples, on pull requests too. Deploys the documentation from main
 3. **newest-versions.yml** - Every Monday: the core and assembler tests on what a new user gets that day, without `uv.lock`
 
 ---

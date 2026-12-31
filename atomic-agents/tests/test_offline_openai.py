@@ -28,7 +28,7 @@ def agent(model: str, mode: instructor.Mode, **model_api_parameters) -> AtomicAg
 
 
 QUESTION = BasicChatInputSchema(chat_message="Ready?")
-ANSWER = {"choice": "yes", "reasons": ["text"]}
+ANSWER = {"choice": "yes", "reasons": ["1"]}
 
 
 def test_a_json_schema_request_is_answered_in_that_schema():
