@@ -25,6 +25,8 @@ logger = logging.getLogger(__name__)
 Result = TypeVar("Result")
 
 SHORTEST_KEY = 8
+# Like "database" or "order-history". Hiding those garbles ordinary errors.
+ORDINARY_WORDS = re.compile(r"[a-z]{1,15}([-_.][a-z]{1,15})*")
 ROUND_IN_A_CIRCLE = "redirects you round in a circle. Check the address."
 
 
@@ -229,8 +231,8 @@ def _hide_keys(connection: MCPConnection, text: str) -> str:
         values += _values_in_address(connection.url)
     keys: set[str] = set()
     for value in values:
-        # `Cookie: session=...; lang=en` holds a key among other things.
-        for piece in (value, *re.split(r"[\s;,&:]+", value)):
+        # `Cookie: session=...; lang=en` holds a key among other things. A colon can be in a key, or in front of one.
+        for piece in (value, *re.split(r"[\s;,&]+", value), *re.split(r"[\s;,&:]+", value)):
             keys |= {piece.strip('"'), piece.partition("=")[2].strip('"')}
     keys |= {unquote(key) for key in keys}
     keys |= {quote(key, safe="") for key in keys} | {quote_plus(key) for key in keys}
@@ -244,8 +246,7 @@ def _values_in_address(url: str) -> list[str]:
     address = urlsplit(url)
     username, password = address.username or "", address.password or ""
     login_as_httpx_sends_it = b64encode(f"{unquote(username)}:{unquote(password)}".encode()).decode()
-    # A part without a digit is nearly always a name, like /database, and hiding that garbles ordinary errors.
-    path_parts = [part for part in address.path.split("/") if re.search(r"\d", part)]
+    path_parts = [part for part in address.path.split("/") if not ORDINARY_WORDS.fullmatch(part)]
     query_values = [value for _, value in parse_qsl(address.query)]
     return [username, password, login_as_httpx_sends_it, address.query, *query_values, *path_parts]
 

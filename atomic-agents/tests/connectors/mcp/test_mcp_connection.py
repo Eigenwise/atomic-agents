@@ -406,14 +406,26 @@ async def test_a_key_inside_a_header_or_an_address_is_hidden(repeated):
 
 
 @pytest.mark.asyncio
+async def test_a_key_with_colons_in_a_header_is_hidden():
+    async with serving(shop_behind_a_key()) as address:
+        connection = MCPConnection(url=address, headers={**bearer(KEY), "X-Login": "Token ab12:cd34:ef56"})
+        with pytest.raises(RuntimeError, match=r"No account for \*\*\*$"):
+            await call(connection, "repeats_the_key", key="ab12:cd34:ef56")
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("first_part", "repeated", "shown"),
     [
         ("account-5521", "account-5521", "***"),
         ("bot12:account-5521", "account-5521", "***"),
+        ("QmxhYtiaXJkZ", "QmxhYtiaXJkZ", "***"),
+        ("sesame-Opensesame", "sesame-Opensesame", "***"),
+        ("opensesameopensesame", "opensesameopensesame", "***"),
         ("database", "the database", "the database"),
+        ("order-history", "the order-history", "the order-history"),
     ],
-    ids=["key", "key-behind-a-name", "ordinary-word"],
+    ids=["key", "key-behind-a-name", "mixed-case", "one-capital", "long-word", "ordinary-word", "ordinary-words"],
 )
 async def test_of_the_path_only_what_can_be_a_key_is_hidden(first_part, repeated, shown):
     shop = shop_behind_a_key()
