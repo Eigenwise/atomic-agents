@@ -1,5 +1,6 @@
 """Payload serialization, redaction, and bounded failures."""
 
+import copy
 import json
 import logging
 import traceback
@@ -81,7 +82,8 @@ def _set_run_input_safely(span: Span, runner: AtomicAgent | AtomicDecision, user
     """Record a dict as its schema shows it: only the schema knows which fields are secret."""
     if isinstance(user_input, dict) and span.is_recording():
         try:
-            user_input = checked_input(user_input, runner.input_schema)
+            # A validator of the schema may change the dict, and the run still has to get what the caller gave.
+            user_input = checked_input(copy.deepcopy(user_input), runner.input_schema)
         except Exception as error:
             logger.debug("Left a dict that doesn't fit out of the trace: %s", type(error).__name__)
             return

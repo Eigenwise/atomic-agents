@@ -9,7 +9,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
-from pydantic import Field, SecretStr, ValidationError
+from pydantic import Field, SecretStr, ValidationError, model_validator
 
 from atomic_agents import AgentConfig, AtomicAgent, AtomicDecision, BaseIOSchema, DecisionConfig
 from atomic_agents.observability import AtomicAgentsInstrumentor, TracingConfig
@@ -33,6 +33,19 @@ class Answer(BaseIOSchema):
     """The answer."""
 
     answer: str
+
+
+class Order(BaseIOSchema):
+    """An order, that still takes the old name of its number."""
+
+    number: int = 0
+
+    @model_validator(mode="before")
+    @classmethod
+    def take_the_old_name(cls, data: dict[str, int]) -> dict[str, int]:
+        if "order_id" in data:
+            data["number"] = data.pop("order_id")
+        return data
 
 
 @pytest.fixture
@@ -83,6 +96,21 @@ def test_a_dict_is_recorded_as_its_schema_shows_it(exporter, call, method) -> No
     (span,) = exporter.get_finished_spans()
     assert json.loads(span.attributes["atomic_agents.input"]) == {"user_name": "ada", "password": "**********"}
     assert "private-" not in span.to_json()
+
+
+def test_recording_a_dict_leaves_it_as_the_caller_gave_it(exporter) -> None:
+    client = instructor_client(instructor.Mode.TOOLS, [ScriptedResponse()])
+    order = {"order_id": 7}
+    seen_by_the_run = []
+    agent = AtomicAgent[Order, Answer](AgentConfig(client=client, model="test-model"))
+    start_turn = agent._start_turn
+    agent._start_turn = lambda user_input: seen_by_the_run.append(dict(user_input)) or start_turn(user_input)
+
+    agent.run(order)
+
+    assert seen_by_the_run == [{"order_id": 7}]
+    (span,) = exporter.get_finished_spans()
+    assert json.loads(span.attributes["atomic_agents.input"]) == {"number": 7}
 
 
 @pytest.mark.parametrize(("call", "method"), CALLS)
