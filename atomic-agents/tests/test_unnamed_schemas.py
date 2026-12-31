@@ -120,6 +120,16 @@ class Question(BaseIOSchema):
     chat_message: str
 
 
+def test_a_class_that_sets_one_schema_is_told_that_one():
+    class AsksQuestions(AtomicAgent):
+        output_schema = Question
+
+    (message,) = messages_of(lambda: AsksQuestions(config()))
+
+    assert "so it takes BasicChatInputSchema and answers in Question. " in message
+    assert "write class AsksQuestions(AtomicAgent[BasicChatInputSchema, Question])," in message
+
+
 class Named(AtomicAgent[Question, BasicChatOutputSchema]):
     pass
 

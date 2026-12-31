@@ -1149,14 +1149,14 @@ def _warn_about_unnamed_schemas(agent: AtomicAgent) -> None:
     )
     if overrides_both or resolve_schema_types(agent, AtomicAgent) is not None:
         return
-    chat_agent = f"AtomicAgent[{BasicChatInputSchema.__name__}, {BasicChatOutputSchema.__name__}]"
+    takes, answers_in = (getattr(schema, "__name__", str(schema)) for schema in (agent.input_schema, agent.output_schema))
+    named_agent = f"AtomicAgent[{takes}, {answers_in}]"
     if agent_class is AtomicAgent:
-        subject, line_to_write = "This agent", f"{chat_agent}(config)"
+        subject, line_to_write = "This agent", f"{named_agent}(config)"
     else:
         declared = next(parent for parent in agent_class.__mro__ if AtomicAgent in parent.__bases__)
-        subject, line_to_write = agent_class.__name__, f"class {declared.__name__}({chat_agent})"
+        subject, line_to_write = agent_class.__name__, f"class {declared.__name__}({named_agent})"
     warn_caller(
-        f"{subject} doesn't name its schemas, so it takes {BasicChatInputSchema.__name__} and answers in "
-        f"{BasicChatOutputSchema.__name__}. For that write {line_to_write}, or put your own schemas in the square brackets. "
-        "This becomes an error in 3.0."
+        f"{subject} doesn't name its schemas, so it takes {takes} and answers in {answers_in}. "
+        f"For that write {line_to_write}, or put your own schemas in the square brackets. This becomes an error in 3.0."
     )
