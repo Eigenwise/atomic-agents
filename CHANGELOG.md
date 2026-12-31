@@ -42,6 +42,8 @@ Forge tools:
 Examples and docs:
 
 - The README and guide examples run again, and the guides no longer use `gpt-4o` or `gpt-4o-mini`. (#581, #586)
+- New page: [which Instructor mode each model takes](https://eigenwise.github.io/atomic-agents/guides/models-and-modes.html). The OpenAI and
+  Claude examples ask with `Mode.JSON_SCHEMA`, which the newest models want. (#591)
 - The calculators in the orchestration and Phoenix examples no longer run the model's text as Python. (#581)
 
 ## 2.17.0 (2026-12-22)

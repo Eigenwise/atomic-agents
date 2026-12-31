@@ -310,7 +310,10 @@ Choose the right model for the task:
 
 ```python
 from enum import Enum
-from typing import Callable
+
+import instructor
+import openai
+from atomic_agents import AgentConfig, AtomicAgent, BasicChatInputSchema, BasicChatOutputSchema
 
 
 class TaskComplexity(Enum):
@@ -363,6 +366,11 @@ def create_adaptive_agent(client, message: str) -> AtomicAgent:
             model_api_parameters=model_api_parameters
         )
     )
+
+
+# Usage
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
+agent = create_adaptive_agent(client, "Compare these two contracts")
 ```
 
 ## Connection Pooling
