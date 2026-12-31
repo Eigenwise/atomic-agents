@@ -22,6 +22,9 @@ Read before upgrading:
   as no input. Both give a `FutureWarning` and become errors in 3.0. (#594)
 - The package tells type checkers that it has types (`py.typed`), so mypy reads them and can report mistakes it couldn't see
   before. (#595)
+- A config warns about an option it doesn't know and names the one it looks like. `AgentConfig(modell=...)` used to run the
+  default model without a word. `AgentConfig` also warns when no `model` is named. What gets sent stays the same, and both
+  become errors in 3.0. (#596)
 - The source archive on PyPI holds only the two packages and the files needed to build them. Tests, examples, docs and Forge tools are in the Git repository.
 
 New:
