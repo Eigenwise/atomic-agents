@@ -408,18 +408,12 @@ response = agent.run(BasicChatInputSchema(chat_message="Tell me about Python"))
 
 ### Why am I getting validation errors?
 
-Check that your input matches the schema:
+Look at where the error comes from.
 
-```python
-from pydantic import ValidationError
-
-try:
-    response = agent.run(BasicChatInputSchema(chat_message=""))
-except ValidationError as e:
-    print("Validation errors:")
-    for error in e.errors():
-        print(f"  {error['loc']}: {error['msg']}")
-```
+- Raised while you build the input, as in `BasicChatInputSchema(chat_message=None)`: your data doesn't fit the input
+  schema, and the message names the field.
+- The `__cause__` of an `InstructorRetryException` from `run()`: the model's answer didn't fit your output schema.
+  [Handle errors and retries](error-handling.md) shows how to catch it.
 
 ### Why does OpenAI refuse my agent with an error about reasoning effort?
 
@@ -440,25 +434,14 @@ has the mode that works without that setting, how to let a model reason, and the
 
 ### How do I handle API rate limits?
 
-Implement retry logic:
+The provider's SDK already sends the request again, twice by default. Give it more tries on the client:
 
 ```python
-import time
-from openai import RateLimitError
-
-
-def run_with_retry(agent, input_data, max_retries=3):
-    for attempt in range(max_retries):
-        try:
-            return agent.run(input_data)
-        except RateLimitError:
-            if attempt < max_retries - 1:
-                wait = 2 ** attempt  # Exponential backoff
-                print(f"Rate limited. Waiting {wait}s...")
-                time.sleep(wait)
-            else:
-                raise
+client = instructor.from_openai(openai.OpenAI(max_retries=5), mode=instructor.Mode.JSON_SCHEMA)
 ```
+
+When the provider still says no, `run()` raises `InstructorRetryException` with the `RateLimitError` as its `__cause__`,
+so `except RateLimitError` around `run()` never matches. [Handle errors and retries](error-handling.md) has the code.
 
 ### How do I debug agent behavior?
 

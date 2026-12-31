@@ -368,7 +368,8 @@ class ConstrainedOutputSchema(BaseIOSchema):
 
 ### User-Level Rate Limiting
 
-Prevent abuse with per-user limits:
+Prevent abuse with per-user limits. These are for your own users. When it's the provider that says no, see
+[Handle errors and retries](error-handling.md).
 
 ```python
 import time
