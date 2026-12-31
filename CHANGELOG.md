@@ -31,6 +31,7 @@ New:
 
 - A tool, resource, prompt, agent or decision has its `input_schema` and `output_schema` on the class too, so
   `AtomicAgent[Question, SearchTool.input_schema]` works without making the tool first. (#595)
+- Tested on Python 3.14, on Linux and Windows. (#599)
 
 Fixes:
 
