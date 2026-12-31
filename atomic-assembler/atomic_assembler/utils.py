@@ -1,11 +1,11 @@
 import logging
 import os
 import shutil
+import stat
 import tempfile
+from contextlib import suppress
 
 import git
-import yaml
-from pathlib import Path
 from atomic_assembler.constants import TOOLS_SUBFOLDER
 
 
@@ -27,21 +27,16 @@ class GithubRepoCloner:
             raise
 
     def cleanup(self):
-        shutil.rmtree(self.temp_dir, ignore_errors=True)
+        def delete_read_only(_function, path, _error):
+            # Git makes object files read-only, and Windows refuses to delete those.
+            with suppress(OSError):
+                os.chmod(path, stat.S_IWRITE)
+                os.unlink(path)
+
+        shutil.rmtree(self.temp_dir, onexc=delete_read_only)
 
 
 class AtomicToolManager:
-    @staticmethod
-    def read_tool_config(tool_path):
-        config_path = os.path.join(tool_path, "config.yaml")
-        try:
-            with open(config_path, "r") as f:
-                return yaml.safe_load(f)
-        except FileNotFoundError:
-            return None
-        except Exception as e:
-            return f"Error reading config file: {e}"
-
     @staticmethod
     def get_atomic_tools(tools_path: str) -> list[dict]:
         """
@@ -104,19 +99,6 @@ class AtomicToolManager:
         except Exception as e:
             logging.error(f"Error copying tool: {str(e)}", exc_info=True)
             raise Exception(f"Error copying tool: {e}")
-
-    @staticmethod
-    def load_env_file(file_path: Path) -> dict:
-        """Load environment variables from a .env file."""
-        env_vars = {}
-        if file_path.exists():
-            with open(file_path, "r") as file:
-                for line in file:
-                    line = line.strip()
-                    if line and not line.startswith("#"):
-                        key, value = line.split("=", 1)
-                        env_vars[key.strip()] = value.strip()
-        return env_vars
 
     @staticmethod
     def read_readme(tool_path: str) -> str:

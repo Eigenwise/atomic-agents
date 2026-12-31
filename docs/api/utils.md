@@ -65,7 +65,7 @@ The main utility class for counting tokens:
 
         Count tokens in a list of messages.
 
-        :param model: The model name (e.g., "gpt-4", "claude-3-opus-20240229")
+        :param model: The model name (e.g., "gpt-5.6-terra", "claude-sonnet-5-6")
         :param messages: List of message dictionaries with "role" and "content" keys
         :return: Number of tokens
 
@@ -110,14 +110,14 @@ messages = [
 ]
 
 # Count tokens in messages
-token_count = counter.count_messages("gpt-4", messages)
+token_count = counter.count_messages("gpt-5.6-terra", messages)
 
 # Get max context window
-max_tokens = counter.get_max_tokens("gpt-4")
+max_tokens = counter.get_max_tokens("gpt-5.6-terra")
 
 # Count complete context with breakdown
 result = counter.count_context(
-    model="gpt-4",
+    model="gpt-5.6-terra",
     system_messages=[{"role": "system", "content": "You are helpful."}],
     history_messages=[{"role": "user", "content": "Hello!"}],
 )

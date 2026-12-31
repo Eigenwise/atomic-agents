@@ -306,7 +306,7 @@ def test_leftmost_specialized_base_matches_agent_precedence(component, descendan
         raise AssertionError("Schema resolution must not call a model provider")
 
     with openai.OpenAI(api_key="test", http_client=httpx.Client(transport=httpx.MockTransport(reject_request))) as provider:
-        config = AgentConfig(client=instructor.from_openai(provider))
+        config = AgentConfig(client=instructor.from_openai(provider), model="gpt-6-luna")
         agent = (AgentChild if descendant else RedeclaredAgent)(config)
         instance = (Child if descendant else Redeclared)()
         assert (agent.input_schema, agent.output_schema) == (OtherRequest, OtherResponse)

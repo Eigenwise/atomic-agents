@@ -28,15 +28,18 @@ This example demonstrates the powerful hook system integration in AtomicAgent, w
    uv sync
    ```
 
-4. Set up your OpenAI API key:
-   ```bash
-   export OPENAI_API_KEY="your-api-key-here"
+4. Create a `.env` file in the `hooks-example` directory with your OpenAI API key:
+   ```env
+   OPENAI_API_KEY=your_openai_api_key
    ```
 
 5. Run the example:
    ```bash
    uv run python hooks_example/main.py
    ```
+
+The second part asks for values that don't fit the schema, so you'll see validation errors, Instructor asking again, and
+`Handled error` at the end. That's what it's for: the hooks count each one, and the table shows them.
 
 ## What This Example Shows
 
@@ -48,7 +51,7 @@ The example demonstrates several key hook system patterns:
 
 ### Advanced Error Handling
 - Comprehensive validation error analysis
-- Intelligent retry mechanisms with backoff strategies
+- Counting Instructor's retries, with the reason for each
 - Error isolation to prevent hook failures from disrupting execution
 
 ### Performance Monitoring
@@ -58,8 +61,7 @@ The example demonstrates several key hook system patterns:
 
 ### Real-World Scenarios
 - Handling malformed responses
-- Network timeouts and retry logic
-- Model switching on repeated failures
+- Seeing API and network errors as they happen
 
 ## Key Benefits
 

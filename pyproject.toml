@@ -30,7 +30,6 @@ dependencies = [
     "gitpython>=3.1.43,<4.0.0",
     "pyfiglet>=1.0.2,<2.0.0",
     "textual>=5.3.0,<6.0.0",
-    "pyyaml>=6.0.2,<7.0.0",
     "requests>=2.32.3,<3.0.0",
     "mcp[cli]>=1.8.0,<2",
     "jsonschema>=4.20.0,<5",
@@ -49,6 +48,7 @@ phoenix = [
 [project.urls]
 Homepage = "https://github.com/eigenwise/atomic-agents"
 Repository = "https://github.com/eigenwise/atomic-agents"
+Changelog = "https://github.com/eigenwise/atomic-agents/blob/main/CHANGELOG.md"
 
 [project.scripts]
 atomic = "atomic_assembler.main:main"
@@ -64,7 +64,6 @@ dev = [
     "black>=24.8.0,<25.0.0",
     "flake8>=7.1.1,<8.0.0",
     "pre-commit>=4.0.0,<5.0.0",
-    "pdoc3>=0.11.1,<1.0.0",
     "pytest>=8.3.3,<9.0.0",
     "pytest-cov>=5.0.0,<6.0.0",
     "pytest-asyncio>=0.24.0,<1.0.0",
@@ -82,10 +81,14 @@ dev = [
     "openinference-semantic-conventions>=0.1.20,<0.2.0",
     "opentelemetry-sdk>=1.30.0,<2.0.0",
     "opentelemetry-instrumentation>=0.51b0,<1.0.0",
+    "fastapi>=0.115.14,<1.0.0",
 ]
 
 [tool.hatch.build.targets.wheel]
 packages = ["atomic-agents/atomic_agents", "atomic-assembler/atomic_assembler"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["atomic-agents/atomic_agents", "atomic-assembler/atomic_assembler", "CHANGELOG.md"]
 
 [tool.uv.workspace]
 members = [

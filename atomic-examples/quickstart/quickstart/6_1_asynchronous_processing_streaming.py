@@ -8,6 +8,9 @@ from rich.table import Table
 from rich.text import Text
 from atomic_agents import BaseIOSchema, AtomicAgent, AgentConfig, BasicChatInputSchema
 from atomic_agents.context import SystemPromptGenerator
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # API Key setup
 API_KEY = ""
@@ -23,7 +26,7 @@ if not API_KEY:
 console = Console()
 
 # OpenAI client setup using the Instructor library
-client = instructor.from_openai(openai.AsyncOpenAI(api_key=API_KEY))
+client = instructor.from_openai(openai.AsyncOpenAI(api_key=API_KEY), mode=instructor.Mode.JSON_SCHEMA)
 
 
 # Define a schema for the output data
@@ -56,15 +59,16 @@ dataset = [
 MAX_CONCURRENT = 3
 sem = asyncio.Semaphore(MAX_CONCURRENT)
 
-# Agent setup with specified configuration
-agent = AtomicAgent[BasicChatInputSchema, PersonSchema](
-    config=AgentConfig(
-        client=client,
-        model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
-        system_prompt_generator=system_prompt_generator,
+
+def create_agent() -> AtomicAgent[BasicChatInputSchema, PersonSchema]:
+    """Create an agent with an empty history, so each message gets a conversation of its own."""
+    return AtomicAgent[BasicChatInputSchema, PersonSchema](
+        config=AgentConfig(
+            client=client,
+            model="gpt-5.6-terra",
+            system_prompt_generator=system_prompt_generator,
+        )
     )
-)
 
 
 async def exec_agent(message: str, idx: int, progress_dict: dict):
@@ -72,7 +76,6 @@ async def exec_agent(message: str, idx: int, progress_dict: dict):
     # Acquire the semaphore to limit concurrent executions
     async with sem:
         user_input = BasicChatInputSchema(chat_message=message)
-        agent.reset_history()
 
         # Track streaming progress
         partial_data = {}
@@ -80,7 +83,7 @@ async def exec_agent(message: str, idx: int, progress_dict: dict):
 
         partial_response = None
         # Actually demonstrate streaming by processing each partial response
-        async for partial_response in agent.run_async_stream(user_input):
+        async for partial_response in create_agent().run_async_stream(user_input):
             if partial_response:
                 # Extract any available fields from the partial response
                 response_dict = partial_response.model_dump()

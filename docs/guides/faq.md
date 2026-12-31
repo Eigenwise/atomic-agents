@@ -9,31 +9,31 @@ Common questions and answers about using Atomic Agents.
 Install using pip:
 
 ```bash
-pip install atomic-agents
+pip install "atomic-agents>=2"
 ```
 
 Or using uv (recommended):
 
 ```bash
-uv add atomic-agents
+uv add "atomic-agents>=2"
 ```
 
 You also need to install your LLM provider. OpenAI is included by default. For other providers, use instructor extras:
 
 ```bash
 # For Anthropic
-pip install instructor[anthropic]
+pip install "instructor[anthropic]"
 
 # For Groq
-pip install instructor[groq]
+pip install "instructor[groq]"
 
 # For Gemini
-pip install instructor[google-genai]
+pip install "instructor[google-genai]"
 ```
 
 ### What Python version is required?
 
-Atomic Agents requires **Python 3.12 or higher**.
+Atomic Agents requires **Python 3.12 or higher**. On an older Python, `pip install atomic-agents` quietly installs an old 1.x version, and imports such as `from atomic_agents import AtomicAgent` fail.
 
 ```bash
 # Check your Python version
@@ -77,14 +77,13 @@ from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicC
 from atomic_agents.context import ChatHistory
 
 # Create instructor client
-client = instructor.from_openai(openai.OpenAI())
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 
 # Create agent
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         history=ChatHistory()
     )
 )
@@ -96,60 +95,17 @@ print(response.chat_message)
 
 ### How do I use different LLM providers?
 
-Atomic Agents works with any provider supported by Instructor:
+Atomic Agents works with any provider supported by Instructor. You wrap the provider's client, and pick the mode your model
+takes:
 
-**OpenAI:**
-```python
-import instructor
-import openai
-
-client = instructor.from_openai(openai.OpenAI())
-```
-
-**Anthropic:**
 ```python
 import instructor
 from anthropic import Anthropic
 
-client = instructor.from_anthropic(Anthropic())
+client = instructor.from_anthropic(Anthropic(), mode=instructor.Mode.JSON_SCHEMA)
 ```
 
-**Groq:**
-```python
-import instructor
-from groq import Groq
-
-client = instructor.from_groq(Groq(), mode=instructor.Mode.JSON)
-```
-
-**Ollama (local models):**
-```python
-import instructor
-from openai import OpenAI
-
-client = instructor.from_openai(
-    OpenAI(
-        base_url="http://localhost:11434/v1",
-        api_key="ollama"
-    ),
-    mode=instructor.Mode.JSON
-)
-```
-
-**Google Gemini:**
-```python
-import instructor
-from openai import OpenAI
-import os
-
-client = instructor.from_openai(
-    OpenAI(
-        api_key=os.getenv("GEMINI_API_KEY"),
-        base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
-    ),
-    mode=instructor.Mode.JSON
-)
-```
+[Models and modes](models-and-modes.md) has that line for OpenAI, Claude, Gemini, Groq, Ollama and OpenRouter.
 
 ### How do I customize the system prompt?
 
@@ -179,7 +135,6 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=system_prompt
     )
 )
@@ -200,7 +155,6 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         history=history
     )
 )
@@ -244,7 +198,7 @@ class CustomOutputSchema(BaseIOSchema):
 
 # Use with agent
 agent = AtomicAgent[CustomInputSchema, CustomOutputSchema](
-    config=AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"})
+    config=AgentConfig(client=client, model="gpt-5.6-terra")
 )
 
 response = agent.run(CustomInputSchema(question="What is Python?"))
@@ -351,11 +305,11 @@ atomic
 Then import and use them:
 
 ```python
-from calculator.tool.calculator import CalculatorTool, CalculatorInputSchema
+from calculator.tool.calculator import CalculatorTool, CalculatorToolInputSchema
 
 calculator = CalculatorTool()
-result = calculator.run(CalculatorInputSchema(expression="2 + 2 * 3"))
-print(result.value)  # 8.0
+result = calculator.run(CalculatorToolInputSchema(expression="2 + 2 * 3"))
+print(result.result)  # 8.00000000000000
 ```
 
 ## Streaming & Async
@@ -368,10 +322,16 @@ Use `run_stream()` for synchronous streaming:
 from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
 
 # Synchronous streaming
+printed = ""
 for partial in agent.run_stream(BasicChatInputSchema(chat_message="Write a poem")):
-    print(partial.chat_message, end='', flush=True)
+    text = partial.chat_message or ""
+    print(text[len(printed):], end="", flush=True)
+    printed = text
 print()  # Newline at end
 ```
+
+Each partial holds the whole answer so far, and `chat_message` is `None` until the first text arrives. So print only
+what's new.
 
 ### How do I use async methods?
 
@@ -387,13 +347,12 @@ from atomic_agents.context import ChatHistory
 
 async def main():
     # Use async client
-    client = instructor.from_openai(AsyncOpenAI())
+    client = instructor.from_openai(AsyncOpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 
     agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
             model="gpt-5.6-terra",
-            model_api_parameters={"reasoning_effort": "none"},
             history=ChatHistory()
         )
     )
@@ -403,8 +362,11 @@ async def main():
     print(response.chat_message)
 
     # Streaming async
+    printed = ""
     async for partial in agent.run_async_stream(BasicChatInputSchema(chat_message="Write a story")):
-        print(partial.chat_message, end='', flush=True)
+        text = partial.chat_message or ""
+        print(text[len(printed):], end="", flush=True)
+        printed = text
 
 
 asyncio.run(main())
@@ -455,62 +417,40 @@ response = agent.run(BasicChatInputSchema(chat_message="Tell me about Python"))
 
 ### Why am I getting validation errors?
 
-Check that your input matches the schema:
+Look at where the error comes from.
 
-```python
-from pydantic import ValidationError
-
-try:
-    response = agent.run(BasicChatInputSchema(chat_message=""))
-except ValidationError as e:
-    print("Validation errors:")
-    for error in e.errors():
-        print(f"  {error['loc']}: {error['msg']}")
-```
+- Raised while you build the input, as in `BasicChatInputSchema(chat_message=None)`: your data doesn't fit the input
+  schema, and the message names the field.
+- The `__cause__` of an `InstructorRetryException` from `run()`: the model's answer didn't fit your output schema.
+  [Handle errors and retries](error-handling.md) shows how to catch it.
 
 ### Why does OpenAI refuse my agent with an error about reasoning effort?
 
 The error is a 400 that says function tools conflict with the default (or the requested) `reasoning_effort` in Chat
-Completions. Instructor sends your output schema as a tool, and since GPT-5.4 OpenAI's Chat Completions API only takes
-tools when reasoning is off ([OpenAI's guide](https://developers.openai.com/api/docs/guides/migrate-to-responses)).
-Turn it off:
+Completions. By default Instructor sends your output schema as a tool, and since GPT-5.4 OpenAI's Chat Completions API only
+takes tools when reasoning is off ([OpenAI's guide](https://developers.openai.com/api/docs/guides/migrate-to-responses)).
+Ask for the schema without a tool:
 
 ```python
-config = AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"})
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 ```
 
-An agent that leaves `model` out gets this setting along with the default model.
+With the default mode, an agent that leaves `model` out sends `reasoning_effort: "none"` along with the default model, and
+for `gpt-6-luna` Instructor adds it, so both work as they are.
 
-To let the model reason, use OpenAI's Responses API instead. GPT-6 Astra and GPT-6.1 Sol take tools only there:
-
-```python
-client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.RESPONSES_TOOLS)
-config = AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning": {"effort": "low"}})
-```
-
-`gpt-5.6-terra` also refuses `max_tokens` on Chat Completions. The setting is called `max_completion_tokens` there.
+GPT-6 Astra, GPT-6.1 Sol and GPT-6.2 Sol take tools only on OpenAI's Responses API. [Models and modes](models-and-modes.md)
+has the mode that works without that setting, how to let a model reason, and the other refusals.
 
 ### How do I handle API rate limits?
 
-Implement retry logic:
+The provider's SDK already sends the request again, twice by default. Give it more tries on the client:
 
 ```python
-import time
-from openai import RateLimitError
-
-
-def run_with_retry(agent, input_data, max_retries=3):
-    for attempt in range(max_retries):
-        try:
-            return agent.run(input_data)
-        except RateLimitError:
-            if attempt < max_retries - 1:
-                wait = 2 ** attempt  # Exponential backoff
-                print(f"Rate limited. Waiting {wait}s...")
-                time.sleep(wait)
-            else:
-                raise
+client = instructor.from_openai(openai.OpenAI(max_retries=5), mode=instructor.Mode.JSON_SCHEMA)
 ```
+
+When the provider still says no, `run()` raises `InstructorRetryException` with the `RateLimitError` as its `__cause__`,
+so `except RateLimitError` around `run()` never matches. [Handle errors and retries](error-handling.md) has the code.
 
 ### How do I debug agent behavior?
 
@@ -536,12 +476,14 @@ logging.basicConfig(level=logging.DEBUG)
 ### How do I connect to an MCP server?
 
 ```python
+import asyncio
+
 from atomic_agents.connectors.mcp import fetch_mcp_tools_async, MCPTransportType
 
 
 async def setup_mcp_tools():
     tools = await fetch_mcp_tools_async(
-        server_url="http://localhost:8000",
+        mcp_endpoint="http://localhost:8000",
         transport_type=MCPTransportType.HTTP_STREAM
     )
     return tools
@@ -586,9 +528,10 @@ agent = BaseAgent(BaseAgentConfig(
 ))
 
 # New
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 agent = AtomicAgent[MyInput, MyOutput](
-    AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"})
+    AgentConfig(client=client, model="gpt-5.6-terra")
 )
 ```
 
-See the [Upgrade Guide](../../UPGRADE_DOC.md) for complete migration instructions.
+See the [Upgrade Guide](https://github.com/eigenwise/atomic-agents/blob/main/UPGRADE_DOC.md) for complete migration instructions.

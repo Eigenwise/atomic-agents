@@ -1,9 +1,10 @@
 import instructor
 from instructor import Mode, Provider
 from instructor.processing.multimodal import Image, Audio, PDF
-from pydantic import BaseModel, Field
+from pydantic import Field
 from typing import Optional, Type, Generator, AsyncGenerator, Dict, List, Callable, Union, Any
 import logging
+from atomic_agents.agents._wrong_client import WrongClientError
 from atomic_agents.context.chat_history import ChatHistory
 from atomic_agents.context.base_chat_history import BaseChatHistory
 from atomic_agents.context.system_prompt_generator import (
@@ -12,7 +13,10 @@ from atomic_agents.context.system_prompt_generator import (
     BaseSystemPromptGenerator,
 )
 from atomic_agents.base.base_io_schema import BaseIOSchema
-from atomic_agents.base._schema_types import resolve_schema_types
+from atomic_agents.base._caller_warning import warn_caller
+from atomic_agents.base._checked_config import CheckedConfig
+from atomic_agents.base._checked_input import checked_input, counts_as_no_input
+from atomic_agents.base._schema_types import resolve_schema_types, schema_property
 from atomic_agents.utils.token_counter import get_token_counter, TokenCountResult
 import json
 
@@ -120,7 +124,9 @@ class BasicChatOutputSchema(BaseIOSchema):
     )
 
 
-class AgentConfig(BaseModel):
+class AgentConfig(CheckedConfig):
+    _provider_settings_option = "model_api_parameters"
+
     client: _InstructorClient = Field(..., description="Client for interacting with the language model.")
     name: Optional[str] = Field(
         default=None,
@@ -181,6 +187,16 @@ class AgentConfig(BaseModel):
         ),
     )
 
+    def model_post_init(self, context: Any) -> None:
+        # Not a model validator: Pydantic runs those again when a config sits inside another model.
+        super().model_post_init(context)
+        if "model" not in self.model_fields_set and self.model == _DEFAULT_MODEL:
+            warn_caller(
+                f"{type(self).__name__} got no model, so {_DEFAULT_MODEL} is used. In 3.0 you have to name one. "
+                f"To keep this one, write model='{_DEFAULT_MODEL}', and with an OpenAI client made without mode= also "
+                "model_api_parameters={'reasoning_effort': 'none'}."
+            )
+
 
 class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
     """
@@ -195,6 +211,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         OutputSchema: Schema for the agent's output, must be a subclass of BaseIOSchema.
 
     Attributes:
+        input_schema (Type[InputSchema]): The input schema, BasicChatInputSchema when none is named. The class gives it too.
+        output_schema (Type[OutputSchema]): The output schema, BasicChatOutputSchema when none is named. The class gives it too.
         client: Client for interacting with the language model.
         model (str): The model to use for generating responses.
         history (BaseChatHistory): History component for storing chat history.
@@ -284,7 +302,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """
         return "user" if assistant_role == "model" else "system"
 
-    def reset_history(self):
+    def reset_history(self) -> None:
         """
         Resets the history to its initial state.
         """
@@ -369,19 +387,15 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """
         self.history.add_message(self.tool_result_role, content)
 
-    def _resolve_schema_types(self) -> tuple[Type[BaseIOSchema], Type[BaseIOSchema]]:
-        """Resolve schemas using the same inheritance rule as component bases."""
-        return resolve_schema_types(self, AtomicAgent) or (BasicChatInputSchema, BasicChatOutputSchema)
+    @schema_property
+    def input_schema(self) -> Type[InputSchema]:
+        """The input schema this agent was declared with, or BasicChatInputSchema. The class gives it too."""
+        return _agent_schemas(self)[0]
 
-    @property
-    def input_schema(self) -> Type[BaseIOSchema]:
-        """Return the concrete input schema, or the default for an untyped agent."""
-        return self._resolve_schema_types()[0]
-
-    @property
-    def output_schema(self) -> Type[BaseIOSchema]:
-        """Return the concrete output schema, or the default for an untyped agent."""
-        return self._resolve_schema_types()[1]
+    @schema_property
+    def output_schema(self) -> Type[OutputSchema]:
+        """The output schema this agent was declared with, or BasicChatOutputSchema. The class gives it too."""
+        return _agent_schemas(self)[1]
 
     def _build_system_messages(self) -> List[Dict]:
         """
@@ -411,7 +425,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         Turn-preserving: always removes complete turns, never individual messages.
 
         Raises:
-            ValueError: If a single turn itself exceeds max_context_tokens.
+            ValueError: If a single turn itself exceeds max_context_tokens. No turns are deleted then.
         """
         if self.max_context_tokens is None:
             return
@@ -432,30 +446,42 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                 turn_ids_ordered.append(msg.turn_id)
                 seen.add(msg.turn_id)
 
-        # Remove oldest turns until within limit
-        for turn_id in turn_ids_ordered:
-            if total_tokens <= self.max_context_tokens:
-                break
-            if turn_id == self.history.current_turn_id:
-                continue
+        # Plan which oldest turns to remove by counting only: leave each one out of the message
+        # list in turn and restore the list afterwards. delete_turn_id() is not called until the
+        # context is known to fit, so a ValueError leaves the history and any store behind it intact.
+        history = self.history
+        messages = history.history
+        current_turn_id = history.current_turn_id
+        trimmed = []
+        try:
+            for turn_id in turn_ids_ordered:
+                if total_tokens <= self.max_context_tokens:
+                    break
+                if turn_id == current_turn_id:
+                    continue
 
-            self.history.delete_turn_id(turn_id)
-            new_result = self.get_context_token_count()
-            removed = total_tokens - new_result.total
-            total_tokens = new_result.total
-            logger.warning(
-                "Context exceeded max_context_tokens (%d). " "Trimmed turn '%s' (%d tokens). New total: %d.",
-                self.max_context_tokens,
-                turn_id,
-                removed,
-                total_tokens,
-            )
+                history.history = [msg for msg in history.history if msg.turn_id != turn_id]
+                new_total = self.get_context_token_count().total
+                trimmed.append((turn_id, total_tokens - new_total, new_total))
+                total_tokens = new_total
+        finally:
+            history.history = messages
 
         if total_tokens > self.max_context_tokens:
             raise ValueError(
                 f"max_context_tokens ({self.max_context_tokens}) is smaller than the "
                 f"minimum required for a single turn ({total_tokens} tokens). "
                 "Increase max_context_tokens or reduce system prompt size."
+            )
+
+        for turn_id, removed, new_total in trimmed:
+            history.delete_turn_id(turn_id)
+            logger.warning(
+                "Context exceeded max_context_tokens (%d). " "Trimmed turn '%s' (%d tokens). New total: %d.",
+                self.max_context_tokens,
+                turn_id,
+                removed,
+                new_total,
             )
 
     def _prepare_messages(self):
@@ -715,6 +741,23 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
 
         return result
 
+    def _require_client(self, *, is_async: bool, other_method: str) -> None:
+        """Raise when the client is of the other kind, and name the method that goes with it."""
+        if isinstance(self.client, instructor.AsyncInstructor) is is_async:
+            return
+        has, needs = ("a sync", "an async") if is_async else ("an async", "a sync")
+        raise WrongClientError(f"This agent has {has} client. Use {other_method}(), or give it {needs} client.")
+
+    def _start_turn(self, user_input: Union[InputSchema, Dict[str, Any], None]) -> Optional[str]:
+        """Add the input to the history as a new turn and return that turn's id, or None when there is no input."""
+        if counts_as_no_input(user_input):
+            return None
+        checked = checked_input(user_input, self.input_schema)
+        self.history.initialize_turn()
+        self.current_user_input = checked
+        self.history.add_message("user", checked)
+        return self.history.get_current_turn_id()
+
     def _discard_turn(self, turn_id: Optional[str]) -> None:
         """
         Removes the turn a failed run started, so the history never keeps a user message
@@ -731,26 +774,18 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         ):
             self.history.delete_turn_id(turn_id)
 
-    def run(self, user_input: Optional[InputSchema] = None) -> OutputSchema:
+    def run(self, user_input: Union[InputSchema, Dict[str, Any], None] = None) -> OutputSchema:
         """
         Runs the chat agent with the given user input synchronously.
 
         Args:
-            user_input (Optional[InputSchema]): The input from the user. If not provided, skips adding to history.
+            user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
 
         Returns:
             OutputSchema: The response from the chat agent.
         """
-        assert not isinstance(
-            self.client, instructor.AsyncInstructor
-        ), "The run method is not supported for async clients. Use run_async instead."
-
-        added_turn_id = None
-        if user_input:
-            self.history.initialize_turn()
-            self.current_user_input = user_input
-            self.history.add_message("user", user_input)
-            added_turn_id = self.history.get_current_turn_id()
+        self._require_client(is_async=False, other_method="run_async")
+        added_turn_id = self._start_turn(user_input)
 
         self._trim_context()
         try:
@@ -769,30 +804,25 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
 
         return response
 
-    def run_stream(self, user_input: Optional[InputSchema] = None) -> Generator[OutputSchema, None, OutputSchema]:
+    def run_stream(
+        self, user_input: Union[InputSchema, Dict[str, Any], None] = None
+    ) -> Generator[OutputSchema, None, OutputSchema]:
         """
         Runs the chat agent with the given user input, supporting streaming output.
 
         Args:
-            user_input (Optional[InputSchema]): The input from the user. If not provided, skips adding to history.
+            user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
 
         Yields:
-            OutputSchema: Partial responses from the chat agent.
+            OutputSchema: The answer so far, whole each time. A field that hasn't come in yet is None,
+                also when its type doesn't allow that.
 
         Returns:
             OutputSchema: The final response from the chat agent.
         """
-        assert not isinstance(
-            self.client, instructor.AsyncInstructor
-        ), "The run_stream method is not supported for async clients. Use run_async instead."
-
+        self._require_client(is_async=False, other_method="run_async_stream")
         completed = False
-        added_turn_id = None
-        if user_input:
-            self.history.initialize_turn()
-            self.current_user_input = user_input
-            self.history.add_message("user", user_input)
-            added_turn_id = self.history.get_current_turn_id()
+        added_turn_id = self._start_turn(user_input)
 
         self._trim_context()
         try:
@@ -814,9 +844,9 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             if last_response:
                 # Keep non-idempotent values such as Json[T] valid for revalidation,
                 # and omit computed fields that are outputs rather than inputs.
-                # Dumped keys are field names, including for aliased schemas.
+                # Serialization aliases need not be valid input keys.
                 full_response_content = self.output_schema.model_validate(
-                    last_response.model_dump(round_trip=True), by_name=True
+                    last_response.model_dump(round_trip=True, by_alias=False), by_name=True
                 )
                 self.history.add_message(self.assistant_role, full_response_content)
                 completed = True
@@ -828,12 +858,12 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             self._prepare_messages()
             return full_response_content
 
-    async def run_async(self, user_input: Optional[InputSchema] = None) -> OutputSchema:
+    async def run_async(self, user_input: Union[InputSchema, Dict[str, Any], None] = None) -> OutputSchema:
         """
         Runs the chat agent asynchronously with the given user input.
 
         Args:
-            user_input (Optional[InputSchema]): The input from the user. If not provided, skips adding to history.
+            user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
 
         Returns:
             OutputSchema: The response from the chat agent.
@@ -842,14 +872,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             NotAsyncIterableError: If used as an async generator (in an async for loop).
                                    Use run_async_stream() method instead for streaming responses.
         """
-        assert isinstance(self.client, instructor.AsyncInstructor), "The run_async method is for async clients."
-
-        added_turn_id = None
-        if user_input:
-            self.history.initialize_turn()
-            self.current_user_input = user_input
-            self.history.add_message("user", user_input)
-            added_turn_id = self.history.get_current_turn_id()
+        self._require_client(is_async=True, other_method="run")
+        added_turn_id = self._start_turn(user_input)
 
         self._trim_context()
         try:
@@ -866,24 +890,22 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         self._prepare_messages()
         return response
 
-    async def run_async_stream(self, user_input: Optional[InputSchema] = None) -> AsyncGenerator[OutputSchema, None]:
+    async def run_async_stream(
+        self, user_input: Union[InputSchema, Dict[str, Any], None] = None
+    ) -> AsyncGenerator[OutputSchema, None]:
         """
         Runs the chat agent asynchronously with the given user input, supporting streaming output.
 
         Args:
-            user_input (Optional[InputSchema]): The input from the user. If not provided, skips adding to history.
+            user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
 
         Yields:
-            OutputSchema: Partial responses from the chat agent.
+            OutputSchema: The answer so far, whole each time. A field that hasn't come in yet is None,
+                also when its type doesn't allow that.
         """
-        assert isinstance(self.client, instructor.AsyncInstructor), "The run_async method is for async clients."
+        self._require_client(is_async=True, other_method="run_stream")
         completed = False
-        added_turn_id = None
-        if user_input:
-            self.history.initialize_turn()
-            self.current_user_input = user_input
-            self.history.add_message("user", user_input)
-            added_turn_id = self.history.get_current_turn_id()
+        added_turn_id = self._start_turn(user_input)
 
         self._trim_context()
         try:
@@ -905,7 +927,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             if last_response:
                 # See run_stream(): preserve validation input types and field names.
                 full_response_content = self.output_schema.model_validate(
-                    last_response.model_dump(round_trip=True), by_name=True
+                    last_response.model_dump(round_trip=True, by_alias=False), by_name=True
                 )
                 self.history.add_message(self.assistant_role, full_response_content)
                 completed = True
@@ -916,7 +938,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         if completed:
             self._prepare_messages()
 
-    def get_context_provider(self, provider_name: str) -> Type[BaseDynamicContextProvider]:
+    def get_context_provider(self, provider_name: str) -> BaseDynamicContextProvider:
         """
         Retrieves a context provider by name.
 
@@ -933,7 +955,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             raise KeyError(f"Context provider '{provider_name}' not found.")
         return self.system_prompt_generator.context_providers[provider_name]
 
-    def register_context_provider(self, provider_name: str, provider: BaseDynamicContextProvider):
+    def register_context_provider(self, provider_name: str, provider: BaseDynamicContextProvider) -> None:
         """
         Registers a new context provider.
 
@@ -943,7 +965,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """
         self.system_prompt_generator.context_providers[provider_name] = provider
 
-    def unregister_context_provider(self, provider_name: str):
+    def unregister_context_provider(self, provider_name: str) -> None:
         """
         Unregisters an existing context provider.
 
@@ -1053,142 +1075,5 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         return self._hooks_enabled
 
 
-if __name__ == "__main__":
-    from rich.console import Console
-    from rich.panel import Panel
-    from rich.table import Table
-    from rich.syntax import Syntax
-    from rich import box
-    from openai import OpenAI, AsyncOpenAI
-    import instructor
-    import asyncio
-    from rich.live import Live
-
-    def _create_schema_table(title: str, schema: Type[BaseModel]) -> Table:
-        """Create a table displaying schema information.
-
-        Args:
-            title (str): Title of the table
-            schema (Type[BaseModel]): Schema to display
-
-        Returns:
-            Table: Rich table containing schema information
-        """
-        schema_table = Table(title=title, box=box.ROUNDED)
-        schema_table.add_column("Field", style="cyan")
-        schema_table.add_column("Type", style="magenta")
-        schema_table.add_column("Description", style="green")
-
-        for field_name, field in schema.model_fields.items():
-            schema_table.add_row(field_name, str(field.annotation), field.description or "")
-
-        return schema_table
-
-    def _create_config_table(agent: AtomicAgent) -> Table:
-        """Create a table displaying agent configuration.
-
-        Args:
-            agent (AtomicAgent): Agent instance
-
-        Returns:
-            Table: Rich table containing configuration information
-        """
-        info_table = Table(title="Agent Configuration", box=box.ROUNDED)
-        info_table.add_column("Property", style="cyan")
-        info_table.add_column("Value", style="yellow")
-
-        info_table.add_row("Model", agent.model)
-        info_table.add_row("History", str(type(agent.history).__name__))
-        info_table.add_row("System Prompt Generator", str(type(agent.system_prompt_generator).__name__))
-
-        return info_table
-
-    def display_agent_info(agent: AtomicAgent):
-        """Display information about the agent's configuration and schemas."""
-        console = Console()
-        console.print(
-            Panel.fit(
-                "[bold blue]Agent Information[/bold blue]",
-                border_style="blue",
-                padding=(1, 1),
-            )
-        )
-
-        # Display input schema
-        input_schema_table = _create_schema_table("Input Schema", agent.input_schema)
-        console.print(input_schema_table)
-
-        # Display output schema
-        output_schema_table = _create_schema_table("Output Schema", agent.output_schema)
-        console.print(output_schema_table)
-
-        # Display configuration
-        info_table = _create_config_table(agent)
-        console.print(info_table)
-
-        # Display system prompt
-        system_prompt = agent.system_prompt_generator.generate_prompt()
-        console.print(
-            Panel(
-                Syntax(system_prompt, "markdown", theme="monokai", line_numbers=True),
-                title="Sample System Prompt",
-                border_style="green",
-                expand=False,
-            )
-        )
-
-    async def chat_loop(streaming: bool = False):
-        """Interactive chat loop with the AI agent.
-
-        Args:
-            streaming (bool): Whether to use streaming mode for responses
-        """
-        if streaming:
-            client = instructor.from_openai(AsyncOpenAI())
-            config = AgentConfig(client=client)
-            agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](config)
-        else:
-            client = instructor.from_openai(OpenAI())
-            config = AgentConfig(client=client)
-            agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](config)
-
-        # Display agent information before starting the chat
-        display_agent_info(agent)
-
-        console = Console()
-        console.print(
-            Panel.fit(
-                "[bold blue]Interactive Chat Mode[/bold blue]\n"
-                f"[cyan]Streaming: {streaming}[/cyan]\n"
-                "Type 'exit' to quit",
-                border_style="blue",
-                padding=(1, 1),
-            )
-        )
-
-        while True:
-            user_message = console.input("\n[bold green]You:[/bold green] ")
-
-            if user_message.lower() == "exit":
-                console.print("[yellow]Goodbye![/yellow]")
-                break
-
-            user_input = agent.input_schema(chat_message=user_message)
-
-            console.print("[bold blue]Assistant:[/bold blue]")
-            if streaming:
-                with Live(console=console, refresh_per_second=4) as live:
-                    # Use run_async_stream instead of run_async for streaming responses
-                    async for partial_response in agent.run_async_stream(user_input):
-                        response_json = partial_response.model_dump()
-                        json_str = json.dumps(response_json, indent=2)
-                        live.update(json_str)
-            else:
-                response = agent.run(user_input)
-                response_json = response.model_dump()
-                json_str = json.dumps(response_json, indent=2)
-                console.print(json_str)
-
-    console = Console()
-    console.print("\n[bold]Starting chat loop...[/bold]")
-    asyncio.run(chat_loop(streaming=True))
+def _agent_schemas(agent: object) -> tuple[Type[Any], Type[Any]]:
+    return resolve_schema_types(agent, AtomicAgent) or (BasicChatInputSchema, BasicChatOutputSchema)

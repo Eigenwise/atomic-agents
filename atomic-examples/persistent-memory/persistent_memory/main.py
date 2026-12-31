@@ -100,14 +100,13 @@ def main() -> None:
         history.add_message("assistant", initial_message)
 
     # OpenAI client setup using the Instructor library
-    client = instructor.from_openai(openai.OpenAI(api_key=API_KEY))
+    client = instructor.from_openai(openai.OpenAI(api_key=API_KEY), mode=instructor.Mode.JSON_SCHEMA)
 
     # Agent setup with specified configuration
     agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
             model="gpt-5.6-terra",
-            model_api_parameters={"reasoning_effort": "none"},
             history=history,
         )
     )

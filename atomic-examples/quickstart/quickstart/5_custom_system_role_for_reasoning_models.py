@@ -5,6 +5,9 @@ from rich.console import Console
 from rich.text import Text
 from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
 from atomic_agents.context import SystemPromptGenerator
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # API Key setup
 API_KEY = ""
@@ -20,7 +23,7 @@ if not API_KEY:
 console = Console()
 
 # OpenAI client setup using the Instructor library
-client = instructor.from_openai(openai.OpenAI(api_key=API_KEY))
+client = instructor.from_openai(openai.OpenAI(api_key=API_KEY), mode=instructor.Mode.JSON_SCHEMA)
 
 # System prompt generator setup
 system_prompt_generator = SystemPromptGenerator(
@@ -32,9 +35,9 @@ system_prompt_generator = SystemPromptGenerator(
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
-        model="o3-mini",
+        model="gpt-6.2-sol",
         system_prompt_generator=system_prompt_generator,
-        # It is a convention to use "developer" as the system role for reasoning models from OpenAI such as o1, o3-mini.
+        # It is a convention to use "developer" as the system role for reasoning models from OpenAI such as gpt-6.2-sol.
         # Also these models are often used without a system prompt, which you can do by setting system_role=None
         system_role="developer",
     )

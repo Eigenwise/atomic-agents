@@ -170,8 +170,8 @@ For larger tool surfaces (dozens+), see `orchestration.md` for the search+execut
 from atomic_agents.connectors.mcp import fetch_mcp_tools, MCPTransportType
 
 tools = fetch_mcp_tools(
-    transport=MCPTransportType.HTTP_STREAM,      # also: SSE, STDIO
-    endpoint="https://my-mcp-server.example/mcp",
+    transport_type=MCPTransportType.HTTP_STREAM,  # also: SSE, STDIO
+    mcp_endpoint="https://my-mcp-server.example/mcp",
 )
 # tools is a list[type[BaseTool]] — instantiate and use them like any other tool.
 ```

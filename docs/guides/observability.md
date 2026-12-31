@@ -363,8 +363,9 @@ the SDK/Instructor response hook does not report it.
 Give each agent a stable name, so spans group the same way across deployments and class renames:
 
 ```python
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 agent = AtomicAgent[InputSchema, OutputSchema](
-    config=AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"}, name="orchestrator_planning")
+    config=AgentConfig(client=client, model="gpt-5.6-terra", name="orchestrator_planning")
 )
 ```
 
@@ -448,6 +449,10 @@ environment settings, while the other settings still come from the environment.
 
 A truncated value gets a companion attribute with the original size, for example `atomic_agents.input.original_length`.
 Hiding wins over truncation, and a hidden payload is never serialized in the first place.
+
+A dict you pass to an agent or a decision is recorded as its input schema shows it, so a `SecretStr` field stays
+masked. A dict that doesn't fit the schema isn't recorded, but Pydantic's error message can quote it. `hide_inputs`
+covers that message too.
 
 Covered by hiding and truncation: `atomic_agents.input`, `atomic_agents.output`, `input.value`, `output.value`,
 `gen_ai.tool.call.arguments`, `gen_ai.tool.call.result` and `atomic_agents.llm.last_validation_error`. `tool.parameters`

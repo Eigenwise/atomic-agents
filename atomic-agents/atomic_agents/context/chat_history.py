@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Type, Union
 
 from instructor.processing.multimodal import PDF, Image, Audio
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base.multimodal import VideoURL
@@ -227,7 +227,7 @@ class ChatHistory(BaseChatHistory):
         """
         return self.current_turn_id
 
-    def delete_turn_id(self, turn_id: str):
+    def delete_turn_id(self, turn_id: str) -> None:
         """
         Delete messages from the history by its turn ID.
 
@@ -281,7 +281,7 @@ class ChatHistory(BaseChatHistory):
                 "role": message.role,
                 "content": {
                     "class_name": f"{content_class.__module__}.{class_name}",
-                    "data": message.content.model_dump_json(round_trip=True),
+                    "data": message.content.model_dump_json(round_trip=True, by_alias=False),
                 },
                 "turn_id": message.turn_id,
             }
@@ -413,104 +413,3 @@ class ChatHistory(BaseChatHistory):
             for attr_name, attr_value in obj.__dict__.items():
                 if attr_name != "__pydantic_fields_set__":  # Skip pydantic internal fields
                     self._process_multimodal_paths(attr_value)
-
-
-if __name__ == "__main__":
-    import instructor
-    from typing import List as TypeList, Dict as TypeDict
-    import os
-
-    # Define complex test schemas
-    class NestedSchema(BaseIOSchema):
-        """A nested schema for testing"""
-
-        nested_field: str = Field(..., description="A nested field")
-        nested_int: int = Field(..., description="A nested integer")
-
-    class ComplexInputSchema(BaseIOSchema):
-        """Complex Input Schema"""
-
-        text_field: str = Field(..., description="A text field")
-        number_field: float = Field(..., description="A number field")
-        list_field: TypeList[str] = Field(..., description="A list of strings")
-        nested_field: NestedSchema = Field(..., description="A nested schema")
-
-    class ComplexOutputSchema(BaseIOSchema):
-        """Complex Output Schema"""
-
-        response_text: str = Field(..., description="A response text")
-        calculated_value: int = Field(..., description="A calculated value")
-        data_dict: TypeDict[str, NestedSchema] = Field(..., description="A dictionary of nested schemas")
-
-    # Add a new multimodal schema for testing
-    class MultimodalSchema(BaseIOSchema):
-        """Schema for testing multimodal content"""
-
-        instruction_text: str = Field(..., description="The instruction text")
-        images: List[instructor.Image] = Field(..., description="The images to analyze")
-
-    # Create and populate the original history with complex data
-    original_history = ChatHistory(max_messages=10)
-
-    # Add a complex input message
-    original_history.add_message(
-        "user",
-        ComplexInputSchema(
-            text_field="Hello, this is a complex input",
-            number_field=3.14159,
-            list_field=["item1", "item2", "item3"],
-            nested_field=NestedSchema(nested_field="Nested input", nested_int=42),
-        ),
-    )
-
-    # Add a complex output message
-    original_history.add_message(
-        "assistant",
-        ComplexOutputSchema(
-            response_text="This is a complex response",
-            calculated_value=100,
-            data_dict={
-                "key1": NestedSchema(nested_field="Nested output 1", nested_int=10),
-                "key2": NestedSchema(nested_field="Nested output 2", nested_int=20),
-            },
-        ),
-    )
-
-    # Test multimodal functionality if test image exists
-    test_image_path = os.path.join("test_images", "test.jpg")
-    if os.path.exists(test_image_path):
-        # Add a multimodal message
-        original_history.add_message(
-            "user",
-            MultimodalSchema(
-                instruction_text="Please analyze this image", images=[instructor.Image.from_path(test_image_path)]
-            ),
-        )
-
-    # Continue with existing tests...
-    dumped_data = original_history.dump()
-    print("Dumped data:")
-    print(dumped_data)
-
-    # Create a new history and load the dumped data
-    loaded_history = ChatHistory()
-    loaded_history.load(dumped_data)
-
-    # Print detailed information about the loaded history
-    print("\nLoaded history details:")
-    for i, message in enumerate(loaded_history.history):
-        print(f"\nMessage {i + 1}:")
-        print(f"Role: {message.role}")
-        print(f"Turn ID: {message.turn_id}")
-        print(f"Content type: {type(message.content).__name__}")
-        print("Content:")
-        for field, value in message.content.model_dump().items():
-            print(f"  {field}: {value}")
-
-    # Final verification
-    print("\nFinal verification:")
-    print(f"Max messages: {loaded_history.max_messages}")
-    print(f"Current turn ID: {loaded_history.get_current_turn_id()}")
-    print("Last message content:")
-    last_message = loaded_history.history[-1]
-    print(last_message.content.model_dump())

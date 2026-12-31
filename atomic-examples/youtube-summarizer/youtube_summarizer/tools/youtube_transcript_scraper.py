@@ -7,6 +7,7 @@ from pydantic import Field, BaseModel
 from datetime import datetime
 
 from googleapiclient.discovery import build
+from googleapiclient.http import build_http
 from youtube_transcript_api import (
     NoTranscriptFound,
     TranscriptsDisabled,
@@ -76,9 +77,11 @@ class YouTubeTranscriptToolConfig(BaseToolConfig):
 
     Attributes:
         languages (List[str]): List of language codes to try when fetching transcripts.
+        api_key (Optional[str]): YouTube API key for the video metadata. YOUTUBE_API_KEY when left out.
     """
 
     languages: List[str] = ["en", "en-US", "en-GB"]
+    api_key: Optional[str] = None
 
 
 #####################
@@ -106,6 +109,7 @@ class YouTubeTranscriptTool(BaseTool[YouTubeTranscriptToolInputSchema, YouTubeTr
         """
         super().__init__(config)
         self.languages = config.languages
+        self.api_key = config.api_key
 
     def run(self, params: YouTubeTranscriptToolInputSchema) -> YouTubeTranscriptToolOutputSchema:
         """
@@ -132,7 +136,7 @@ class YouTubeTranscriptTool(BaseTool[YouTubeTranscriptToolInputSchema, YouTubeTr
 
         transcripts = fetched_transcript.to_raw_data()
         transcript_text = " ".join([transcript["text"] for transcript in transcripts])
-        total_duration = sum([transcript["duration"] for transcript in transcripts])
+        total_duration = max((transcript["start"] + transcript["duration"] for transcript in transcripts), default=0.0)
 
         metadata = self.fetch_video_metadata(video_id)
 
@@ -197,10 +201,11 @@ class YouTubeTranscriptTool(BaseTool[YouTubeTranscriptToolInputSchema, YouTubeTr
         Raises:
             Exception: If no metadata is found for the video.
         """
-        api_key = os.getenv("YOUTUBE_API_KEY")
-        youtube = build("youtube", "v3", developerKey=api_key)
+        youtube = build("youtube", "v3", http=build_http())
         try:
             request = youtube.videos().list(part="snippet", id=video_id)
+            # A key in the address would stand in the text of every HttpError.
+            request.headers["X-Goog-Api-Key"] = self.api_key or os.getenv("YOUTUBE_API_KEY", "")
             response = request.execute()
         finally:
             youtube.close()

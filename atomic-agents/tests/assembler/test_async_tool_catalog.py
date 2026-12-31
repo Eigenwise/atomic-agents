@@ -139,15 +139,17 @@ async def test_loaded_tools_readme_resume_and_cleanup(repository, monkeypatch):
         await pilot.pause()
         assert not screen.tool_list.loading
         assert {tool["name"] for tool in screen.tool_list.item_list} == {"Sample Tool", "Second Tool"}
-        screen.tool_list.focus()
-        screen.tool_list.index = 0
-        await pilot.pause()
+        await pilot.press("down")
+        assert screen.tool_list.index == 1
         await pilot.press("i")
         assert isinstance(app.screen, ToolInfoScreen)
+        assert app.screen.tool_name == screen.tool_list.item_list[1]["name"]
         assert "Available tool." in app.screen.readme_content
         await pilot.press("escape")
         assert app.screen is screen
         assert len(screen.tool_list.item_list) == 2
+        await pilot.pause()
+        assert screen.tool_list.index == 0
         assert len(calls) == 1
         temp = Path(screen.github_repo_cloner.temp_dir)
         await pilot.press("escape")
@@ -171,6 +173,8 @@ async def test_late_result_does_not_replace_a_covering_screen(repository, blocke
         await pilot.pause()
         assert app.screen is app.catalog
         assert len(app.catalog.tool_list.item_list) == 2
+        await pilot.press("down")
+        assert app.catalog.tool_list.index == 1
 
 
 @pytest.mark.asyncio

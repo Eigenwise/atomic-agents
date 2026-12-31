@@ -84,7 +84,7 @@ class BaseChatHistory(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def delete_turn_id(self, turn_id: str):
+    def delete_turn_id(self, turn_id: str) -> None:
         """
         Deletes all messages belonging to the given turn ID.
 

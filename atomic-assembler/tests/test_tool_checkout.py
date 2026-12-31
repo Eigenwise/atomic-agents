@@ -34,6 +34,7 @@ def test_custom_branch(tmp_path):
         )
     finally:
         cloner.cleanup()
+    assert not Path(cloner.temp_dir).exists()
 
 
 def test_failed_clone_releases_temp_folder(tmp_path):

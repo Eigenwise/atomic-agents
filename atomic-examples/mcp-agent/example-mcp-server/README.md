@@ -116,7 +116,7 @@ In SSE mode, the client connects to the server over HTTP:
 mcp_server_url: str = "http://localhost:6969"
 ```
 
-This mode is better for production deployments, sharing tools across multiple clients, or when the server needs to run on a different machine.
+The [MCP specification](https://modelcontextprotocol.io/specification/2025-03-26/basic/transports) has replaced this transport with Streamable HTTP (HTTP Stream Mode below). It's here for servers and clients that still use it.
 
 ### HTTP Stream Mode Connection
 
@@ -126,7 +126,7 @@ In HTTP Stream mode, the client connects to the server's `/mcp` endpoint:
 mcp_server_url: str = "http://localhost:6969/mcp"
 ```
 
-This mode supports a streaming RPC-like interaction over HTTP, where the client can negotiate a session, send JSON-RPC calls, and terminate the session.
+This mode supports a streaming RPC-like interaction over HTTP, where the client can negotiate a session, send JSON-RPC calls, and terminate the session. It's the one for production deployments, sharing tools across multiple clients, or when the server needs to run on a different machine.
 
 ## Developing Your Server
 

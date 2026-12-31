@@ -131,13 +131,12 @@ class ChatOutput(BaseIOSchema):
 
 # Create history and agent
 history = ChatHistory(max_messages=100)
-client = instructor.from_openai(openai.OpenAI())
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 
 agent = AtomicAgent[ChatInput, ChatOutput](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         history=history,
     )
 )
@@ -233,7 +232,6 @@ history = ChatHistory()
 agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=history
 ))
 
@@ -255,7 +253,7 @@ response2 = agent.run(Input(text="What's my name?"))
 # Internally:
 # 1. history.initialize_turn() -> turn_id = "def-456" (NEW turn)
 # 2. history.add_message("user", Input(text="What's..."))
-# 3. LLM called with FULL history (all 4 messages)
+# 3. LLM called with FULL history (all 3 messages)
 # 4. history.add_message("assistant", Output(reply="Your name is Alice!"))
 
 print(f"After run 2: {history.get_message_count()} messages")  # 4 messages
@@ -288,8 +286,11 @@ All execution methods handle memory the same way:
 
 ```python
 # Streaming example - memory works identically
+printed = ""
 async for chunk in agent.run_async_stream(Input(text="Hello")):
-    print(chunk.reply, end="", flush=True)
+    text = chunk.reply or ""  # the whole reply so far
+    print(text[len(printed):], end="", flush=True)
+    printed = text
 # History is updated with complete response after stream finishes
 ```
 
@@ -332,7 +333,6 @@ history.load(serialized)
 agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=history,  # Restored history!
 ))
 
@@ -490,7 +490,7 @@ video through the framework's own `VideoURL` type.
 ### Adding Multimodal Messages
 
 ```python
-from instructor import Image, PDF, Audio
+from instructor.processing.multimodal import Image, PDF, Audio
 from atomic_agents import BaseIOSchema
 from pydantic import Field
 from typing import List
@@ -650,7 +650,6 @@ system_prompt = SystemPromptGenerator(
 agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     system_prompt_generator=system_prompt,
 ))
 
@@ -779,7 +778,6 @@ shared_history = ChatHistory()
 technical_agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=shared_history,  # Same history
     system_prompt_generator=SystemPromptGenerator(
         background=["You are a technical expert."]
@@ -790,7 +788,6 @@ technical_agent = AtomicAgent[Input, Output](config=AgentConfig(
 communication_agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=shared_history,  # Same history!
     system_prompt_generator=SystemPromptGenerator(
         background=["You simplify technical explanations."]
@@ -839,14 +836,12 @@ flowchart TB
 agent_a = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=ChatHistory(),  # Independent
 ))
 
 agent_b = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=ChatHistory(),  # Independent
 ))
 
@@ -915,14 +910,12 @@ class ReviewerOutput(BaseIOSchema):
 writer = AtomicAgent[WriterInput, WriterOutput](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=ChatHistory(),
 ))
 
 reviewer = AtomicAgent[ReviewerInput, ReviewerOutput](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=ChatHistory(),
 ))
 
@@ -1017,7 +1010,6 @@ task_context = TaskContextProvider()
 supervisor = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=ChatHistory(),
 ))
 supervisor.register_context_provider("task", task_context)
@@ -1025,7 +1017,6 @@ supervisor.register_context_provider("task", task_context)
 worker1 = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=ChatHistory(),
 ))
 worker1.register_context_provider("task", task_context)
@@ -1035,7 +1026,7 @@ task_context.set_task("Research and summarize AI trends")
 
 # Worker does subtask
 result1 = worker1.run(Input(text="Research NLP trends"))
-task_context.add_result("NLP Research", result1.response)
+task_context.add_result("NLP Research", result1.reply)
 
 # Supervisor sees worker's result via context provider
 summary = supervisor.run(Input(text="Synthesize the research findings"))
@@ -1082,7 +1073,6 @@ memory_provider = MemoryContextProvider(long_term)
 agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=ChatHistory(max_messages=20),  # Short-term limited
 ))
 agent.register_context_provider("memory", memory_provider)
@@ -1094,7 +1084,7 @@ for topic in topics:
     response = agent.run(Input(text=f"Research {topic} and identify key facts"))
 
     # Extract and store important facts in long-term memory
-    long_term.add_fact(f"{topic}: {response.response[:200]}")
+    long_term.add_fact(f"{topic}: {response.reply[:200]}")
 
     # ChatHistory may overflow, but long-term memory persists
     # Agent always has access via context provider
@@ -1122,8 +1112,6 @@ final = agent.run(Input(text="Synthesize all research into recommendations"))
 ### Managing Context Window Limits
 
 ```python
-from atomic_agents.utils import get_context_token_count
-
 # Monitor token usage
 token_info = agent.get_context_token_count()
 print(f"Total tokens: {token_info.total}")
@@ -1162,7 +1150,7 @@ def test_conversation_continuity(agent_with_history):
     agent_with_history.run(Input(text="My name is Bob"))
     response = agent_with_history.run(Input(text="What's my name?"))
 
-    assert "Bob" in response.response
+    assert "Bob" in response.reply
 
 def test_history_persistence(agent_with_history):
     """Test serialization/deserialization."""

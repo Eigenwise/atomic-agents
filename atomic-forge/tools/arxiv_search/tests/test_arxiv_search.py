@@ -71,6 +71,26 @@ def test_build_search_query_groups_a_multi_word_query_before_the_category(tool):
     assert tool._build_search_query("ti:RAG OR abs:agents", "cs.AI") == "(ti:RAG OR abs:agents) AND cat:cs.AI"
 
 
+@pytest.mark.parametrize("sort_by", ["submittedDate", "lastUpdatedDate"])
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        ("RAG", "all:RAG"),
+        ("graph neural networks", "all:graph AND all:neural AND all:networks"),
+        ("What is chain-of-thought prompting?", "all:What AND all:chain-of-thought AND all:prompting"),
+        ('"graph neural networks" for molecules', 'all:"graph neural networks" AND all:molecules'),
+        ("vision & language - a survey", "all:vision AND all:language AND all:survey"),
+        ("LLM OR agents", "all:LLM OR agents"),
+        ("(LLM agents)", "all:(LLM agents)"),
+        ("to be or not to be", "all:to be or not to be"),
+        ("ti:RAG OR abs:agents", "ti:RAG OR abs:agents"),
+    ],
+)
+def test_build_search_query_requires_every_word_when_sorting_by_date(tool, query, expected, sort_by):
+    assert tool._build_search_query(query, None, sort_by) == expected
+    assert tool._build_search_query(query, "cs.AI", sort_by) == f"({expected}) AND cat:cs.AI"
+
+
 def test_build_search_query_field_prefix_and_category(tool):
     assert tool._build_search_query("ti:RAG", "cs.AI") == "(ti:RAG) AND cat:cs.AI"
 
@@ -103,6 +123,26 @@ async def test_metadata_and_date_queries_reach_http_endpoint_unchanged(query, ca
     assert received == [expected]
     assert len(output.results) == 2
     assert all(paper.query == query for paper in output.results)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "sort_by, expected", [("relevance", "all:diffusion model"), ("submittedDate", "all:diffusion AND all:model")]
+)
+async def test_sort_order_decides_how_keywords_reach_the_http_endpoint(sort_by, expected):
+    received = []
+
+    async def search(request):
+        received.append(request.query["search_query"])
+        return web.Response(text=SAMPLE_FEED, content_type="application/atom+xml")
+
+    app = web.Application()
+    app.router.add_get("/query", search)
+    async with TestServer(app) as server:
+        tool = ArxivSearchTool(ArxivSearchToolConfig(base_url=str(server.make_url("/query"))))
+        await tool.run_async(ArxivSearchToolInputSchema(queries=["diffusion model"], sort_by=sort_by))
+
+    assert received == [expected]
 
 
 def test_extract_id_strips_version_and_url(tool):
@@ -184,6 +224,58 @@ async def test_run_async_skips_failed_query(tool):
 
     assert len(out.results) == 2
     assert all(p.query == "good" for p in out.results)
+
+
+EMPTY_FEED = """<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <title>arXiv Query: search_query=all:nothing</title>
+</feed>
+"""
+
+
+async def _run_against(handler, queries):
+    app = web.Application()
+    app.router.add_get("/query", handler)
+    async with TestServer(app) as server:
+        tool = ArxivSearchTool(ArxivSearchToolConfig(base_url=str(server.make_url("/query"))))
+        return await tool.run_async(ArxivSearchToolInputSchema(queries=queries))
+
+
+@pytest.mark.asyncio
+async def test_rate_limited_query_is_reported_next_to_successful_results():
+    async def search(request):
+        if request.query["search_query"] == "all:graphs":
+            return web.Response(status=429, text="Rate exceeded.")
+        return web.Response(text=SAMPLE_FEED, content_type="application/atom+xml")
+
+    output = await _run_against(search, ["RAG", "graphs"])
+
+    assert [paper.query for paper in output.results] == ["RAG", "RAG"]
+    assert [failure.query for failure in output.failures] == ["graphs"]
+    assert "429" in output.failures[0].error
+
+
+@pytest.mark.asyncio
+async def test_rejected_query_is_reported_instead_of_returning_no_papers():
+    async def search(request):
+        return web.Response(status=400, text="Invalid query string: '('", content_type="application/atom+xml")
+
+    output = await _run_against(search, ["("])
+
+    assert output.results == []
+    assert [failure.query for failure in output.failures] == ["("]
+    assert "400" in output.failures[0].error
+
+
+@pytest.mark.asyncio
+async def test_successful_empty_search_has_no_failures():
+    async def search(request):
+        return web.Response(text=EMPTY_FEED, content_type="application/atom+xml")
+
+    output = await _run_against(search, ["nothing"])
+
+    assert output.results == []
+    assert output.failures == []
 
 
 def test_run_invokes_run_async(tool):

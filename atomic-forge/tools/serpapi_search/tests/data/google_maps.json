@@ -1,0 +1,133 @@
+{
+  "search_metadata": {
+    "status": "Success"
+  },
+  "local_results": [
+    {
+      "position": 1,
+      "title": "Spokesman Coffee",
+      "place_id": "ChIJi2BGaZi0RIYRInyNRfvjmIM",
+      "gps_coordinates": {
+        "latitude": 30.2155763,
+        "longitude": -97.7624548
+      },
+      "rating": 4.7,
+      "reviews": 1113,
+      "type": "Coffee shop",
+      "types": [
+        "Coffee shop",
+        "Bar",
+        "Beer hall",
+        "Coffee roastery",
+        "Coffee wholesaler"
+      ],
+      "address": "440 E St Elmo Rd A2, Austin, TX 78745",
+      "country": "United States",
+      "open_state": "Open · Closes 7 PM",
+      "hours": "Open · Closes 7 PM",
+      "operating_hours": {
+        "sunday": "8 AM–7 PM",
+        "monday": "7 AM–9 PM",
+        "tuesday": "7 AM–9 PM",
+        "wednesday": "7 AM–9 PM",
+        "thursday": "7 AM–2 PM (New Year's Eve hours)",
+        "friday": "9 AM–9 PM (New Year's Day hours)",
+        "saturday": "8 AM–7 PM"
+      },
+      "phone": "(512) 586-9657",
+      "website": "http://www.spokesmancoffee.com/",
+      "description": "Funky stop for craft coffee & draft beer. Roast house with artsy vibe serving craft coffee, wine, draft beer & food.",
+      "extensions": [
+        {
+          "accessibility": [
+            "Wheelchair accessible entrance",
+            "Wheelchair accessible parking lot",
+            "Wheelchair accessible restroom",
+            "Wheelchair accessible seating"
+          ]
+        }
+      ]
+    },
+    {
+      "position": 2,
+      "title": "Epoch Coffee",
+      "place_id": "ChIJG-gJw2vKRIYROWi2uwOp8QE",
+      "gps_coordinates": {
+        "latitude": 30.318603699999997,
+        "longitude": -97.72454019999999
+      },
+      "rating": 4.5,
+      "reviews": 2556,
+      "type": "Coffee shop",
+      "types": [
+        "Coffee shop"
+      ],
+      "address": "221 W N Loop Blvd, Austin, TX 78751",
+      "country": "United States",
+      "open_state": "Open · Closes 12 AM",
+      "hours": "Open · Closes 12 AM",
+      "operating_hours": {
+        "sunday": "6 AM–12 AM",
+        "monday": "6 AM–12 AM",
+        "tuesday": "6 AM–12 AM",
+        "wednesday": "6 AM–12 AM",
+        "thursday": "6 AM–10 PM (New Year's Eve hours)",
+        "friday": "8 AM–12 AM (New Year's Day hours)",
+        "saturday": "6 AM–12 AM"
+      },
+      "phone": "(512) 454-3762",
+      "website": "http://www.epochcoffee.com/",
+      "description": "Hip coffee shop with light bites. Cool, vibrant small-chain cafe featuring nibbles, tea & carefully brewed espresso drinks.",
+      "extensions": [
+        {
+          "accessibility": [
+            "Wheelchair accessible entrance",
+            "Wheelchair accessible parking lot",
+            "Wheelchair accessible restroom",
+            "Wheelchair accessible seating"
+          ]
+        }
+      ]
+    },
+    {
+      "position": 3,
+      "title": "BRB Coffee",
+      "place_id": "ChIJm3f11RnLRIYRvuJG0P8_6bw",
+      "gps_coordinates": {
+        "latitude": 30.3012578,
+        "longitude": -97.73866919999999
+      },
+      "rating": 4.9,
+      "reviews": 353,
+      "type": "Coffee shop",
+      "types": [
+        "Coffee shop"
+      ],
+      "address": "3501 Guadalupe St, Austin, TX 78705",
+      "country": "United States",
+      "open_state": "Open · Closes 9 PM",
+      "hours": "Open · Closes 9 PM",
+      "operating_hours": {
+        "sunday": "9 AM–9 PM",
+        "monday": "8 AM–9 PM",
+        "tuesday": "8 AM–9 PM",
+        "wednesday": "8 AM–9 PM",
+        "thursday": "8 AM–9 PM (New Year's Eve might affect these hours)",
+        "friday": "8 AM–9 PM (New Year's Day might affect these hours)",
+        "saturday": "9 AM–9 PM"
+      },
+      "phone": "(614) 772-8409",
+      "website": "https://brbcoffee-atx.com/",
+      "extensions": [
+        {
+          "accessibility": [
+            "Wheelchair accessible entrance",
+            "Wheelchair accessible parking lot",
+            "Wheelchair accessible restroom",
+            "Wheelchair accessible seating"
+          ]
+        }
+      ]
+    }
+  ]
+}

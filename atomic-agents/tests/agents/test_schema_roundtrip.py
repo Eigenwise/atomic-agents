@@ -46,11 +46,19 @@ class PlainOutput(BaseIOSchema):
     message: str = Field(alias="reply")
 
 
+class OrderOutput(BaseIOSchema):
+    """Expose an order ID in camel case to downstream clients."""
+
+    model_config = {"serialize_by_alias": True}
+    order_id: str = Field(serialization_alias="orderId")
+
+
 CASES = [
     pytest.param(JsonOutput, {"jsonPayload": "[1,2,3]"}, id="json-field"),
     pytest.param(NestedJsonOutput, {"result": {"payload": '{"items":[1,2,3]}'}}, id="nested-json-field"),
     pytest.param(ComputedOutput, {"values": [1, 2, 3]}, id="computed-field"),
     pytest.param(PlainOutput, {"reply": "hello"}, id="plain-alias-control"),
+    pytest.param(OrderOutput, {"order_id": "A-42"}, id="serialization-alias"),
 ]
 
 
@@ -171,4 +179,5 @@ def test_history_dump_load_roundtrip(schema, arguments):
     assert [message.role for message in restored.history] == ["user", "assistant"]
     assert type(restored.history[-1].content) is schema
     assert restored.history[-1].content == expected
+    assert restored.get_history()[-1]["content"] == expected.model_dump_json()
     assert restored.dump() == serialized

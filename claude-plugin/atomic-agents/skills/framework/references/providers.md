@@ -80,7 +80,7 @@ from groq import Groq
 from instructor import Mode
 
 client = instructor.from_groq(Groq(api_key=os.environ["GROQ_API_KEY"]), mode=Mode.JSON)
-model = "llama-3.3-70b-versatile"
+model = "openai/gpt-oss-120b"
 api_params = {"max_tokens": 2048}
 # In AgentConfig: mode=Mode.JSON
 ```
@@ -115,7 +115,7 @@ client = instructor.from_genai(
     google.genai.Client(api_key=os.environ["GEMINI_API_KEY"]),
     mode=Mode.GENAI_TOOLS,
 )
-model = "gemini-2.5-flash"
+model = "gemini-3.5-flash-lite"
 api_params = {}
 # In AgentConfig: assistant_role="model", mode=Mode.GENAI_TOOLS
 ```
@@ -155,8 +155,8 @@ api_params = {"max_tokens": 2048}
 
 ## Picking a model
 
-- **Drafting / simple chat** — `gpt-5.6-terra`, `claude-haiku-4-5`, or a Groq Llama for cost.
-- **Tool use, multi-agent routing** — `gpt-5` or `claude-sonnet-4-6`.
+- **Drafting / simple chat** — `gpt-5.6-terra`, `claude-haiku-4-5`, or `openai/gpt-oss-120b` on Groq for cost.
+- **Tool use, multi-agent routing** — `gpt-6.2-sol` (with `mode=Mode.JSON_SCHEMA`) or `claude-sonnet-4-6`.
 - **Hardest reasoning** — `claude-opus-4-6` or reasoning-tier OpenAI models.
 - **Local / offline** — Ollama with `llama3.1` or a code-specialized variant.
 
@@ -169,7 +169,7 @@ Common keys:
 - `max_tokens` — Anthropic requires it. OpenAI's reasoning models refuse it on Chat Completions: use `max_completion_tokens` there.
 - `temperature` — all providers.
 - `top_p` — most providers.
-- `reasoning_effort` — OpenAI reasoning models only. With `Mode.TOOLS`, models since GPT-5.4 accept only `"none"`; models before GPT-5.1 don't know that value.
+- `reasoning_effort` — OpenAI reasoning models only. With `Mode.TOOLS`, models since GPT-5.4 accept only `"none"`; some older models don't know that value.
 - `frequency_penalty`, `presence_penalty` — OpenAI/OpenRouter.
 
 Unknown keys are forwarded verbatim; the provider raises if it dislikes them.
