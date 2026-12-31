@@ -499,10 +499,12 @@ def test_a_command_that_holds_a_key_in_front_does_not_show_it(command, caplog):
     assert KEY not in "".join(traceback.format_exception(missing.value)) + caplog.text
 
 
-def test_a_password_that_ends_the_address_too_early_is_not_shown():
-    with pytest.raises(ValueError, match="no number as its port") as refused:
-        MCPConnection(url=f"https://user:{KEY}/x@shop.example/mcp")
+@pytest.mark.parametrize("character", ["/", "#", "[", "\u2100"])
+def test_a_password_that_breaks_the_address_is_not_shown(character):
+    with pytest.raises(ValueError, match="The `url` can't be read") as refused:
+        MCPConnection(url=f"https://user:{KEY}{character}x@shop.example/mcp")
     assert KEY not in "".join(traceback.format_exception(refused.value))
+    assert refused.value.__context__ is None
 
 
 def test_a_working_directory_beside_a_connection_is_refused():

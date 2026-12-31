@@ -6,7 +6,7 @@ from enum import Enum
 import re
 import shlex
 import sys
-from urllib.parse import SplitResult, urlsplit
+from urllib.parse import urlsplit
 
 
 class MCPTransportType(Enum):
@@ -50,13 +50,9 @@ class MCPConnection:
         if self.url is not None:
             if self.env is not None or self.working_directory is not None:
                 raise ValueError("`env` and `working_directory` go with a `command`, not with a `url`")
-            address = urlsplit(self.url)
-            if address.scheme not in ("http", "https") or not address.hostname:
-                raise ValueError(
-                    "The `url` of an MCP server starts with http:// or https://. "
-                    "For a server you start with a command, write MCPConnection(command=...)"
-                )
-            _refuse_a_port_that_is_no_number(address)
+            problem = _address_problem(self.url)
+            if problem is not None:
+                raise ValueError(problem)
         else:
             if self.headers is not None or self.sse:
                 raise ValueError("`headers` and `sse` go with a `url`, not with a `command`")
@@ -88,12 +84,22 @@ class MCPConnection:
         return f"the MCP server at {address.scheme}://{address.netloc.rpartition('@')[2]}"
 
 
-def _refuse_a_port_that_is_no_number(address: SplitResult) -> None:
+def _address_problem(url: str) -> str | None:
     try:
+        address = urlsplit(url)
         address.port
     except ValueError:
-        # The original error shows that text, which is a part of the password when there's a / or # in it.
-        raise ValueError("The `url` has no number as its port. In a password, write / as %2F and # as %23") from None
+        # Given back, not raised here: a new error would carry the original one, which can show the password.
+        return (
+            "The `url` can't be read. Its port has to be a number, and in a password special characters "
+            "have to be encoded: urllib.parse.quote(password, safe='')"
+        )
+    if address.scheme not in ("http", "https") or not address.hostname:
+        return (
+            "The `url` of an MCP server starts with http:// or https://. "
+            "For a server you start with a command, write MCPConnection(command=...)"
+        )
+    return None
 
 
 def connection_to(
