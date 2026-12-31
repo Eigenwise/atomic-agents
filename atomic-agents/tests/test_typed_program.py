@@ -29,6 +29,12 @@ class Results(BaseIOSchema):
     titles: list[str]
 
 
+class CountedResults(Results):
+    """What the search found, and how much there is."""
+
+    total: int
+
+
 class SearchTool(BaseTool[Search, Results]):
     """Finds pages."""
 
@@ -63,3 +69,15 @@ def test_a_schema_read_from_the_class_keeps_its_type() -> None:
     assert_type(SearchTool.input_schema, type[Search])
     assert_type(SearchTool().output_schema, type[Results])
     assert SearchTool.input_schema(query="parcels") == Search(query="parcels")
+
+
+def test_a_tool_may_still_give_its_schema_with_a_property() -> None:
+    class CountingSearchTool(SearchTool):
+        """Finds pages, and says how many."""
+
+        @property
+        def output_schema(self) -> type[CountedResults]:
+            return CountedResults
+
+    assert_type(CountingSearchTool().output_schema, type[CountedResults])
+    assert CountingSearchTool().output_schema is CountedResults

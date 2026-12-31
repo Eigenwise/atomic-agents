@@ -1,18 +1,33 @@
 """Resolve schema parameters through reusable generic subclasses, for an instance and for its class."""
 
 from collections.abc import Callable
-from typing import Any, Never, TypeVar, get_args, get_origin
+from typing import Any, Never, Protocol, TypeVar, get_args, get_origin
 
 from atomic_agents.base.base_io_schema import BaseIOSchema
 
 
-class schema_property[Schema: BaseIOSchema]:
+class SchemaProperty[Schema: BaseIOSchema](Protocol):
     """
-    A read-only property that a class answers too, with what its instances would give.
+    What a type checker sees of a schema property.
+
+    A protocol, because an ordinary property fits it: a subclass that gives its schema with @property has to pass.
+    """
+
+    def __get__(self, instance: Any, owner: type | None = None, /) -> type[Schema]:
+        """Read the schema from an instance, or from the class."""
+        ...
+
+
+def schema_property[Schema: BaseIOSchema](read: Callable[[Any], type[Schema]]) -> SchemaProperty[Schema]:
+    """
+    Make a read-only property that a class answers too, with what its instances would give.
 
     The decorated function gets the instance, or the class when the schema is read from there.
     """
+    return _SchemaOfInstanceAndClass(read)
 
+
+class _SchemaOfInstanceAndClass[Schema: BaseIOSchema]:
     def __init__(self, read: Callable[[Any], type[Schema]]) -> None:
         self._read = read
         self.__doc__ = read.__doc__
@@ -20,7 +35,7 @@ class schema_property[Schema: BaseIOSchema]:
     def __set_name__(self, owner: type, name: str) -> None:
         self._base = owner
 
-    def __get__(self, instance: object | None, owner: type) -> type[Schema]:
+    def __get__(self, instance: object | None, owner: Any = None, /) -> type[Schema]:
         if instance is not None:
             return self._read(instance)
         # Only an AttributeError lets hasattr, inspect and mock pass over a class without schemas.
