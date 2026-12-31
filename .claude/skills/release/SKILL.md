@@ -12,7 +12,7 @@ metadata:
 
 | Request | Stop after |
 | --- | --- |
-| Bump or set the version | Show the local version and lockfile diff. Commit only if requested. |
+| Bump or set the version | Show the local diff of the version, the lockfile and the changelog. Commit only if requested. |
 | Prepare or build a release | Show the local wheel and sdist with their SHA-256 hashes. |
 | Release, publish, or deploy | Prepare the requested targets, show the publication plan, and wait for explicit approval of those actions. |
 | Continue or retry | Recover the exact version, commit and artifacts from the previous attempt. Check what already exists. |
@@ -25,7 +25,7 @@ The maintainer's `build_and_deploy.ps1` command combines a bump, build and PyPI 
 2. For a new bump, record the absolute target once. Increment the requested major, minor or patch component, zeroing the components to its right. If the request could refer to a previously prepared version and the target is unclear, resolve that before editing.
 3. Set just two values to that target: `[project].version` in the root `pyproject.toml` and the version of the `atomic-agents` package with `source = { editable = "." }` in `uv.lock`. This preserves the other workspace packages and the existing lockfile format. If either value is already correct, leave it in place.
 4. With a version bump, `CHANGELOG.md` gets its lines: what stands under "Unreleased" moves under the new version and date.
-5. Run `uv lock --check`, inspect `git diff HEAD -- pyproject.toml uv.lock`, and verify both values. **End a version-only request here.** Leave credentials, builds, pushes, tags and releases alone.
+5. Run `uv lock --check`, inspect `git diff HEAD -- pyproject.toml uv.lock CHANGELOG.md`, and verify both values and the new heading. **End a version-only request here.** Leave credentials, builds, pushes, tags and releases alone.
 
 ## Build locally
 
