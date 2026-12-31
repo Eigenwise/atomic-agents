@@ -35,24 +35,29 @@ def checked_input[Schema: BaseIOSchema](user_input: object, schema: type[Schema]
     if not _says_which_fields(schema):
         if isinstance(user_input, tolerated):
             return cast(Schema, user_input)
-        raise TypeError(f"Got {type(user_input).__name__}. Pass an instance of a schema, the declared input is {schema}.")
+        raise TypeError(f"Got {type(user_input).__name__}. {_what_to_pass(schema)}")
     if isinstance(user_input, schema):
         return user_input
 
-    what_to_pass = f"Pass a {schema.__name__}, or a dict with its fields: {', '.join(schema.model_fields)}."
     if isinstance(user_input, dict):
         try:
             return schema.model_validate(user_input, by_name=True)
         except ValidationError as error:
-            error.add_note(what_to_pass)
+            error.add_note(_what_to_pass(schema))
             raise
 
     passed = type(user_input).__name__
-    problem = f"Got {passed}. {what_to_pass}"
+    problem = f"Got {passed}. {_what_to_pass(schema)}"
     if not isinstance(user_input, tolerated):
         raise TypeError(problem)
     warn_caller(f"{problem} Or name {passed} as the input schema, in the square brackets. This becomes an error in 3.0.")
     return cast(Schema, user_input)
+
+
+def _what_to_pass(schema: type[BaseIOSchema]) -> str:
+    if not _says_which_fields(schema):
+        return f"Pass an instance of a schema, the declared input is {schema}."
+    return f"Pass a {schema.__name__}, or a dict with its fields: {', '.join(schema.model_fields)}."
 
 
 def _says_which_fields(schema: object) -> bool:
