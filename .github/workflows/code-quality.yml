@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   quality:
     name: Black, Flake8 and Pyright
@@ -23,7 +27,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install Dependencies
-        run: uv sync
+        run: uv sync --locked
 
       - name: Run Black Check
         run: uv run black --check atomic-agents atomic-assembler atomic-examples atomic-forge
@@ -54,7 +58,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install Dependencies
-        run: uv sync
+        run: uv sync --locked
 
       - name: Run framework and assembler tests
         run: uv run pytest --cov=atomic_agents atomic-agents atomic-assembler/tests
