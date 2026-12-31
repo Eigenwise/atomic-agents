@@ -45,6 +45,7 @@ Examples and docs:
 - New page: [which Instructor mode each model takes](https://eigenwise.github.io/atomic-agents/guides/models-and-modes.html). The OpenAI and
   Claude examples ask with `Mode.JSON_SCHEMA`, which the newest models want. (#591)
 - The error guide shows how to catch the errors that really come: one `InstructorRetryException`, with the cause inside it. (#592)
+- The streaming examples print each answer once, and no page or example names a model its provider has stopped. (#593)
 - The calculators in the orchestration and Phoenix examples no longer run the model's text as Python. (#581)
 
 ## 2.17.0 (2026-12-22)
