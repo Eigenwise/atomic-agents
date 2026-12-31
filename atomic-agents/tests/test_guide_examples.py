@@ -30,6 +30,7 @@ WHOLE_PAGE = None
     ("page", "section"),
     [
         ("guides/quickstart.md", WHOLE_PAGE),
+        ("guides/models-and-modes.md", WHOLE_PAGE),
         ("guides/orchestration.md", WHOLE_PAGE),
         ("guides/error-handling.md", WHOLE_PAGE),
         ("guides/hooks.md", WHOLE_PAGE),

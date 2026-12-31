@@ -38,7 +38,7 @@ initial_message = BasicChatOutputSchema(chat_message="Hello! How can I assist yo
 history.add_message("assistant", initial_message)
 
 # OpenAI client setup using the Instructor library
-client = instructor.from_openai(openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY")))
+client = instructor.from_openai(openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY")), mode=instructor.Mode.JSON_SCHEMA)
 
 # Create agent with type parameters
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
@@ -46,7 +46,7 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         client=client,
         model="gpt-5.6-terra",  # Using the latest model
         history=history,
-        model_api_parameters={"reasoning_effort": "none", "max_completion_tokens": 2048}
+        model_api_parameters={"max_completion_tokens": 2048}
     )
 )
 
@@ -67,8 +67,8 @@ while True:
     console.print("Agent: ", response.chat_message)
 ```
 
-OpenAI refuses this model's tool calls without `"reasoning_effort": "none"`. The [FAQ](faq.md#why-does-openai-refuse-my-agent-with-an-error-about-reasoning-effort) has
-the error message and the way to keep reasoning on.
+`Mode.JSON_SCHEMA` has OpenAI hold the model to your schema without a tool call, which this model would refuse by default.
+[Models and modes](models-and-modes.md) has the mode for other models.
 
 ## Token Counting
 
@@ -141,14 +141,13 @@ initial_message = BasicChatOutputSchema(chat_message="Hello! How can I assist yo
 history.add_message("assistant", initial_message)
 
 # OpenAI client setup using the Instructor library for async operations
-client = instructor.from_openai(openai.AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY")))
+client = instructor.from_openai(openai.AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY")), mode=instructor.Mode.JSON_SCHEMA)
 
 # Agent setup with specified configuration
 agent = AtomicAgent(
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         history=history,
     )
 )
@@ -229,7 +228,7 @@ initial_message = CustomOutputSchema(
 history.add_message("assistant", initial_message)
 
 # OpenAI client setup using the Instructor library
-client = instructor.from_openai(openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY")))
+client = instructor.from_openai(openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY")), mode=instructor.Mode.JSON_SCHEMA)
 
 # Custom system prompt
 system_prompt_generator = SystemPromptGenerator(
@@ -254,7 +253,6 @@ agent = AtomicAgent[BasicChatInputSchema, CustomOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=system_prompt_generator,
         history=history,
     )
@@ -294,7 +292,7 @@ The framework supports multiple AI providers:
     "groq": "openai/gpt-oss-120b",
     "ollama": "llama3",
     "gemini": "gemini-3.5-flash-lite",
-    "openrouter": "mistral/ministral-8b"
+    "openrouter": "mistralai/ministral-8b-2512"
 }
 ```
 
@@ -328,14 +326,14 @@ def setup_client(provider):
     if provider == "openai":
         from openai import OpenAI
         api_key = os.getenv("OPENAI_API_KEY")
-        client = instructor.from_openai(OpenAI(api_key=api_key))
+        client = instructor.from_openai(OpenAI(api_key=api_key), mode=instructor.Mode.JSON_SCHEMA)
         model = "gpt-5.6-terra"
-        model_api_parameters = {"reasoning_effort": "none", "max_completion_tokens": 2048}
+        model_api_parameters = {"max_completion_tokens": 2048}
 
     elif provider == "anthropic":
         from anthropic import Anthropic
         api_key = os.getenv("ANTHROPIC_API_KEY")
-        client = instructor.from_anthropic(Anthropic(api_key=api_key))
+        client = instructor.from_anthropic(Anthropic(api_key=api_key), mode=instructor.Mode.JSON_SCHEMA)
         model = "claude-haiku-5-5"
 
     elif provider == "groq":
@@ -379,7 +377,7 @@ def setup_client(provider):
                 api_key=api_key
             )
         )
-        model = "mistral/ministral-8b"
+        model = "mistralai/ministral-8b-2512"
 
     else:
         raise ValueError(f"Unsupported provider: {provider}")
@@ -430,17 +428,8 @@ export GEMINI_API_KEY="your-gemini-key"
 export OPENROUTER_API_KEY="your-openrouter-key"
 ```
 
-> **Instructor modes for OpenAI-compatible hosts:** hosts that do not speak the tools protocol — custom
-> `base_url` endpoints, local servers, and gateways — need `mode=instructor.Mode.JSON` on the Instructor
-> factory. `AgentConfig(mode=...)` follows the client automatically, so setting the factory mode alone is
-> enough; setting it explicitly to a mode from a different family than the client's logs a warning. See the
-> providers reference (`claude-plugin/atomic-agents/skills/framework/references/providers.md`) for the
-> per-provider values.
-
-> **`JSON_SCHEMA` on OpenAI is strict:** since Instructor 1.18, `mode=instructor.Mode.JSON_SCHEMA` sends OpenAI's
-> strict format. Optional fields become required (`null` is still allowed), and an output schema with a free dictionary
-> such as `dict[str, str]` raises a `ValueError` before anything is sent. Pass
-> `AgentConfig(model_api_parameters={"strict": False})` to get the earlier format back.
+Each model takes its own Instructor mode. [Models and modes](models-and-modes.md) lists them, with what to change when a
+model refuses.
 
 ## Running the Examples
 

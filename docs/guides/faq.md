@@ -77,14 +77,13 @@ from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicC
 from atomic_agents.context import ChatHistory
 
 # Create instructor client
-client = instructor.from_openai(openai.OpenAI())
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 
 # Create agent
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         history=ChatHistory()
     )
 )
@@ -96,60 +95,17 @@ print(response.chat_message)
 
 ### How do I use different LLM providers?
 
-Atomic Agents works with any provider supported by Instructor:
+Atomic Agents works with any provider supported by Instructor. You wrap the provider's client, and pick the mode your model
+takes:
 
-**OpenAI:**
-```python
-import instructor
-import openai
-
-client = instructor.from_openai(openai.OpenAI())
-```
-
-**Anthropic:**
 ```python
 import instructor
 from anthropic import Anthropic
 
-client = instructor.from_anthropic(Anthropic())
+client = instructor.from_anthropic(Anthropic(), mode=instructor.Mode.JSON_SCHEMA)
 ```
 
-**Groq:**
-```python
-import instructor
-from groq import Groq
-
-client = instructor.from_groq(Groq(), mode=instructor.Mode.JSON)
-```
-
-**Ollama (local models):**
-```python
-import instructor
-from openai import OpenAI
-
-client = instructor.from_openai(
-    OpenAI(
-        base_url="http://localhost:11434/v1",
-        api_key="ollama"
-    ),
-    mode=instructor.Mode.JSON
-)
-```
-
-**Google Gemini:**
-```python
-import instructor
-from openai import OpenAI
-import os
-
-client = instructor.from_openai(
-    OpenAI(
-        api_key=os.getenv("GEMINI_API_KEY"),
-        base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
-    ),
-    mode=instructor.Mode.JSON
-)
-```
+[Models and modes](models-and-modes.md) has that line for OpenAI, Claude, Gemini, Groq, Ollama and OpenRouter.
 
 ### How do I customize the system prompt?
 
@@ -179,7 +135,6 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=system_prompt
     )
 )
@@ -200,7 +155,6 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         history=history
     )
 )
@@ -244,7 +198,7 @@ class CustomOutputSchema(BaseIOSchema):
 
 # Use with agent
 agent = AtomicAgent[CustomInputSchema, CustomOutputSchema](
-    config=AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"})
+    config=AgentConfig(client=client, model="gpt-5.6-terra")
 )
 
 response = agent.run(CustomInputSchema(question="What is Python?"))
@@ -387,13 +341,12 @@ from atomic_agents.context import ChatHistory
 
 async def main():
     # Use async client
-    client = instructor.from_openai(AsyncOpenAI())
+    client = instructor.from_openai(AsyncOpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 
     agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
             model="gpt-5.6-terra",
-            model_api_parameters={"reasoning_effort": "none"},
             history=ChatHistory()
         )
     )
@@ -471,25 +424,19 @@ except ValidationError as e:
 ### Why does OpenAI refuse my agent with an error about reasoning effort?
 
 The error is a 400 that says function tools conflict with the default (or the requested) `reasoning_effort` in Chat
-Completions. Instructor sends your output schema as a tool, and since GPT-5.4 OpenAI's Chat Completions API only takes
-tools when reasoning is off ([OpenAI's guide](https://developers.openai.com/api/docs/guides/migrate-to-responses)).
-Turn it off:
+Completions. By default Instructor sends your output schema as a tool, and since GPT-5.4 OpenAI's Chat Completions API only
+takes tools when reasoning is off ([OpenAI's guide](https://developers.openai.com/api/docs/guides/migrate-to-responses)).
+Ask for the schema without a tool:
 
 ```python
-config = AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"})
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 ```
 
-An agent that leaves `model` out gets this setting along with the default model. For `gpt-6-luna` Instructor adds it, so that
-model works without the line.
+With the default mode, an agent that leaves `model` out sends `reasoning_effort: "none"` along with the default model, and
+for `gpt-6-luna` Instructor adds it, so both work as they are.
 
-To let the model reason, use OpenAI's Responses API instead. GPT-6 Astra and GPT-6.1 Sol take tools only there:
-
-```python
-client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.RESPONSES_TOOLS)
-config = AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning": {"effort": "low"}})
-```
-
-`gpt-5.6-terra` also refuses `max_tokens` on Chat Completions. The setting is called `max_completion_tokens` there.
+GPT-6 Astra, GPT-6.1 Sol and GPT-6.2 Sol take tools only on OpenAI's Responses API. [Models and modes](models-and-modes.md)
+has the mode that works without that setting, how to let a model reason, and the other refusals.
 
 ### How do I handle API rate limits?
 
@@ -589,8 +536,9 @@ agent = BaseAgent(BaseAgentConfig(
 ))
 
 # New
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 agent = AtomicAgent[MyInput, MyOutput](
-    AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"})
+    AgentConfig(client=client, model="gpt-5.6-terra")
 )
 ```
 

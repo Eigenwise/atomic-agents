@@ -310,7 +310,10 @@ Choose the right model for the task:
 
 ```python
 from enum import Enum
-from typing import Callable
+
+import instructor
+import openai
+from atomic_agents import AgentConfig, AtomicAgent, BasicChatInputSchema, BasicChatOutputSchema
 
 
 class TaskComplexity(Enum):
@@ -325,7 +328,7 @@ class ModelSelector:
     MODEL_MAP = {
         TaskComplexity.SIMPLE: ("gpt-6-luna", {}),
         TaskComplexity.MEDIUM: ("gpt-6-luna", {}),
-        TaskComplexity.COMPLEX: ("gpt-5.6-terra", {"reasoning_effort": "none"}),
+        TaskComplexity.COMPLEX: ("gpt-5.6-terra", {}),
     }
 
     @classmethod
@@ -363,6 +366,11 @@ def create_adaptive_agent(client, message: str) -> AtomicAgent:
             model_api_parameters=model_api_parameters
         )
     )
+
+
+# Usage
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
+agent = create_adaptive_agent(client, "Compare these two contracts")
 ```
 
 ## Connection Pooling
@@ -409,7 +417,7 @@ class ConnectionPool:
 # Usage
 pool = ConnectionPool(max_connections=50)
 openai_client = pool.create_openai_client(os.environ["OPENAI_API_KEY"])
-client = instructor.from_openai(openai_client)
+client = instructor.from_openai(openai_client, mode=instructor.Mode.JSON_SCHEMA)
 
 # Create multiple agents sharing the connection pool
 agent1 = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
@@ -499,8 +507,7 @@ class LazyAgentPool:
         return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
             config=AgentConfig(
                 client=self.client,
-                model="gpt-5.6-terra",
-                model_api_parameters={"reasoning_effort": "none"}
+                model="gpt-5.6-terra"
             )
         )
 

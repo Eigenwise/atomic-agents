@@ -147,7 +147,7 @@ def on_completion_error(error, **kwargs):
 
 def create_agent_with_hooks(schema_type: type, system_prompt: str = None) -> AtomicAgent:
     api_key = setup_api_key()
-    client = instructor.from_openai(openai.OpenAI(api_key=api_key))
+    client = instructor.from_openai(openai.OpenAI(api_key=api_key), mode=instructor.Mode.JSON_SCHEMA)
 
     # Create a system prompt generator if a system prompt is provided
     system_prompt_generator = SystemPromptGenerator(background=[system_prompt]) if system_prompt else None
@@ -155,7 +155,6 @@ def create_agent_with_hooks(schema_type: type, system_prompt: str = None) -> Ato
     config = AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         history=ChatHistory(),
         system_prompt_generator=system_prompt_generator,
     )

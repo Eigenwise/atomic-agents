@@ -72,9 +72,8 @@ youtube_knowledge_extraction_agent = AtomicAgent[
     YouTubeKnowledgeExtractionInputSchema, YouTubeKnowledgeExtractionOutputSchema
 ](
     config=AgentConfig(
-        client=instructor.from_openai(openai.OpenAI()),
+        client=instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA),
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=SystemPromptGenerator(
             background=[
                 "This Assistant is an expert at extracting knowledge and other insightful and interesting information from YouTube transcripts."

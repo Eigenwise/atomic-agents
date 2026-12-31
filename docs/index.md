@@ -73,6 +73,7 @@ This also installs the CLI *Atomic Assembler*, which can be used to download Too
 
 ```{note}
 The framework supports multiple providers through Instructor, including **OpenAI**, **Anthropic**, **Groq**, **Ollama** (local models), **Gemini**, and more!
+Models differ in how Instructor has to ask them for your schema: see [Models and modes](guides/models-and-modes.md).
 For a full list of all supported providers and their setup instructions, have a look at the [Instructor Integrations documentation](https://python.useinstructor.com/integrations/).
 ```
 
@@ -95,14 +96,13 @@ from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicC
 history = ChatHistory()
 
 # Set up client with your preferred provider
-client = instructor.from_openai(openai.OpenAI())  # Pass your API key here if not in environment
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)  # Pass your API key here if not in environment
 
 # Create an agent
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",  # Use your provider's model
-        model_api_parameters={"reasoning_effort": "none"},
         history=history
     )
 )

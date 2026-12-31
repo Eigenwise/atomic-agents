@@ -53,19 +53,43 @@ def value_that_fits(schema: dict[str, Any], definitions: dict[str, Any]) -> Any:
             raise NotImplementedError(f"No example value for JSON schema {schema}")
 
 
+def why_openai_refuses(body: dict[str, Any]) -> str | None:
+    if not body["model"].startswith("gpt-"):
+        return None
+    reasoning_effort = body.get("reasoning_effort")
+    if body["model"] == "gpt-6.2-sol" and reasoning_effort == "none":
+        return "Unsupported value: 'reasoning_effort' does not support 'none' with this model."
+    if "tools" in body and reasoning_effort != "none":
+        return "On this model, function tools conflict with the default 'reasoning_effort' in Chat Completions."
+    if "temperature" in body and reasoning_effort != "none":
+        return f"Unsupported value: 'temperature' does not support {body['temperature']} with this model."
+    if "max_tokens" in body:
+        return "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead."
+    return None
+
+
 def answer_in_the_requested_schema(request: httpx.Request) -> httpx.Response:
     body = json.loads(request.content)
-    if body["model"].startswith("gpt-") and body.get("reasoning_effort") != "none":
-        return httpx.Response(400, json={"error": {"message": "function tools conflict with 'reasoning_effort'"}})
-    function = body["tools"][0]["function"]
-    answer = value_that_fits(function["parameters"], function["parameters"].get("$defs", {}))
-    return tool_call_response(function["name"], answer, stream=body.get("stream", False))
+    if refusal := why_openai_refuses(body):
+        return httpx.Response(400, json={"error": {"message": refusal}})
+    stream = body.get("stream", False)
+    match body:
+        case {"tools": [{"function": {"name": name, "parameters": schema}}, *_]}:
+            return tool_call_response(name, value_that_fits(schema, schema.get("$defs", {})), stream)
+        case {"response_format": {"type": "json_schema", "json_schema": {"schema": schema}}}:
+            answer = json.dumps(value_that_fits(schema, schema.get("$defs", {})))
+            return completion_response({"role": "assistant", "content": answer}, "stop", stream)
+        case _:
+            raise NotImplementedError("The request asks for neither a tool call nor a JSON schema")
 
 
 def tool_call_response(name: str, arguments: dict[str, Any], stream: bool = False) -> httpx.Response:
     call = {"index": 0, "id": "call-1", "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
-    message = {"role": "assistant", "content": None, "tool_calls": [call]}
-    choice = {"index": 0, "delta" if stream else "message": message, "finish_reason": "tool_calls"}
+    return completion_response({"role": "assistant", "content": None, "tool_calls": [call]}, "tool_calls", stream)
+
+
+def completion_response(message: dict[str, Any], finish_reason: str, stream: bool) -> httpx.Response:
+    choice = {"index": 0, "delta" if stream else "message": message, "finish_reason": finish_reason}
     usage = {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
     completion = {"id": "completion", "created": 0, "model": "m", "choices": [choice], "usage": usage}
     if stream:

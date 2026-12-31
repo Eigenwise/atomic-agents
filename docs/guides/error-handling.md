@@ -50,13 +50,12 @@ class ValidatedOutputSchema(BaseIOSchema):
 
 
 # Initialize client and agent
-client = instructor.from_openai(openai.OpenAI())
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 
 agent = AtomicAgent[ValidatedInputSchema, ValidatedOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         history=ChatHistory()
     )
 )
@@ -122,7 +121,7 @@ def create_agent_with_retry(
     retry_delay: float = 1.0
 ) -> AtomicAgent:
     """Create an agent with retry configuration."""
-    client = instructor.from_openai(openai.OpenAI())
+    client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 
     return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
@@ -130,7 +129,7 @@ def create_agent_with_retry(
             model="gpt-5.6-terra",
             history=ChatHistory(),
             model_api_parameters={
-                "reasoning_effort": "none",
+                "reasoning_effort": "none",  # gpt-5.6-terra only takes a temperature with this
                 "max_completion_tokens": 1000,
                 "temperature": 0.7
             }
@@ -221,7 +220,7 @@ def on_response_hook(response: Any, **kwargs) -> None:
 
 
 # Create agent with hooks using Instructor's hook system
-client = instructor.from_openai(openai.OpenAI())
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 
 # Register hooks with the instructor client
 client.on("completion:error", on_error_hook)
@@ -231,7 +230,6 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         history=ChatHistory()
     )
 )
@@ -303,12 +301,11 @@ def ask_agent(agent: AtomicAgent, question: str):
 
 
 # Create and use agent
-client = instructor.from_openai(openai.OpenAI())
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 agent = AtomicAgent(
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
     )
 )
 
@@ -356,12 +353,11 @@ class FallbackAgentChain:
 # Create primary and fallback agents with different models/providers
 def create_fallback_chain() -> FallbackAgentChain:
     # Primary: the stronger model
-    primary_client = instructor.from_openai(openai.OpenAI())
+    primary_client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
     primary_agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=primary_client,
             model="gpt-5.6-terra",
-            model_api_parameters={"reasoning_effort": "none"},
             history=ChatHistory()
         )
     )
@@ -443,7 +439,8 @@ from atomic_agents.context import ChatHistory
 
 # Configure timeout at client level
 client = instructor.from_openai(
-    openai.OpenAI(timeout=30.0)  # 30 second timeout
+    openai.OpenAI(timeout=30.0),  # 30 second timeout
+    mode=instructor.Mode.JSON_SCHEMA,
 )
 
 agent = AtomicAgent(
@@ -452,7 +449,6 @@ agent = AtomicAgent(
         model="gpt-5.6-terra",
         history=ChatHistory(),
         model_api_parameters={
-            "reasoning_effort": "none",
             "max_completion_tokens": 500  # Limit response length
         }
     )

@@ -48,7 +48,7 @@ class MCPConfig:
 
 config = MCPConfig()
 console = Console()
-client = instructor.from_openai(openai.OpenAI(api_key=config.openai_api_key))
+client = instructor.from_openai(openai.OpenAI(api_key=config.openai_api_key), mode=instructor.Mode.JSON_SCHEMA)
 
 
 class FinalResponseSchema(BaseIOSchema):

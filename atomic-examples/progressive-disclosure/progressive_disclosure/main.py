@@ -258,7 +258,7 @@ def main():
     )
 
     # Initialize instructor client
-    client = instructor.from_openai(openai.OpenAI(api_key=config.openai_api_key))
+    client = instructor.from_openai(openai.OpenAI(api_key=config.openai_api_key), mode=instructor.Mode.JSON_SCHEMA)
 
     # Initialize server manager
     server_manager = MCPServerManager(config.servers)

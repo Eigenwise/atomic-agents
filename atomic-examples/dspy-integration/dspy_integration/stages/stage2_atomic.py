@@ -226,13 +226,12 @@ def _create_agent(
     """Create the Atomic Agent with schema validation."""
     display_step_header("Step 2.3: Create Atomic Agent")
 
-    client = instructor.from_openai(openai.OpenAI(api_key=api_key))
+    client = instructor.from_openai(openai.OpenAI(api_key=api_key), mode=instructor.Mode.JSON_SCHEMA)
 
     agent = AtomicAgent[MovieReviewInput, MovieGenreOutput](
         config=AgentConfig(
             client=client,
             model="gpt-5.6-terra",
-            model_api_parameters={"reasoning_effort": "none"},
             system_prompt_generator=system_prompt,
         )
     )
