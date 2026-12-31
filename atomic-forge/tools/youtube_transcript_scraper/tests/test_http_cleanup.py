@@ -14,7 +14,6 @@ from googleapiclient.errors import HttpError
 import httplib2
 import pytest
 
-
 ROOT = Path(__file__).resolve().parents[4]
 IMPLEMENTATIONS = [
     "atomic-forge/tools/youtube_transcript_scraper/tool/youtube_transcript_scraper.py",
@@ -39,13 +38,14 @@ class RecordingHttp(httplib2.Http):
 
 @pytest.fixture
 def metadata_server():
-    state = {"status": 200, "payload": {}, "paths": []}
+    state = {"status": 200, "payload": {}, "paths": [], "api_keys": []}
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
         def do_GET(self):
             state["paths"].append(self.path)
+            state["api_keys"].append(self.headers["X-Goog-Api-Key"])
             body = json.dumps(state["payload"]).encode()
             self.send_response(state["status"])
             self.send_header("Content-Type", "application/json")
@@ -94,12 +94,15 @@ def test_metadata_closes_sdk_connections(path, outcome, metadata_server, monkeyp
     document["servicePath"] = ""
     transports = []
 
-    def build(service, version, *, developerKey):
-        assert (service, version, developerKey) == ("youtube", "v3", "test-key")
-        transport = RecordingHttp()
-        transports.append(transport)
-        return build_from_document(document, http=transport, developerKey=developerKey)
+    def build_http():
+        transports.append(RecordingHttp())
+        return transports[-1]
 
+    def build(service, version, *, http):
+        assert (service, version) == ("youtube", "v3")
+        return build_from_document(document, http=http)
+
+    monkeypatch.setattr(module, "build_http", build_http)
     monkeypatch.setattr(module, "build", build)
     tool = module.YouTubeTranscriptTool(module.YouTubeTranscriptToolConfig(api_key="test-key"))
     try:
@@ -117,8 +120,10 @@ def test_metadata_closes_sdk_connections(path, outcome, metadata_server, monkeyp
             with pytest.raises(HttpError, match="Access denied") as error:
                 tool.fetch_video_metadata(VIDEO_ID)
             assert error.value.resp.status == 403
+            assert "test-key" not in str(error.value)
 
         assert len(state["paths"]) == (3 if outcome == "success" else 1)
+        assert set(state["api_keys"]) == {"test-key"}
         for request_path in state["paths"]:
             parsed = urlsplit(request_path)
             assert parsed.path == "/youtube/v3/videos"

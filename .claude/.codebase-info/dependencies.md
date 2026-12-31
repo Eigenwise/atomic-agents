@@ -30,7 +30,6 @@ brings the OpenInference packages, so the Phoenix auto path works without the `p
 | mcp[cli] (≥1.8,<2) | Model Context Protocol client + CLI; `mcp.client.streamable_http` first shipped in 1.8.0 and was renamed in 2.0.0, so 2.x waits for a migration |
 | requests (≥2.32,<3) | HTTP |
 | gitpython (≥3.1.43,<4) | Clone the repo to fetch forge tools |
-| pyyaml (≥6,<7) | Read tool `config.yaml` metadata |
 | pyfiglet (≥1,<2) | ASCII-art banners in the TUI |
 
 ## Development
@@ -45,13 +44,13 @@ brings the OpenInference packages, so the Phoenix auto path works without the `p
 
 ## Docs
 `sphinx`, `sphinx-rtd-theme`, `myst-parser`, `sphinx-copybutton`, `sphinx-design`,
-`sphinx-autobuild`, `sphinxcontrib-mermaid`, `pdoc3`, `beautifulsoup4`, `markdownify`.
+`sphinx-autobuild`, `sphinxcontrib-mermaid`, `beautifulsoup4`, `markdownify`.
 
 ## Console script
 `atomic = atomic_assembler.main:main` (from `[project.scripts]`).
 
 ## Notes
-- `requirements.txt` / `setup.py` are legacy shims; `pyproject.toml` + `uv.lock` are the source of truth.
+- `pyproject.toml` + `uv.lock` are the source of truth.
 - Instructor was an exact pin (`==1.14.5`) through 2.12.1 because patch releases had removed import paths (567-labs/instructor#1796); it is a range now, guarded by two CI jobs: `fresh-install` (build the wheel, install it without the lockfile, import every module) and `lowest-versions` (run the suite with every runtime dependency at its declared floor). The framework references `instructor.Instructor` / `instructor.AsyncInstructor` from the package root; `instructor.core` is not an attribute path on 1.17.0.
-- Every example project and the legacy `requirements.txt` carry the same Instructor range.
+- Every example project carries the same Instructor range.
 - Each `atomic-forge` tool and each `atomic-examples` project declares its **own** dependencies.

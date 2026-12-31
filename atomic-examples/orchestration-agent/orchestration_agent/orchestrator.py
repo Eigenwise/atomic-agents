@@ -1,3 +1,4 @@
+from copy import deepcopy
 from typing import Union
 import openai
 from pydantic import Field
@@ -19,6 +20,9 @@ from orchestration_agent.tools.calculator import (
 
 import instructor
 from datetime import datetime
+from dotenv import load_dotenv
+
+load_dotenv()
 
 
 ########################
@@ -70,9 +74,8 @@ class CurrentDateProvider(BaseDynamicContextProvider):
 # ORCHESTRATOR AGENT #
 ######################
 orchestrator_agent_config = AgentConfig(
-    client=instructor.from_openai(openai.OpenAI()),
+    client=instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA),
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     system_prompt_generator=SystemPromptGenerator(
         background=[
             "You are an Orchestrator Agent that decides between using a search tool or a calculator tool based on user input.",
@@ -88,8 +91,11 @@ orchestrator_agent_config = AgentConfig(
         ],
     ),
 )
+final_answer_agent_config = orchestrator_agent_config.model_copy(
+    update={"system_prompt_generator": deepcopy(orchestrator_agent_config.system_prompt_generator)}
+)
 orchestrator_agent = AtomicAgent[OrchestratorInputSchema, OrchestratorOutputSchema](config=orchestrator_agent_config)
-orchestrator_agent_final = AtomicAgent[OrchestratorInputSchema, FinalAnswerSchema](config=orchestrator_agent_config)
+orchestrator_agent_final = AtomicAgent[OrchestratorInputSchema, FinalAnswerSchema](config=final_answer_agent_config)
 
 # Register the current date provider
 orchestrator_agent.register_context_provider("current_date", CurrentDateProvider("Current Date"))
@@ -112,15 +118,12 @@ def execute_tool(
 #################
 if __name__ == "__main__":
     import os
-    from dotenv import load_dotenv
     from rich.console import Console
     from rich.panel import Panel
     from rich.syntax import Syntax
 
-    load_dotenv()
-
     # Set up the OpenAI client
-    client = instructor.from_openai(openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY")))
+    client = instructor.from_openai(openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY")), mode=instructor.Mode.JSON_SCHEMA)
 
     # Initialize the tools
     searxng_tool = SearXNGSearchTool(SearXNGSearchToolConfig(base_url="http://localhost:8080", max_results=5))

@@ -24,7 +24,15 @@ To run these examples:
    uv sync
    ```
 
-4. Run the examples using uv:
+4. Create a `.env` file in the `quickstart` directory with your key:
+
+   ```env
+   OPENAI_API_KEY=your_openai_api_key
+   ```
+
+   Example 4 reads the key of the provider you pick from the same file, such as `ANTHROPIC_API_KEY` or `GROQ_API_KEY`.
+
+5. Run the examples using uv:
 
    ```bash
    uv run python quickstart/1_0_basic_chatbot.py
@@ -75,6 +83,8 @@ This example showcases:
 - How to use different AI providers (OpenAI, Groq, Ollama)
 - Dynamically selecting a provider at runtime
 - Adapting the agent configuration based on the chosen provider
+
+Each provider and model takes its own mode: see [Models and modes](../../docs/guides/models-and-modes.md).
 
 ### 5. Custom System Role (5_custom_system_role_for_reasoning_models.py)
 

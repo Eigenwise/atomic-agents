@@ -17,14 +17,14 @@ requires-python = ">=3.12"
 dependencies = [
     "atomic-agents",
     "pydantic>=2.10.3,<3.0.0",
-    "pypdf>=5.1.0,<7.0.0",
+    "pypdf>=5.1.0,<8.0.0",
     "requests>=2.32.3,<3.0.0",
 ]
 
 [dependency-groups]
 dev = [
     "coverage>=7.6.1,<8.0.0",
-    "pytest>=8.3.3,<9.0.0",
+    "pytest>=8.3.3,<10.0.0",
     "pytest-cov>=5.0.0,<6.0.0",
     "reportlab>=4.0.0,<5.0.0",
 ]

@@ -10,7 +10,6 @@ import sys
 import pytest
 from rich.console import Console
 
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from progressive_disclosure.main import MCPServerManager, ServerConfig  # noqa: E402

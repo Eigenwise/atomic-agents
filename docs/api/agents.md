@@ -80,10 +80,12 @@ from typing import List
 from atomic_agents import BaseIOSchema
 
 class CustomInputSchema(BaseIOSchema):
+    """The user's message, with optional context."""
     chat_message: str = Field(..., description="User's message")
     context: str = Field(None, description="Optional context for the agent")
 
 class CustomOutputSchema(BaseIOSchema):
+    """The agent's answer, with follow-up questions and a confidence score."""
     chat_message: str = Field(..., description="Agent's response")
     follow_up_questions: List[str] = Field(
         default_factory=list,
@@ -143,7 +145,7 @@ from atomic_agents.context import ChatHistory, SystemPromptGenerator
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=instructor.from_openai(OpenAI()),
-        model="gpt-4-turbo-preview",
+        model="gpt-6-luna",
         history=ChatHistory(),
         system_prompt_generator=SystemPromptGenerator()
     )
@@ -153,7 +155,7 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
 response = agent.run(user_input)
 
 # Stream responses
-async for partial_response in agent.run_async(user_input):
+for partial_response in agent.run_stream(user_input):
     print(partial_response)
 ```
 
@@ -161,17 +163,23 @@ async for partial_response in agent.run_async(user_input):
 
 The `AgentConfig` class provides configuration options:
 
-```python
-class AgentConfig:
-    client: instructor.Instructor  # Client for interacting with the language model
-    model: str = "gpt-4-turbo-preview"  # Model to use
-    history: Optional[ChatHistory] = None  # History component
-    system_prompt_generator: Optional[SystemPromptGenerator] = None  # Prompt generator
-    mode: Optional[Mode] = None  # Instructor mode for token accounting; follows the client when None
-    input_schema: Optional[Type[BaseModel]] = None  # Custom input schema
-    output_schema: Optional[Type[BaseModel]] = None  # Custom output schema
-    model_api_parameters: Optional[dict] = None  # Additional API parameters
-```
+<!-- shared: AgentConfig fields -->
+| Field | Default | What it does |
+|---|---|---|
+| `client` | required | Client for interacting with the language model. |
+| `name` | `None` | Stable name for this agent in logs and traces, for example the role it plays. Defaults to the class name. |
+| `model` | `"gpt-5.6-terra"` | The model to use for generating responses. When left out, an OpenAI client in TOOLS mode also sends reasoning_effort='none', unless model_api_parameters sets it: OpenAI refuses the default model's tool calls on Chat Completions otherwise. |
+| `history` | `None` | History component for storing chat history. Left out, each agent makes its own. One you give is used as it is, so two agents made from this config share it. |
+| `system_prompt_generator` | `None` | Component for generating system prompts. Left out, each agent makes its own SystemPromptGenerator. One you give is used as it is, so two agents made from this config share it, and the context providers registered on it. |
+| `system_role` | `"system"` | The role of the system in the conversation. None means no system prompt. |
+| `assistant_role` | `"assistant"` | The role of the assistant in the conversation. Use 'model' for Gemini, 'assistant' for OpenAI/Anthropic. |
+| `tool_result_role` | `None` | The role to use for mid-conversation tool results and context injections. Defaults to 'user' when assistant_role is 'model' (Gemini), otherwise 'system'. Set explicitly to override auto-detection. |
+| `mode` | `None` | The Instructor mode used for structured outputs (TOOLS, JSON, etc.). Drives token accounting only: modes that transmit the schema as a tool definition count it as a tool, others append it to the system message. When None, the client's mode is used; an explicit mode must agree with the client's mode on how the schema is transmitted, or a warning is logged. |
+| `model_api_parameters` | `None` | Additional parameters passed to the API provider. |
+| `max_context_tokens` | `None` | Positive maximum tokens for the full context (system prompt + history + tools), or None to disable trimming. When exceeded, oldest conversation turns are automatically trimmed to stay within limit. Uses LiteLLM's provider-agnostic token counter — works with any supported model. |
+<!-- /shared -->
+
+A config warns you about an option it doesn't know, and `AgentConfig` also when `model` is left out. Provider settings such as `temperature` go in `model_api_parameters`. In 3.0 both are errors.
 
 ### Input/Output Schemas
 
@@ -195,14 +203,44 @@ class BasicChatOutputSchema(BaseIOSchema):
 
 ### Key Methods
 
-- `run(user_input: Optional[BaseIOSchema] = None) -> BaseIOSchema`: Process user input and get response
-- `run_async(user_input: Optional[BaseIOSchema] = None)`: Stream responses asynchronously
-- `get_response(response_model=None) -> Type[BaseModel]`: Get direct model response
+- `run(user_input: BaseIOSchema | dict | None = None, *, history: BaseChatHistory | None = None) -> BaseIOSchema`: Process user input and get response
+- `run_stream(user_input: BaseIOSchema | dict | None = None, *, history: BaseChatHistory | None = None)`: Stream partial responses
+- `run_async(user_input: BaseIOSchema | dict | None = None, *, history: BaseChatHistory | None = None) -> BaseIOSchema`: Process user input and get response, with an async client
+- `run_async_stream(user_input: BaseIOSchema | dict | None = None, *, history: BaseChatHistory | None = None)`: Stream partial responses, with an async client
 - `reset_history()`: Reset history to initial state
 - `get_context_provider(provider_name: str)`: Get a registered context provider
 - `register_context_provider(provider_name: str, provider: BaseDynamicContextProvider)`: Register a new context provider
 - `unregister_context_provider(provider_name: str)`: Remove a context provider
 - `get_context_token_count() -> TokenCountResult`: Get the complete context token count with an additive breakdown
+
+### What You Can Pass
+
+All four run methods, and those of `AtomicDecision`, take the input schema or a dict with its fields:
+
+```python
+agent.run(BasicChatInputSchema(chat_message="Where is my parcel?"))
+agent.run({"chat_message": "Where is my parcel?"})
+```
+
+The dict is checked against the schema first. One that doesn't fit an `AtomicDecision` raises Pydantic's `ValidationError`, and anything else, like a string, raises a `TypeError`. Nothing is sent then.
+
+Pydantic ignores a key it doesn't know, so a typo in the name of a field with a default goes unnoticed. Set `model_config = ConfigDict(extra="forbid")` on your schema to get an error instead.
+
+Three things still run and give a `FutureWarning`. In 3.0 they become errors:
+
+- A dict that doesn't fit the input schema of an agent. The model gets an empty input, `{}`, so it answers without your text. The warning names the fields that don't fit.
+- An instance of another schema than the declared one.
+- Something empty that isn't a schema, like `""` or `{}`. An agent runs without new input then, so leave the input out instead.
+
+### A History for One Run
+
+An agent remembers its earlier runs. Give a run its own `history` when it should stand alone:
+
+```python
+agent.run(user_input, history=ChatHistory())
+```
+
+The history you give holds the turn afterwards. The agent's own `history`, `messages` and `current_user_input` stay as they were. See the [memory guide](/guides/memory.md#a-run-that-stands-alone).
 
 ### Context Providers
 
@@ -235,7 +273,8 @@ The agent supports streaming responses for more interactive experiences:
 
 ```python
 async def chat():
-    async for partial_response in agent.run_async(user_input):
+    # The async methods need an agent with an async client: instructor.from_openai(AsyncOpenAI())
+    async for partial_response in agent.run_async_stream(user_input):
         # Handle each chunk of the response
         print(partial_response.chat_message)
 ```
@@ -325,5 +364,6 @@ For full API details:
 .. automodule:: atomic_agents.agents.atomic_agent
    :members:
    :undoc-members:
+   :exclude-members: input_schema, output_schema
    :show-inheritance:
 ```

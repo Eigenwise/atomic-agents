@@ -11,7 +11,7 @@ Atomic Agents v2.0 introduces breaking changes to improve the developer experien
   ```bash
   uv sync
   # or
-  pip install --upgrade atomic-agents>=2.0.0
+  pip install --upgrade "atomic-agents>=2.0.0"
   ```
 
 ## Breaking Changes and Migration
@@ -145,6 +145,7 @@ class MyTool(BaseTool[MyInputSchema, MyOutputSchema]):
    # NEW
    class CalculatorTool(BaseTool[CalculatorInputSchema, CalculatorOutputSchema]):
        # No need for input_schema and output_schema attributes
+       ...
    ```
 
 2. **The schemas are now accessed via properties** that use the generic type parameters
@@ -361,9 +362,12 @@ print(response.chat_message)  # Prints complete response at once
 
 # Streaming (NEW in v2.0) - Show response as it's generated
 user_input = BasicChatInputSchema(chat_message="Write a story about a robot")
+printed = ""
 for partial in agent.run_stream(user_input):
-    # Print incrementally as content arrives
-    print(partial.chat_message, end='', flush=True)
+    # Each partial holds the whole answer so far, so print only what's new
+    text = partial.chat_message or ""
+    print(text[len(printed):], end="", flush=True)
+    printed = text
 print()  # New line after complete
 ```
 
@@ -394,8 +398,11 @@ async def new_chat_complete():
 # NEW (v2.0) - run_async_stream for streaming
 async def new_chat_stream():
     user_input = BasicChatInputSchema(chat_message="Tell me a joke")
+    printed = ""
     async for partial in agent.run_async_stream(user_input):
-        print(partial.chat_message, end='', flush=True)
+        text = partial.chat_message or ""
+        print(text[len(printed):], end="", flush=True)
+        printed = text
     print()  # New line after complete
 ```
 
@@ -446,11 +453,11 @@ result = await tool.arun(params)  # Asynchronous (new in v2.0)
 
 #### Fetching Tools Without Event Loop
 ```python
-from atomic_agents.connectors.mcp import fetch_mcp_tools_async
+from atomic_agents.connectors.mcp import fetch_mcp_tools_async, MCPTransportType
 
 # New async fetcher that doesn't require an active event loop
 tools = await fetch_mcp_tools_async(
-    endpoint="http://localhost:3000",
+    mcp_endpoint="http://localhost:3000",
     transport_type=MCPTransportType.HTTP_STREAM
 )
 ```
@@ -691,8 +698,11 @@ print(f"Needs escalation: {response.needs_escalation}")
 
 # NEW: Can also use streaming for real-time responses
 print("\nStreaming response:")
+printed = ""
 for partial in agent.run_stream(ticket):
-    print(partial.response_message, end='', flush=True)
+    text = partial.response_message or ""
+    print(text[len(printed):], end="", flush=True)
+    printed = text
 ```
 
 ## Quick Reference

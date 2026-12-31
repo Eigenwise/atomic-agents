@@ -26,13 +26,8 @@ class MCPConfig:
 
     mcp_server_url: str = "http://localhost:6969"
 
-    # NOTE: In contrast to other examples, we use gpt-5.1 and not gpt-5-mini here.
-    # In my tests, gpt-5-mini was not smart enough to deal with multiple tools like that
-    # and at the moment MCP does not yet allow for adding sufficient metadata to
-    # clarify tools even more and introduce more constraints.
-    openai_model: str = "gpt-5.1"
+    openai_model: str = "gpt-5.6-terra"
     openai_api_key: str = os.getenv("OPENAI_API_KEY")
-    reasoning_effort: str = "low"
 
     def __post_init__(self):
         if not self.openai_api_key:
@@ -41,7 +36,7 @@ class MCPConfig:
 
 config = MCPConfig()
 console = Console()
-client = instructor.from_openai(openai.OpenAI(api_key=config.openai_api_key))
+client = instructor.from_openai(openai.OpenAI(api_key=config.openai_api_key), mode=instructor.Mode.JSON_SCHEMA)
 
 
 class FinalResponseSchema(BaseIOSchema):
@@ -185,7 +180,6 @@ def main():
             AgentConfig(
                 client=client,
                 model=config.openai_model,
-                model_api_parameters={"reasoning_effort": config.reasoning_effort},
                 history=history,
                 system_prompt_generator=SystemPromptGenerator(
                     background=[

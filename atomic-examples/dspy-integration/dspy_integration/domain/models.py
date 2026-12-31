@@ -17,7 +17,6 @@ from pydantic import Field
 
 from atomic_agents.base.base_io_schema import BaseIOSchema
 
-
 # =============================================================================
 # TYPE DEFINITIONS
 # =============================================================================

@@ -1,25 +1,31 @@
 # Hooks Guide
 
-This guide covers the hook system in Atomic Agents, enabling comprehensive monitoring, error handling, and intelligent retry mechanisms.
+This guide covers the hook system in Atomic Agents, for monitoring, logging and metrics.
 
 ## Overview
 
 The Atomic Agents hook system integrates with Instructor's event system to provide:
 
 - **Comprehensive Monitoring**: Track all aspects of agent execution
-- **Robust Error Handling**: Graceful handling of validation and completion errors
-- **Intelligent Retry Patterns**: Implement smart retry logic based on error context
+- **Error Monitoring**: See validation and completion errors as they happen
 - **Performance Metrics**: Monitor response times, success rates, and error patterns
 - **Zero Overhead**: Hooks only execute when registered and enabled
 
 ## Supported Hook Events
 
-| Event | Description | When Triggered |
-|-------|-------------|----------------|
-| `parse:error` | Pydantic validation failures | When LLM output doesn't match schema |
-| `completion:kwargs` | Before API calls | Just before sending request to LLM |
-| `completion:response` | After API responses | When LLM returns a response |
-| `completion:error` | API or network errors | On connection failures, timeouts, etc. |
+| Event | Fires | The handler receives |
+|-------|-------|----------------------|
+| `completion:kwargs` | Before each request | The request as keyword arguments (`messages`, `model`, `tools`, `tool_choice`), so take `**kwargs` |
+| `completion:response` | After each answer, also one that then fails validation | The raw completion |
+| `completion:usage` | After an answer that reports token usage | The usage object |
+| `parse:error` | Each time an answer fails validation | The `ValidationError` |
+| `completion:error` | When the call to the provider fails | The exception |
+| `completion:last_attempt` | When the last attempt fails, before `run()` raises | The exception |
+| `token:counted` | Each time `get_context_token_count()` runs | The `TokenCountResult` |
+
+`parse:error`, `completion:error` and `completion:last_attempt` also pass `attempt_number`, `max_attempts` and
+`is_last_attempt` as keyword arguments, and `completion:usage` passes `attempt_number`. A handler that doesn't take
+them is called without them.
 
 ## Basic Hook Registration
 
@@ -60,7 +66,7 @@ client = instructor.from_openai(openai.OpenAI())
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
         history=ChatHistory()
     )
 )
@@ -182,74 +188,10 @@ def detailed_parse_error_handler(error):
 agent.register_hook("parse:error", detailed_parse_error_handler)
 ```
 
-## Retry Strategies with Hooks
+## Errors and Retries
 
-Implement intelligent retry logic based on error context:
-
-```python
-import time
-from functools import wraps
-
-
-class RetryHandler:
-    """Manages retry logic for agent calls."""
-
-    def __init__(self, max_retries: int = 3, base_delay: float = 1.0):
-        self.max_retries = max_retries
-        self.base_delay = base_delay
-        self.current_attempt = 0
-        self.should_retry = False
-
-    def on_error(self, error, **kwargs):
-        """Determine if retry is appropriate."""
-        self.current_attempt += 1
-
-        # Check if we should retry
-        if self.current_attempt < self.max_retries:
-            # Retry on rate limits and server errors
-            error_str = str(error).lower()
-            if any(x in error_str for x in ["rate limit", "timeout", "503", "502"]):
-                self.should_retry = True
-                delay = self.base_delay * (2 ** (self.current_attempt - 1))
-                print(f"Retrying in {delay}s (attempt {self.current_attempt}/{self.max_retries})")
-                time.sleep(delay)
-            else:
-                self.should_retry = False
-        else:
-            self.should_retry = False
-            print(f"Max retries ({self.max_retries}) exceeded")
-
-    def on_success(self, response, **kwargs):
-        """Reset retry counter on success."""
-        self.current_attempt = 0
-        self.should_retry = False
-
-    def reset(self):
-        """Reset retry state."""
-        self.current_attempt = 0
-        self.should_retry = False
-
-
-def run_with_retry(agent, input_data, retry_handler: RetryHandler):
-    """Execute agent with retry logic."""
-    retry_handler.reset()
-
-    while True:
-        try:
-            response = agent.run(input_data)
-            return response
-        except Exception as e:
-            if not retry_handler.should_retry:
-                raise
-
-    return None
-
-
-# Usage
-retry_handler = RetryHandler(max_retries=3, base_delay=1.0)
-agent.register_hook("completion:error", retry_handler.on_error)
-agent.register_hook("completion:response", retry_handler.on_success)
-```
+A hook can watch a failed call, but it can't retry it or keep the error from your code. For what `run()` raises and how
+to set the number of tries, see [Handle errors and retries](error-handling.md).
 
 ## Managing Hooks
 
@@ -262,13 +204,13 @@ Temporarily disable hooks without unregistering:
 agent.disable_hooks()
 
 # Run without hook overhead
-response = agent.run(input_data)
+response = agent.run(BasicChatInputSchema(chat_message="Hello!"))
 
 # Re-enable hooks
 agent.enable_hooks()
 
 # Check if hooks are enabled
-if agent.hooks_enabled():
+if agent.hooks_enabled:
     print("Hooks are active")
 ```
 
@@ -362,8 +304,8 @@ class ProductionAgentLogger:
 
 
 # Usage
-logger = ProductionAgentLogger("my_agent")
-logger.register_with_agent(agent)
+agent_logger = ProductionAgentLogger("my_agent")
+agent_logger.register_with_agent(agent)
 ```
 
 ## Best Practices
@@ -373,6 +315,11 @@ logger.register_with_agent(agent)
 Hooks run synchronously - avoid heavy operations:
 
 ```python
+import logging
+
+logger = logging.getLogger(__name__)
+
+
 # Good: Quick logging
 def on_response(response, **kwargs):
     logger.info(f"Response received")
@@ -387,9 +334,13 @@ def on_response_slow(response, **kwargs):
 
 ### 2. Handle Hook Exceptions
 
-Wrap hook logic to prevent failures from disrupting the agent:
+A handler that raises doesn't stop `run()`: you get a warning that names the event, without the traceback. Wrap the
+handler when you want the error in your own logs:
 
 ```python
+from functools import wraps
+
+
 def safe_hook(func):
     """Decorator to catch hook exceptions."""
     @wraps(func)
@@ -439,6 +390,6 @@ def on_response_bad(response, **kwargs):
 | Clear all hooks | `agent.clear_hooks()` | Remove all hooks |
 | Enable hooks | `agent.enable_hooks()` | Activate hook system |
 | Disable hooks | `agent.disable_hooks()` | Deactivate hook system |
-| Check status | `agent.hooks_enabled()` | Check if hooks active |
+| Check status | `agent.hooks_enabled` | Check if hooks active |
 
-Use hooks to add monitoring and error handling to your agents without modifying core business logic.
+Use hooks to add monitoring to your agents without modifying core business logic.

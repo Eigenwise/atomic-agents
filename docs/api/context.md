@@ -10,23 +10,21 @@ The `ChatHistory` class manages conversation history and state for AI agents. It
 
 ```python
 from atomic_agents.context import ChatHistory
-from atomic_agents import BaseIOSchema
+from atomic_agents import BasicChatInputSchema
 
 # Initialize history with optional max messages
 history = ChatHistory(max_messages=10)
 
-# Add messages
-history.add_message(
-    role="user",
-    content=BaseIOSchema(...)
-)
-
-# Initialize a new turn
+# Start a turn, then add its messages
 history.initialize_turn()
 turn_id = history.get_current_turn_id()
+history.add_message(
+    role="user",
+    content=BasicChatInputSchema(chat_message="Hello")
+)
 
 # Access history
-history = history.get_history()
+messages = history.get_history()  # a list of dicts with "role" and "content"
 
 # Manage history
 history.get_message_count()  # Get number of messages
@@ -53,6 +51,12 @@ Key features:
 Messages in history are structured as:
 
 ```python
+from typing import Optional
+
+from atomic_agents import BaseIOSchema
+from pydantic import BaseModel
+
+
 class Message(BaseModel):
     role: str  # e.g., 'user', 'assistant', 'system'
     content: BaseIOSchema  # Message content following schema
@@ -70,11 +74,10 @@ models and whole attachment containers.
 
 ```python
 # For content with images
-history = history.get_history()
-for message in history:
-    if isinstance(message.content, list):
-        text_content = message.content[0]  # JSON string
-        images = message.content[1:]  # List of images
+for message in history.get_history():
+    if isinstance(message["content"], list):
+        text_content = message["content"][0]  # JSON string
+        images = message["content"][1:]  # List of images
 ```
 
 ## System Prompt Generator
@@ -197,8 +200,8 @@ generator = SystemPromptGenerator(
 The generated prompt will include:
 1. Background information
 2. Processing steps (if provided)
-3. Dynamic context from providers
-4. Output instructions
+3. Output instructions
+4. Dynamic context from providers
 
 ## Base Components
 
@@ -238,8 +241,6 @@ class MyToolConfig(BaseToolConfig):
 
 class MyTool(BaseTool[MyToolInputSchema, MyToolOutputSchema]):
     """Tool implementation"""
-    input_schema = MyToolInputSchema
-    output_schema = MyToolOutputSchema
 
     def __init__(self, config: MyToolConfig = MyToolConfig()):
         super().__init__(config)

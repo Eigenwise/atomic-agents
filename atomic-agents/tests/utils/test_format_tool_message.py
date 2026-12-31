@@ -20,6 +20,16 @@ class MockToolCall(BaseModel):
     param2: int
 
 
+pytestmark = pytest.mark.filterwarnings("ignore:format_tool_message:DeprecationWarning")
+
+
+def test_format_tool_message_warns_the_caller_that_it_goes_away():
+    with pytest.warns(DeprecationWarning, match=r"removed in atomic-agents 3\.0.*model_dump_json") as warnings_seen:
+        format_tool_message(MockToolCall(param1="test", param2=42))
+
+    assert [warning.filename for warning in warnings_seen] == [__file__]
+
+
 def test_format_tool_message_with_provided_tool_id():
     tool_call = MockToolCall(param1="test", param2=42)
     tool_id = "test-tool-id"

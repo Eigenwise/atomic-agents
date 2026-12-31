@@ -6,6 +6,9 @@ from rich.panel import Panel
 from rich.text import Text
 from atomic_agents.context import ChatHistory
 from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # API Key setup
 API_KEY = ""
@@ -28,14 +31,13 @@ initial_message = BasicChatOutputSchema(chat_message="Hello! How can I assist yo
 history.add_message("assistant", initial_message)
 
 # OpenAI client setup using the Instructor library for synchronous operations
-client = instructor.from_openai(openai.OpenAI(api_key=API_KEY))
+client = instructor.from_openai(openai.OpenAI(api_key=API_KEY), mode=instructor.Mode.JSON_SCHEMA)
 
 # Agent setup with specified configuration
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         history=history,
     )
 )

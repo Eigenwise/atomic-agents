@@ -36,10 +36,20 @@ class BoChaSearchResultItemSchema(BaseIOSchema):
     query: Optional[str] = Field(None, description="The query used to obtain this search result")
 
 
+class BoChaSearchFailure(BaseIOSchema):
+    """A query that could not be completed, distinct from a successful empty search."""
+
+    query: str = Field(..., description="The query that failed.")
+    error: str = Field(..., description="Reason the query could not be completed.")
+
+
 class BoChaSearchToolOutputSchema(BaseIOSchema):
     """This schema represents the output of the BoCha search tool."""
 
     results: List[BoChaSearchResultItemSchema] = Field(..., description="List of search result items")
+    failures: List[BoChaSearchFailure] = Field(
+        default_factory=list, description="Queries that failed; an empty results list is conclusive only when this is empty."
+    )
 
 
 ##############
@@ -119,9 +129,11 @@ class BoChaSearchTool(BaseTool[BoChaSearchToolInputSchema, BoChaSearchToolOutput
         async with session.post("https://api.bochaai.com/v1/web-search", headers=headers, json=json_data) as response:
             if response.status != 200:
                 error_message = await response.text()
-                raise Exception(
+                error = Exception(
                     f"Failed to fetch search results for query '{query}': {response.status} {response.reason}. Details: {error_message}"
                 )
+                error.http_status = response.status
+                raise error
             data = await response.json()
 
             results = []
@@ -143,10 +155,15 @@ class BoChaSearchTool(BaseTool[BoChaSearchToolInputSchema, BoChaSearchToolOutput
 
         # Process results for each query
         processed_results = []
+        failures = []
         for query, response in zip(params.queries, raw_responses):
             if isinstance(response, Exception):
                 # Log the failure, skip or handle as needed
                 logging.warning(f"Query '{query}' failed: {response}")
+                # The exception text can hold the response body, which may echo a credential.
+                status = getattr(response, "http_status", None)
+                reason = f"HTTP {status}" if status else type(response).__name__
+                failures.append(BoChaSearchFailure(query=query, error=f"BoCha search failed for '{query}': {reason}"))
                 continue
             query_results = response["results"]
             query_processed = []
@@ -167,7 +184,7 @@ class BoChaSearchTool(BaseTool[BoChaSearchToolInputSchema, BoChaSearchToolOutput
             query_processed = query_processed[: count or self.count]
             processed_results.extend(query_processed)
 
-        return BoChaSearchToolOutputSchema(results=processed_results)
+        return BoChaSearchToolOutputSchema(results=processed_results, failures=failures)
 
     def run(self, params: BoChaSearchToolInputSchema, count: Optional[int] = None) -> BoChaSearchToolOutputSchema:
         """

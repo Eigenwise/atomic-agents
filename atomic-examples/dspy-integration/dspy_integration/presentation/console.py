@@ -25,7 +25,6 @@ from rich.tree import Tree
 
 from dspy_integration.domain.models import EvalResult
 
-
 # Global console instance
 console = Console()
 

@@ -17,7 +17,6 @@ from atomic_agents.connectors.mcp import (
     fetch_mcp_tools_async,
 )
 
-
 CATALOGS = {
     "tools": (types.ListToolsRequest, types.ListToolsResult, "tools"),
     "resources": (types.ListResourcesRequest, types.ListResourcesResult, "resources"),

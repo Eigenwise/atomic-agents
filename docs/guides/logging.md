@@ -69,7 +69,7 @@ def setup_logging(
 
 # Usage
 logger = setup_logging(level="INFO", json_format=True)
-logger.info("Agent initialized", extra={"model": "gpt-4o-mini"})
+logger.info("Agent initialized", extra={"model": "gpt-6-luna"})
 ```
 
 ## Agent Logging with Hooks
@@ -214,8 +214,8 @@ class UsageMetrics:
     total_latency_ms: float = 0
 
     # Cost per 1K tokens (example rates)
-    COST_PER_1K_INPUT = 0.00015  # gpt-4o-mini input
-    COST_PER_1K_OUTPUT = 0.0006  # gpt-4o-mini output
+    COST_PER_1K_INPUT = 0.0001  # gpt-6-luna input
+    COST_PER_1K_OUTPUT = 0.0005  # gpt-6-luna output
 
     @property
     def avg_latency_ms(self) -> float:
@@ -615,7 +615,7 @@ class StructuredLogger:
 
 # Usage
 log = StructuredLogger(service="my-agent", environment="production")
-log.log_request(request_id="abc123", model="gpt-4o-mini", user_id="user456")
+log.log_request(request_id="abc123", model="gpt-6-luna", user_id="user456")
 ```
 
 ## Best Practices
@@ -626,7 +626,7 @@ log.log_request(request_id="abc123", model="gpt-4o-mini", user_id="user456")
 |-------------|-----|---------|
 | Request IDs | Trace requests | `request_id: "abc123"` |
 | Timestamps | Timeline analysis | `timestamp: "2024-01-15T10:30:00Z"` |
-| Model used | Cost attribution | `model: "gpt-4o-mini"` |
+| Model used | Cost attribution | `model: "gpt-6-luna"` |
 | Token counts | Usage tracking | `tokens: {"prompt": 100, "completion": 50}` |
 | Latency | Performance monitoring | `duration_ms: 1523` |
 | Error types | Debugging | `error_type: "ValidationError"` |

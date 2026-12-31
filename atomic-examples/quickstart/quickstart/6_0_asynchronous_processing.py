@@ -5,6 +5,9 @@ import openai
 from rich.console import Console
 from atomic_agents import BaseIOSchema, AtomicAgent, AgentConfig, BasicChatInputSchema
 from atomic_agents.context import SystemPromptGenerator
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # API Key setup
 API_KEY = ""
@@ -20,7 +23,7 @@ if not API_KEY:
 console = Console()
 
 # OpenAI client setup using the Instructor library
-client = instructor.from_openai(openai.AsyncOpenAI(api_key=API_KEY))
+client = instructor.from_openai(openai.AsyncOpenAI(api_key=API_KEY), mode=instructor.Mode.JSON_SCHEMA)
 
 
 # Define a schema for the output data
@@ -51,22 +54,22 @@ dataset = [
 
 sem = asyncio.Semaphore(2)
 
-# Agent setup with specified configuration
-agent = AtomicAgent[BasicChatInputSchema, PersonSchema](
-    config=AgentConfig(
-        client=client,
-        model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
-        system_prompt_generator=system_prompt_generator,
+
+def create_agent() -> AtomicAgent[BasicChatInputSchema, PersonSchema]:
+    """Create an agent with an empty history, so each message gets a conversation of its own."""
+    return AtomicAgent[BasicChatInputSchema, PersonSchema](
+        config=AgentConfig(
+            client=client,
+            model="gpt-5.6-terra",
+            system_prompt_generator=system_prompt_generator,
+        )
     )
-)
 
 
 async def exec_agent(message: str):
     """Execute the agent with the provided message."""
     user_input = BasicChatInputSchema(chat_message=message)
-    agent.reset_history()
-    response = await agent.run_async(user_input)
+    response = await create_agent().run_async(user_input)
     return response
 
 

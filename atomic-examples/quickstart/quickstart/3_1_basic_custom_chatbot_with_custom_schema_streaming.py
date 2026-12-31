@@ -9,6 +9,9 @@ from typing import List
 from pydantic import Field
 from atomic_agents.context import SystemPromptGenerator, ChatHistory
 from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BaseIOSchema
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # API Key setup
 API_KEY = ""
@@ -49,7 +52,7 @@ initial_message = CustomOutputSchema(
 history.add_message("assistant", initial_message)
 
 # OpenAI client setup using the Instructor library for async operations
-client = instructor.from_openai(openai.AsyncOpenAI(api_key=API_KEY))
+client = instructor.from_openai(openai.AsyncOpenAI(api_key=API_KEY), mode=instructor.Mode.JSON_SCHEMA)
 
 # Custom system prompt
 system_prompt_generator = SystemPromptGenerator(
@@ -78,7 +81,6 @@ agent = AtomicAgent[BasicChatInputSchema, CustomOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=system_prompt_generator,
         history=history,
     )

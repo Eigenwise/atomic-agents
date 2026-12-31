@@ -6,6 +6,9 @@ from rich.panel import Panel
 from rich.text import Text
 from atomic_agents.context import SystemPromptGenerator, ChatHistory
 from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # API Key setup
 API_KEY = ""
@@ -32,7 +35,7 @@ history.add_message("assistant", initial_message)
 # OpenAI client setup using the Instructor library
 # Note, you can also set up a client using any other LLM provider, such as Anthropic, Cohere, etc.
 # See the Instructor library for more information: https://github.com/instructor-ai/instructor
-client = instructor.from_openai(openai.OpenAI(api_key=API_KEY))
+client = instructor.from_openai(openai.OpenAI(api_key=API_KEY), mode=instructor.Mode.JSON_SCHEMA)
 
 # Instead of the default system prompt, we can set a custom system prompt
 system_prompt_generator = SystemPromptGenerator(
@@ -53,7 +56,6 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=system_prompt_generator,
         history=history,
     )
