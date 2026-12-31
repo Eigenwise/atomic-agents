@@ -296,6 +296,37 @@ async for chunk in agent.run_async_stream(Input(text="Hello")):
 
 ---
 
+## A Run That Stands Alone
+
+An agent remembers: every run sends all the earlier ones along. For work where each item stands alone, such as a pile of documents, give the run a history of its own:
+
+```python
+import instructor
+import openai
+from atomic_agents import AgentConfig, AtomicAgent, BasicChatInputSchema, BasicChatOutputSchema
+from atomic_agents.context import ChatHistory
+
+agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
+    config=AgentConfig(client=instructor.from_openai(openai.OpenAI()), model="gpt-6-luna")
+)
+
+for document in ["The first contract...", "The second contract..."]:
+    answer = agent.run(BasicChatInputSchema(chat_message=document), history=ChatHistory())
+    print(answer.chat_message)
+```
+
+All four run methods take `history`. It counts for that run only: the agent's own `history`, `messages` and `current_user_input` stay as they were. That also makes it safe to run many at once on one agent, as long as each run gets its own history. The [performance guide](performance.md#concurrent-request-handling) shows how.
+
+The history you give holds the turn afterwards, so you can keep it for a short exchange on the side:
+
+```python
+aside = ChatHistory()
+agent.run(BasicChatInputSchema(chat_message="Summarize this contract: ..."), history=aside)
+agent.run(BasicChatInputSchema(chat_message="Now in one sentence."), history=aside)
+```
+
+---
+
 ## History Persistence and Management
 
 ### Serialization: Saving Conversations

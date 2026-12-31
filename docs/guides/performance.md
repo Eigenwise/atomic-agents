@@ -59,19 +59,18 @@ asyncio.run(stream_response(agent, "Explain quantum computing"))
 
 ## Concurrent Request Handling
 
-Process multiple requests efficiently. Every message gets an agent of its own: an agent keeps a history, so a shared one would put the messages in each other's conversation. Creating an agent is cheap, and they all share one client.
+One agent can handle many requests at once. An agent remembers, so give each run [a history of its own](memory.md#a-run-that-stands-alone) to keep the messages out of each other's conversation.
 
 ```python
 import asyncio
 from typing import List
 from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
+from atomic_agents.context import ChatHistory
 
 
-def create_agent() -> AtomicAgent:
-    """Create an agent with an empty history."""
-    return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
-        config=AgentConfig(client=async_client, model="gpt-6-luna")
-    )
+agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
+    config=AgentConfig(client=async_client, model="gpt-6-luna")
+)
 
 
 async def process_batch(
@@ -85,8 +84,9 @@ async def process_batch(
 
     async def process_one(message: str) -> str:
         async with semaphore:
-            response = await create_agent().run_async(
-                BasicChatInputSchema(chat_message=message)
+            response = await agent.run_async(
+                BasicChatInputSchema(chat_message=message),
+                history=ChatHistory()
             )
             return response.chat_message
 

@@ -167,8 +167,8 @@ The `AgentConfig` class provides configuration options:
 class AgentConfig:
     client: instructor.Instructor  # Client for interacting with the language model
     model: str = "gpt-5.6-terra"  # Model to use
-    history: Optional[ChatHistory] = None  # History component
-    system_prompt_generator: Optional[SystemPromptGenerator] = None  # Prompt generator
+    history: Optional[ChatHistory] = None  # History component; agents made from one config share the one you give
+    system_prompt_generator: Optional[SystemPromptGenerator] = None  # Prompt generator; shared in the same way
     mode: Optional[Mode] = None  # Instructor mode for token accounting; follows the client when None
     model_api_parameters: Optional[dict] = None  # Additional API parameters
 ```
@@ -197,10 +197,10 @@ class BasicChatOutputSchema(BaseIOSchema):
 
 ### Key Methods
 
-- `run(user_input: BaseIOSchema | dict | None = None) -> BaseIOSchema`: Process user input and get response
-- `run_stream(user_input: BaseIOSchema | dict | None = None)`: Stream partial responses
-- `run_async(user_input: BaseIOSchema | dict | None = None) -> BaseIOSchema`: Process user input and get response, with an async client
-- `run_async_stream(user_input: BaseIOSchema | dict | None = None)`: Stream partial responses, with an async client
+- `run(user_input: BaseIOSchema | dict | None = None, *, history: BaseChatHistory | None = None) -> BaseIOSchema`: Process user input and get response
+- `run_stream(user_input: BaseIOSchema | dict | None = None, *, history: BaseChatHistory | None = None)`: Stream partial responses
+- `run_async(user_input: BaseIOSchema | dict | None = None, *, history: BaseChatHistory | None = None) -> BaseIOSchema`: Process user input and get response, with an async client
+- `run_async_stream(user_input: BaseIOSchema | dict | None = None, *, history: BaseChatHistory | None = None)`: Stream partial responses, with an async client
 - `reset_history()`: Reset history to initial state
 - `get_context_provider(provider_name: str)`: Get a registered context provider
 - `register_context_provider(provider_name: str, provider: BaseDynamicContextProvider)`: Register a new context provider
@@ -224,6 +224,16 @@ Two things still run and give a `FutureWarning`. In 3.0 they become errors:
 
 - An instance of another schema than the declared one.
 - Something empty that isn't a schema, like `""` or `{}`. An agent runs without new input then, so leave the input out instead.
+
+### A History for One Run
+
+An agent remembers its earlier runs. Give a run its own `history` when it should stand alone:
+
+```python
+agent.run(user_input, history=ChatHistory())
+```
+
+The history you give holds the turn afterwards. The agent's own `history`, `messages` and `current_user_input` stay as they were. See the [memory guide](/guides/memory.md#a-run-that-stands-alone).
 
 ### Context Providers
 
