@@ -32,7 +32,7 @@ State the plan in one short block:
 
 - File: `<project>/agents/<agent_name>.py` (or directly in `main.py` for a tiny project — see `../framework/references/project-structure.md`).
 - Schemas: which pair, where they live.
-- Provider + model + Instructor mode. Default models: OpenAI `gpt-5.6-terra`, Anthropic `claude-haiku-4-5`, Groq `llama-3.3-70b-versatile`, Ollama `llama3.1`, Gemini `gemini-2.5-flash`.
+- Provider + model + Instructor mode. Default models: OpenAI `gpt-5.6-terra`, Anthropic `claude-haiku-4-5`, Groq `openai/gpt-oss-120b`, Ollama `llama3.1`, Gemini `gemini-3.5-flash-lite`.
 - `SystemPromptGenerator` content — three sections: `background`, `steps`, `output_instructions`.
 - History? Hooks? Context providers?
 
@@ -69,7 +69,7 @@ api_params = {"max_tokens": 4096}
 # Gemini — Mode.GENAI_TOOLS, assistant_role="model"
 from google import genai
 client = instructor.from_genai(genai.Client(api_key=os.environ["GEMINI_API_KEY"]), mode=Mode.GENAI_TOOLS)
-model = "gemini-2.5-flash"
+model = "gemini-3.5-flash-lite"
 api_params = {}
 
 # Groq / Ollama / MiniMax — Mode.JSON in both factory and AgentConfig

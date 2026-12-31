@@ -74,7 +74,7 @@ class ProgressiveDisclosureConfig:
 
     openai_api_key: str = field(default_factory=lambda: os.getenv("OPENAI_API_KEY", ""))
     finder_model: str = "gpt-5.6-terra"  # Lightweight model for tool discovery
-    orchestrator_model: str = "gpt-5.1"  # More capable model for execution
+    orchestrator_model: str = "gpt-6.2-sol"  # More capable model for execution
     parallel_execution: bool = True  # Enable parallel tool execution
 
     # Three MCP servers demonstrating multi-server progressive disclosure

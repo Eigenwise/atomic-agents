@@ -1,10 +1,10 @@
 # Basic Multimodal Example
 
-This example demonstrates how to use the Atomic Agents framework to analyze images with text, specifically focusing on extracting structured information from nutrition labels using GPT-4 Vision capabilities.
+This example demonstrates how to use the Atomic Agents framework to analyze images with text, specifically focusing on extracting structured information from nutrition labels with a model that reads images.
 
 ## Features
 
-1. Image Analysis: Process nutrition label images using GPT-4 Vision
+1. Image Analysis: Process nutrition label images with a vision model
 2. Structured Data Extraction: Convert visual information into structured Pydantic models
 3. Multi-Image Processing: Analyze multiple nutrition labels simultaneously
 4. Comprehensive Nutritional Data: Extract detailed nutritional information including:
@@ -68,7 +68,7 @@ Defines the structure for storing nutrition information, including:
 
 A specialized agent configured with:
 
-- GPT-4 Vision capabilities
+- A model that reads images
 - Custom system prompts for nutrition label analysis
 - Structured data validation
 

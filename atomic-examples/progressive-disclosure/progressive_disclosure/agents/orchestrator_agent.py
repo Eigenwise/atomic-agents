@@ -139,7 +139,7 @@ class OrchestratorFactory:
         mcp_endpoint: Optional[str],
         transport_type: MCPTransportType,
         client: instructor.Instructor,
-        model: str = "gpt-5.1",
+        model: str = "gpt-6.2-sol",
         client_session: Optional[Any] = None,
         event_loop: Optional[asyncio.AbstractEventLoop] = None,
         parallel_execution: bool = True,
