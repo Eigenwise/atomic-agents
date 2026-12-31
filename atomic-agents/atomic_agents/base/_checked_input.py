@@ -18,11 +18,9 @@ def counts_as_no_input(user_input: object) -> bool:
         return True
     if isinstance(user_input, BaseModel) or user_input:
         return False
-    warnings.warn(
+    warn_caller(
         f"An empty {type(user_input).__name__} counts as no input. Leave the input out to run without one. "
-        "This becomes an error in 3.0.",
-        FutureWarning,
-        skip_file_prefixes=(_FRAMEWORK_FOLDER,),
+        "This becomes an error in 3.0."
     )
     return True
 

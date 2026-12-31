@@ -1,7 +1,7 @@
 import instructor
 from instructor import Mode, Provider
 from instructor.processing.multimodal import Image, Audio, PDF
-from pydantic import BaseModel, Field
+from pydantic import Field
 from typing import Optional, Type, Generator, AsyncGenerator, Dict, List, Callable, Union, Any
 import logging
 from atomic_agents.agents._wrong_client import WrongClientError
@@ -13,9 +13,9 @@ from atomic_agents.context.system_prompt_generator import (
     BaseSystemPromptGenerator,
 )
 from atomic_agents.base.base_io_schema import BaseIOSchema
-from atomic_agents.base._checked_input import checked_input, counts_as_no_input
 from atomic_agents.base._caller_warning import warn_caller
 from atomic_agents.base._checked_config import CheckedConfig
+from atomic_agents.base._checked_input import checked_input, counts_as_no_input
 from atomic_agents.base._schema_types import resolve_schema_types, schema_property
 from atomic_agents.utils.token_counter import get_token_counter, TokenCountResult
 import json
@@ -1077,4 +1077,3 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
 
 def _agent_schemas(agent: object) -> tuple[Type[Any], Type[Any]]:
     return resolve_schema_types(agent, AtomicAgent) or (BasicChatInputSchema, BasicChatOutputSchema)
-
