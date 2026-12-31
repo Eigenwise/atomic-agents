@@ -87,7 +87,7 @@ def test_a_dict_that_fits_reaches_the_model_whole(method: str) -> None:
 
 
 @pytest.mark.parametrize("method", ALL_METHODS)
-@pytest.mark.parametrize("misfit", [{}, {"txt": "Where is my parcel?"}, {"text": 5}])
+@pytest.mark.parametrize("misfit", [{"txt": "Where is my parcel?"}, {"text": 5}])
 def test_a_dict_that_does_not_fit_names_the_field_and_what_the_agent_takes(method: str, misfit: dict) -> None:
     agent = agent_for(method)
 
@@ -99,7 +99,7 @@ def test_a_dict_that_does_not_fit_names_the_field_and_what_the_agent_takes(metho
 
 
 @pytest.mark.parametrize("method", ALL_METHODS)
-@pytest.mark.parametrize("not_a_schema", ["", "Where is my parcel?", 5, ["Where is my parcel?"]])
+@pytest.mark.parametrize("not_a_schema", ["Where is my parcel?", 5, ["Where is my parcel?"]])
 def test_anything_else_says_what_to_pass(method: str, not_a_schema: object) -> None:
     agent = agent_for(method)
     expected = f"Got {type(not_a_schema).__name__}. Pass a Question, or a dict with its fields: text."
@@ -108,6 +108,33 @@ def test_anything_else_says_what_to_pass(method: str, not_a_schema: object) -> N
         call(agent, method, not_a_schema)
 
     assert agent.history.get_history() == []
+
+
+@pytest.mark.parametrize("method", ALL_METHODS)
+@pytest.mark.parametrize("empty", ["", {}, [], False])
+def test_something_empty_still_counts_as_no_input_and_warns_at_the_line_of_the_caller(method: str, empty: object) -> None:
+    agent = agent_for(method)
+
+    with pytest.warns(FutureWarning, match=f"An empty {type(empty).__name__} counts as no input") as caught:
+        call(agent, method, empty)
+
+    assert [message["role"] for message in agent.history.get_history()] == ["assistant"]
+    assert [warning.filename for warning in caught if warning.category is FutureWarning] == [__file__]
+
+
+@pytest.mark.parametrize("method", ALL_METHODS)
+def test_a_schema_that_counts_as_false_is_sent(method: str) -> None:
+    class EmptyBasket(Question):
+        """A basket with nothing in it."""
+
+        def __len__(self) -> int:
+            return 0
+
+    agent = agent_for(method)
+
+    call(agent, method, EmptyBasket(text="Where is my parcel?"))
+
+    assert agent.history.get_history()[0] == {"role": "user", "content": '{"text":"Where is my parcel?"}'}
 
 
 @pytest.mark.parametrize("method", ALL_METHODS)

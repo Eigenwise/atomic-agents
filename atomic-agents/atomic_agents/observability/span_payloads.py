@@ -80,7 +80,7 @@ def _set_input_safely(span: Span, value: object, primary: str = ATTR_INPUT) -> N
 
 def _set_run_input_safely(span: Span, runner: AtomicAgent | AtomicDecision, user_input: object) -> None:
     """Record a dict as its schema shows it: only the schema knows which fields are secret."""
-    if isinstance(user_input, dict) and span.is_recording():
+    if isinstance(user_input, dict) and user_input and span.is_recording():
         try:
             # A validator of the schema may change the dict, and the run still has to get what the caller gave.
             user_input = checked_input(copy.deepcopy(user_input), runner.input_schema)

@@ -220,7 +220,10 @@ The dict is checked against the schema first. When it doesn't fit you get Pydant
 
 Pydantic ignores a key it doesn't know, so a typo in the name of a field with a default goes unnoticed. Set `model_config = ConfigDict(extra="forbid")` on your schema to get an error instead.
 
-An instance of another schema than the declared one still runs and gives a `FutureWarning`. In 3.0 it becomes an error.
+Two things still run and give a `FutureWarning`. In 3.0 they become errors:
+
+- An instance of another schema than the declared one.
+- Something empty that isn't a schema, like `""` or `{}`. An agent runs without new input then, so leave the input out instead.
 
 ### Context Providers
 

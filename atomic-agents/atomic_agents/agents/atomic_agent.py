@@ -13,7 +13,7 @@ from atomic_agents.context.system_prompt_generator import (
     BaseSystemPromptGenerator,
 )
 from atomic_agents.base.base_io_schema import BaseIOSchema
-from atomic_agents.base._checked_input import checked_input
+from atomic_agents.base._checked_input import checked_input, counts_as_no_input
 from atomic_agents.base._schema_types import resolve_schema_types
 from atomic_agents.utils.token_counter import get_token_counter, TokenCountResult
 import json
@@ -738,7 +738,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
 
     def _start_turn(self, user_input: Union[InputSchema, Dict[str, Any], None]) -> Optional[str]:
         """Add the input to the history as a new turn and return that turn's id, or None when there is no input."""
-        if user_input is None:
+        if counts_as_no_input(user_input):
             return None
         checked = checked_input(user_input, self.input_schema)
         self.history.initialize_turn()

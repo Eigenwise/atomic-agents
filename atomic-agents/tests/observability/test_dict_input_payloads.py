@@ -113,6 +113,16 @@ def test_recording_a_dict_leaves_it_as_the_caller_gave_it(exporter) -> None:
     assert json.loads(span.attributes["atomic_agents.input"]) == {"number": 7}
 
 
+def test_an_empty_dict_is_recorded_without_the_defaults_the_model_never_got(exporter) -> None:
+    client = instructor_client(instructor.Mode.TOOLS, [ScriptedResponse()])
+
+    with pytest.warns(FutureWarning, match="counts as no input"):
+        AtomicAgent[Order, Answer](AgentConfig(client=client, model="test-model")).run({})
+
+    (span,) = exporter.get_finished_spans()
+    assert json.loads(span.attributes["atomic_agents.input"]) == {}
+
+
 @pytest.mark.parametrize(("call", "method"), CALLS)
 def test_a_dict_that_does_not_fit_marks_the_span_failed_without_an_input(exporter, call, method) -> None:
     with pytest.raises(ValidationError):
