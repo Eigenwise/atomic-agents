@@ -1099,7 +1099,7 @@ async def final_agent_answer(agent_method, result):
     "name, expected", [(None, "AtomicAgent"), ("", "AtomicAgent"), ("orchestrator_planning", "orchestrator_planning")]
 )
 def test_stable_agent_name_is_separate_from_schema_class(exporter, name, expected):
-    agent = AtomicAgent[QuestionSchema, AnswerSchema](AgentConfig(client=sync_client(), name=name))
+    agent = AtomicAgent[QuestionSchema, AnswerSchema](AgentConfig(client=sync_client(), model="gpt-6-luna", name=name))
     agent.run(QuestionSchema(question="?"))
     (span,) = spans_of(exporter)
     assert span.name == f"invoke_agent {expected}"

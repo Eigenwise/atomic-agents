@@ -7,6 +7,7 @@ from instructor.decisions.client import AsyncDecisionsClient, DecisionsClient
 from pydantic import BaseModel, ConfigDict, Field
 
 from atomic_agents.agents._wrong_client import WrongClientError
+from atomic_agents.base._checked_config import CheckedConfig
 from atomic_agents.base._checked_input import checked_input
 from atomic_agents.base._schema_types import resolve_schema_types, schema_property
 from atomic_agents.base.base_io_schema import BaseIOSchema
@@ -15,7 +16,7 @@ from atomic_agents.base.base_io_schema import BaseIOSchema
 _YES_PROBABILITY_KEYS = {"noul": "noul", "predicate": "probability"}
 
 
-class DecisionConfig(BaseModel):
+class DecisionConfig(CheckedConfig):
     """Configuration for an AtomicDecision."""
 
     client: DecisionsClient | AsyncDecisionsClient = Field(

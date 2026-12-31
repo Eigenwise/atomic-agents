@@ -1,14 +1,11 @@
 """Check what somebody passes as input against the schema that was declared for it."""
 
-from pathlib import Path
 from typing import cast
-import warnings
 
 from pydantic import BaseModel, ValidationError
 
+from atomic_agents.base._caller_warning import warn_caller
 from atomic_agents.base.base_io_schema import BaseIOSchema
-
-_FRAMEWORK_FOLDER = str(Path(__file__).parents[1])
 
 
 def counts_as_no_input(user_input: object) -> bool:
@@ -21,11 +18,9 @@ def counts_as_no_input(user_input: object) -> bool:
         return True
     if isinstance(user_input, BaseModel) or user_input:
         return False
-    warnings.warn(
+    warn_caller(
         f"An empty {type(user_input).__name__} counts as no input. Leave the input out to run without one. "
-        "This becomes an error in 3.0.",
-        FutureWarning,
-        skip_file_prefixes=(_FRAMEWORK_FOLDER,),
+        "This becomes an error in 3.0."
     )
     return True
 
@@ -56,11 +51,7 @@ def checked_input[Schema: BaseIOSchema](user_input: object, schema: type[Schema]
     problem = f"Got {passed}. {what_to_pass}"
     if not isinstance(user_input, tolerated):
         raise TypeError(problem)
-    warnings.warn(
-        f"{problem} Or name {passed} as the input schema, in the square brackets. This becomes an error in 3.0.",
-        FutureWarning,
-        skip_file_prefixes=(_FRAMEWORK_FOLDER,),
-    )
+    warn_caller(f"{problem} Or name {passed} as the input schema, in the square brackets. This becomes an error in 3.0.")
     return cast(Schema, user_input)
 
 

@@ -5,6 +5,7 @@ import instructor
 from instructor.decisions import Choice
 from openai import AsyncOpenAI, OpenAI
 from pydantic import Field
+import pytest
 
 from atomic_agents import AgentConfig, AtomicDecision, BaseIOSchema, DecisionConfig
 
@@ -62,5 +63,6 @@ def test_agent_settings_accept_an_async_client() -> None:
 def test_default_model_pins_string_gpt_5_6_terra() -> None:
     with OpenAI(api_key="synthetic-test-key") as provider_client:
         client = instructor.from_openai(provider_client)
-        configuration = AgentConfig(client=client)
+        with pytest.warns(FutureWarning, match="got no model"):
+            configuration = AgentConfig(client=client)
     assert configuration.model == "gpt-5.6-terra"

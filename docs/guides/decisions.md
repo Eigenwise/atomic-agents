@@ -182,7 +182,7 @@ class Route(BaseIOSchema):
 
 
 client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
-router = AtomicAgent[SupportMessage, Route](AgentConfig(client=client))
+router = AtomicAgent[SupportMessage, Route](AgentConfig(client=client, model="gpt-6-luna"))
 ```
 
 To make it a decision:

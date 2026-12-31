@@ -50,18 +50,23 @@ def openai_endpoint() -> SentRequests:
     return SentRequests()
 
 
+def config_without_a_model(client: object, **options: object) -> AgentConfig:
+    with pytest.warns(FutureWarning, match="got no model"):
+        return AgentConfig(client=client, **options)
+
+
 def build_agent(config: AgentConfig) -> ChatAgent:
     return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](config)
 
 
 def test_the_default_model_is_sent_with_reasoning_off(openai_endpoint: SentRequests) -> None:
-    body = openai_endpoint.body_from(build_agent(AgentConfig(client=openai_endpoint.client())))
+    body = openai_endpoint.body_from(build_agent(config_without_a_model(openai_endpoint.client())))
 
     assert (body["model"], body["reasoning_effort"]) == ("gpt-5.6-terra", "none")
 
 
 def test_streaming_is_sent_with_reasoning_off(openai_endpoint: SentRequests) -> None:
-    agent = build_agent(AgentConfig(client=openai_endpoint.client()))
+    agent = build_agent(config_without_a_model(openai_endpoint.client()))
 
     with pytest.raises(Exception, match="kept"):
         list(agent.run_stream(QUESTION))
@@ -83,7 +88,7 @@ async def ask_async_streaming(agent: ChatAgent) -> None:
 async def test_async_calls_are_sent_with_reasoning_off(
     openai_endpoint: SentRequests, ask: Callable[[ChatAgent], Awaitable[None]]
 ) -> None:
-    agent = build_agent(AgentConfig(client=openai_endpoint.async_client()))
+    agent = build_agent(config_without_a_model(openai_endpoint.async_client()))
 
     with pytest.raises(Exception, match="kept"):
         await ask(agent)
@@ -92,7 +97,7 @@ async def test_async_calls_are_sent_with_reasoning_off(
 
 
 def test_other_parameters_go_along_with_reasoning_off(openai_endpoint: SentRequests) -> None:
-    config = AgentConfig(client=openai_endpoint.client(), model_api_parameters={"temperature": 0.5})
+    config = config_without_a_model(openai_endpoint.client(), model_api_parameters={"temperature": 0.5})
 
     body = openai_endpoint.body_from(build_agent(config))
 
@@ -101,7 +106,7 @@ def test_other_parameters_go_along_with_reasoning_off(openai_endpoint: SentReque
 
 
 def test_a_reasoning_effort_you_set_is_kept(openai_endpoint: SentRequests) -> None:
-    config = AgentConfig(client=openai_endpoint.client(), model_api_parameters={"reasoning_effort": "low"})
+    config = config_without_a_model(openai_endpoint.client(), model_api_parameters={"reasoning_effort": "low"})
 
     assert openai_endpoint.body_from(build_agent(config))["reasoning_effort"] == "low"
 
@@ -120,7 +125,7 @@ def test_a_subclass_with_its_own_default_model_gets_no_extra_parameter(openai_en
 
 
 def test_a_model_set_on_the_agent_later_gets_no_extra_parameter(openai_endpoint: SentRequests) -> None:
-    agent = build_agent(AgentConfig(client=openai_endpoint.client()))
+    agent = build_agent(config_without_a_model(openai_endpoint.client()))
     agent.model = "another-model"
 
     assert "reasoning_effort" not in openai_endpoint.body_from(agent)
@@ -128,7 +133,7 @@ def test_a_model_set_on_the_agent_later_gets_no_extra_parameter(openai_endpoint:
 
 @pytest.mark.parametrize("mode", [Mode.JSON, Mode.JSON_SCHEMA, Mode.RESPONSES_TOOLS])
 def test_modes_that_can_reason_are_left_alone(openai_endpoint: SentRequests, mode: Mode) -> None:
-    body = openai_endpoint.body_from(build_agent(AgentConfig(client=openai_endpoint.client(mode))))
+    body = openai_endpoint.body_from(build_agent(config_without_a_model(openai_endpoint.client(mode))))
 
     assert body["model"] == "gpt-5.6-terra"
     assert "reasoning_effort" not in body
@@ -138,4 +143,4 @@ def test_another_provider_is_left_alone(openai_endpoint: SentRequests) -> None:
     client = openai_endpoint.client()
     client.provider = Provider.ANTHROPIC
 
-    assert "reasoning_effort" not in openai_endpoint.body_from(build_agent(AgentConfig(client=client)))
+    assert "reasoning_effort" not in openai_endpoint.body_from(build_agent(config_without_a_model(client)))

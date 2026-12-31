@@ -77,9 +77,11 @@ class YouTubeTranscriptToolConfig(BaseToolConfig):
 
     Attributes:
         languages (List[str]): List of language codes to try when fetching transcripts.
+        api_key (Optional[str]): YouTube API key for the video metadata. YOUTUBE_API_KEY when left out.
     """
 
     languages: List[str] = ["en", "en-US", "en-GB"]
+    api_key: Optional[str] = None
 
 
 #####################
@@ -107,6 +109,7 @@ class YouTubeTranscriptTool(BaseTool[YouTubeTranscriptToolInputSchema, YouTubeTr
         """
         super().__init__(config)
         self.languages = config.languages
+        self.api_key = config.api_key
 
     def run(self, params: YouTubeTranscriptToolInputSchema) -> YouTubeTranscriptToolOutputSchema:
         """
@@ -202,7 +205,7 @@ class YouTubeTranscriptTool(BaseTool[YouTubeTranscriptToolInputSchema, YouTubeTr
         try:
             request = youtube.videos().list(part="snippet", id=video_id)
             # A key in the address would stand in the text of every HttpError.
-            request.headers["X-Goog-Api-Key"] = os.getenv("YOUTUBE_API_KEY", "")
+            request.headers["X-Goog-Api-Key"] = self.api_key or os.getenv("YOUTUBE_API_KEY", "")
             response = request.execute()
         finally:
             youtube.close()

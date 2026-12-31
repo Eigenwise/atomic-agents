@@ -173,6 +173,8 @@ class AgentConfig:
     model_api_parameters: Optional[dict] = None  # Additional API parameters
 ```
 
+A config warns you about an option it doesn't know, and `AgentConfig` also when `model` is left out. Provider settings such as `temperature` go in `model_api_parameters`. In 3.0 both are errors.
+
 ### Input/Output Schemas
 
 Default schemas for basic chat interactions:

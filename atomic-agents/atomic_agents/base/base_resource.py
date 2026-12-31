@@ -1,12 +1,12 @@
 from typing import Any, Optional, Type
 from abc import ABC, abstractmethod
-from pydantic import BaseModel
 
+from atomic_agents.base._checked_config import CheckedConfig
 from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base._schema_types import resolve_component_schemas, schema_property
 
 
-class BaseResourceConfig(BaseModel):
+class BaseResourceConfig(CheckedConfig):
     """
     Configuration for a resource.
 
