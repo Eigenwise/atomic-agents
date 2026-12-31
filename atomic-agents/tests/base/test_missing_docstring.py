@@ -26,3 +26,15 @@ def test_a_schema_built_on_another_schema_is_shown_with_that_base():
             source: str
 
     assert "    class Sourced(Answer):\n" in str(raised.value)
+
+
+def test_a_mixin_in_front_is_not_shown_as_the_base():
+    class Shouting:
+        pass
+
+    with pytest.raises(ValueError) as raised:
+
+        class Answer(Shouting, BaseIOSchema):
+            text: str
+
+    assert "    class Answer(BaseIOSchema):\n" in str(raised.value)

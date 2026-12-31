@@ -31,10 +31,11 @@ class BaseIOSchema(BaseModel):
 
         if not description or not description.strip():
             if not cls._is_generated_by_instructor():
+                schema_base = next(base for base in cls.__bases__ if issubclass(base, BaseIOSchema))
                 raise ValueError(
                     f"{cls.__name__} has no docstring. The model reads it to know what this schema is for, so put one "
                     "under the class line:\n\n"
-                    f"    class {cls.__name__}({cls.__bases__[0].__name__}):\n"
+                    f"    class {cls.__name__}({schema_base.__name__}):\n"
                     '        """What this holds, in one sentence."""'
                 )
 
