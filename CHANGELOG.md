@@ -25,6 +25,11 @@ Read before upgrading:
 - A config warns about an option it doesn't know and names the one it looks like. `AgentConfig(modell=...)` used to run the
   default model without a word. `AgentConfig` also warns when no `model` is named. What gets sent stays the same, and both
   become errors in 3.0. (#596)
+- A `run_async` that is cancelled, by a timeout for example, takes its user message out of the history again, and so does a run
+  stopped with Ctrl+C. A retry used to send the same message twice. If you removed that message yourself, drop that code: it
+  would now delete the turn before it. (#565)
+- A system prompt generator copies the dict of context providers you give it, and `SystemPromptGenerator` its lists too. Adding
+  to yours afterwards used to change the prompt. Add a provider later with `agent.register_context_provider`. (#575)
 - The source archive on PyPI holds only the two packages and the files needed to build them. Tests, examples, docs and Forge tools are in the Git repository.
 
 New:
@@ -57,6 +62,9 @@ Forge tools:
 - The YouTube tools send the API key in a header, so it no longer shows up in error messages. (#586)
 - `youtube_transcript_scraper`: with no language given, it takes English captions, including regional ones, and otherwise the spoken language. (#567, #579)
 - `weather`: cities written with "UK", "USA" or "Washington, DC" are found. (#569)
+- `webpage_scraper`: a container with less than a quarter of the page's text, such as a menu, a skip link or a table of
+  contents, is no longer taken for the article. A `<main>` with text always is. If nothing fits, you get the whole page. (#543)
+- `calculator`: `gcd` and `lcm` count every number you give them, not only the first two. (#564)
 - The second Tavily tool in `atomic-forge/atomic_tools` is gone. Use `atomic-forge/tools/tavily_search`.
 
 Examples and docs:
@@ -68,6 +76,7 @@ Examples and docs:
 - The streaming examples print each answer once, and no page or example names a model its provider has stopped. (#593)
 - Every example reads its key from a `.env` file in its own folder, so it runs with the command in its README. (#598)
 - The texts for AI assistants (`llms.txt` and its siblings) come out of the docs by themselves, with every page in them. (#601)
+- The observability guide shows how to send traces to LangWatch. (#584)
 - The calculators in the orchestration and Phoenix examples no longer run the model's text as Python. (#581)
 
 ## 2.17.0 (2026-12-22)
