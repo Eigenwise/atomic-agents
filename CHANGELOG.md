@@ -20,7 +20,14 @@ Read before upgrading:
   A string or a list raises a `TypeError` that says what to pass. (#594)
 - An instance of another schema than the declared one still runs, and so does something empty like `""` or `{}`, which counts
   as no input. Both give a `FutureWarning` and become errors in 3.0. (#594)
+- The package tells type checkers that it has types (`py.typed`), so mypy reads them and can report mistakes it couldn't see
+  before. (#595)
 - The source archive on PyPI holds only the two packages and the files needed to build them. Tests, examples, docs and Forge tools are in the Git repository.
+
+New:
+
+- A tool, resource, prompt, agent or decision has its `input_schema` and `output_schema` on the class too, so
+  `AtomicAgent[Question, SearchTool.input_schema]` works without making the tool first. (#595)
 
 Fixes:
 
