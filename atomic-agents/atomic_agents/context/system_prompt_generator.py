@@ -1,5 +1,19 @@
 from abc import ABC, abstractmethod
+from textwrap import shorten
 from typing import Dict, List, Optional
+
+from atomic_agents.base._caller_warning import warn_caller
+
+
+def _as_lines(option: str, value: Optional[List[str]]) -> Optional[List[str]]:
+    """Take one text given for a list of lines as that list, which would otherwise be split into its letters."""
+    if not isinstance(value, str) or not value:
+        return value
+    warn_caller(
+        f"{option} is a list of lines, not one text, so it's used as one line. "
+        f"Write {option}=[{shorten(value, 60)!r}]. This becomes an error in 3.0."
+    )
+    return [value]
 
 
 class BaseDynamicContextProvider(ABC):
@@ -35,6 +49,9 @@ class SystemPromptGenerator(BaseSystemPromptGenerator):
         context_providers: Optional[Dict[str, BaseDynamicContextProvider]] = None,
     ):
         super().__init__(context_providers=context_providers)
+        background = _as_lines("background", background)
+        steps = _as_lines("steps", steps)
+        output_instructions = _as_lines("output_instructions", output_instructions)
         self.background = background or ["This is a conversation with a helpful and friendly AI assistant."]
         self.steps = steps or []
         self.output_instructions = list(output_instructions) if output_instructions else []
