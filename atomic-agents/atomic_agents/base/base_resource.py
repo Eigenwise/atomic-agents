@@ -1,12 +1,12 @@
-from typing import Optional, Type, get_args
+from typing import Any, Optional, Type
 from abc import ABC, abstractmethod
-from pydantic import BaseModel
 
+from atomic_agents.base._checked_config import CheckedConfig
 from atomic_agents.base.base_io_schema import BaseIOSchema
-from atomic_agents.base._schema_types import resolve_schema_types
+from atomic_agents.base._schema_types import resolve_component_schemas, schema_property
 
 
-class BaseResourceConfig(BaseModel):
+class BaseResourceConfig(CheckedConfig):
     """
     Configuration for a resource.
 
@@ -50,33 +50,19 @@ class BaseResource[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema](ABC):
         """
         self.config = config if config is not None else BaseResourceConfig()
 
-    def __init_subclass__(cls, **kwargs):
+    def __init_subclass__(cls, **kwargs: Any) -> None:
         """Cooperate with other subclass hooks without caching schema types."""
         super().__init_subclass__(**kwargs)
 
-    @property
+    @schema_property
     def input_schema(self) -> Type[InputSchema]:
-        """Return the input schema resolved through this instance's specialized bases."""
-        schemas = resolve_schema_types(self, BaseResource)
-        if schemas is not None:
-            return schemas[0]
-        # Preserve legacy dynamic subclasses that do not forward base parameters.
-        if hasattr(self, "__orig_class__"):
-            input_schema, _ = get_args(self.__orig_class__)
-            return input_schema
-        return BaseIOSchema
+        """The input schema this resource was declared with. The class gives it too."""
+        return resolve_component_schemas(self, BaseResource)[0]
 
-    @property
+    @schema_property
     def output_schema(self) -> Type[OutputSchema]:
-        """Return the output schema resolved through this instance's specialized bases."""
-        schemas = resolve_schema_types(self, BaseResource)
-        if schemas is not None:
-            return schemas[1]
-        # Preserve legacy dynamic subclasses that do not forward base parameters.
-        if hasattr(self, "__orig_class__"):
-            _, output_schema = get_args(self.__orig_class__)
-            return output_schema
-        return BaseIOSchema
+        """The output schema this resource was declared with. The class gives it too."""
+        return resolve_component_schemas(self, BaseResource)[1]
 
     @property
     def resource_name(self) -> str:

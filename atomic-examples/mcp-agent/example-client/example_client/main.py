@@ -13,6 +13,8 @@ import asyncio
 import importlib
 import sys
 
+from dotenv import load_dotenv
+
 # Optional import; only used for the FastAPI target
 try:
     import uvicorn  # noqa: WPS433 – runtime import is deliberate
@@ -46,6 +48,7 @@ def _run_target(module_name: str, func_name: str | None = "main", *, is_async: b
 
 
 def main() -> None:
+    load_dotenv()
     parser = argparse.ArgumentParser(description="MCP Example Launcher")
     parser.add_argument(
         "--client",

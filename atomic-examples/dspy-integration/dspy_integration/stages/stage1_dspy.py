@@ -39,7 +39,6 @@ from dspy_integration.presentation.console import (
     create_progress_context,
 )
 
-
 # =============================================================================
 # DSPY SIGNATURE DEFINITION
 # =============================================================================

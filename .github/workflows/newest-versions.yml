@@ -1,0 +1,33 @@
+name: Newest allowed versions
+
+on:
+  schedule:
+    # Mondays. Away from the full hour, when GitHub delays or drops scheduled runs.
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  newest-versions:
+    name: Tests on the newest allowed version of every dependency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: '3.14'
+
+      - name: Install what a new user gets today, without the lockfile
+        run: |
+          uv venv newest-venv
+          uv pip install --python newest-venv -e ".[observability,phoenix]" opentelemetry-instrumentation fastapi pytest pytest-asyncio pytest-cov
+
+      - name: Show resolved versions
+        run: uv pip freeze --python newest-venv
+
+      - name: Run Tests
+        run: newest-venv/bin/python -m pytest atomic-agents atomic-assembler/tests

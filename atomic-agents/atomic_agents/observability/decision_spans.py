@@ -35,8 +35,7 @@ from .span_attributes import (
     _suppressed,
     _without_none,
 )
-from .span_payloads import _record_failure, _record_payload, _set_input_safely, _set_output_safely
-
+from .span_payloads import _record_failure, _record_payload, _set_output_safely, _set_run_input_safely
 
 logger = logging.getLogger("atomic_agents.observability.tracing")
 
@@ -114,7 +113,7 @@ def _decision_span(decision: AtomicDecision, user_input: BaseIOSchema) -> Iterat
         record_exception=False,
         set_status_on_exception=False,
     ) as span:
-        _set_input_safely(span, user_input)
+        _set_run_input_safely(span, decision, user_input)
         try:
             yield span, config
         except asyncio.CancelledError:

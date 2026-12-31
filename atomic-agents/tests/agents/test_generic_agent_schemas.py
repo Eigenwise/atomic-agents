@@ -141,7 +141,7 @@ def test_specialized_agents_use_concrete_schemas(offline_client, factory, expect
 
 def test_specializations_keep_their_own_bindings(offline_client):
     client, _ = offline_client
-    config = AgentConfig(client=client)
+    config = AgentConfig(client=client, model="gpt-6-luna")
     first = OutputTemplate[FirstOutput](config)
     second = OutputTemplate[SecondOutput](config)
 
@@ -155,7 +155,7 @@ def test_specializations_keep_their_own_bindings(offline_client):
 @pytest.mark.parametrize("factory", [AtomicAgent, UntypedAgent])
 def test_untyped_agents_keep_default_schemas(offline_client, factory):
     client, _ = offline_client
-    agent = factory(AgentConfig(client=client))
+    agent = factory(AgentConfig(client=client, model="gpt-6-luna"))
 
     assert agent.input_schema is BasicChatInputSchema
     assert agent.output_schema is BasicChatOutputSchema

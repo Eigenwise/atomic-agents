@@ -32,7 +32,9 @@ This example demonstrates how to create an Orchestrator Agent that intelligently
    OPENAI_API_KEY=your_openai_api_key
    ```
 
-5. Install SearXNG (See: https://github.com/searxng/searxng)
+5. Run SearXNG at `http://localhost:8080` with JSON output switched on. It's off by default, and SearXNG then answers
+   this example with `403 Forbidden`. The [Web Search Agent README](../web-search-agent/README.md#searxng-setup-with-docker)
+   shows how to set it up with Docker.
 
 6. Run the example:
    ```bash

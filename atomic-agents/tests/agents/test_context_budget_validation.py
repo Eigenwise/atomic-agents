@@ -31,7 +31,7 @@ def test_context_budget_rejects_nonpositive_values_during_configuration(client, 
 
 @pytest.mark.parametrize("limit", [None, 1, 1000, "2000"])
 def test_disabled_and_positive_budgets_keep_existing_validation(client, limit):
-    config = AgentConfig(client=client, max_context_tokens=limit)
+    config = AgentConfig(client=client, model="gpt-6-luna", max_context_tokens=limit)
 
     assert config.max_context_tokens == (int(limit) if limit is not None else None)
 

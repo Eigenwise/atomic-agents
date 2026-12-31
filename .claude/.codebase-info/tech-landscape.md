@@ -8,7 +8,6 @@
 |-------------|------|
 | Package metadata, deps, console scripts | `pyproject.toml` |
 | Locked dependency versions | `uv.lock` |
-| Legacy install shims | `setup.py`, `requirements.txt` |
 | Lint | `.flake8` |
 | Format + git hooks | `.pre-commit-config.yaml`, `[tool.black]` in `pyproject.toml` |
 | Type checking | `pyrightconfig.json` |
@@ -37,9 +36,11 @@
 ## Infrastructure
 
 - **CI (GitHub Actions):**
-  - `code-quality.yml` — on push/PR to `main`/`v2.0`, three jobs: `quality` (`uv sync`,
-    `black --check` and `flake8` across all four project directories, a focused Pyright 1.1.414 constructor check, then
-    `pytest --cov=atomic_agents` for the core); `fresh-install` (build the wheel, install
+  - `code-quality.yml` — on push/PR to `main`: `quality` (`black --check` and `flake8` across all four project
+    directories, and Pyright 1.1.414 on two test files that stand for a user's program); `tests` (`pytest
+    --cov=atomic_agents` for the core and the assembler, on Python 3.12, 3.13 and 3.14 on Linux and 3.14 on Windows);
+    `member-tests` (the tests of every Forge tool and of every example, each in its own environment);
+    `fresh-install` (build the wheel, install
     it with the `observability` extra plus `opentelemetry-sdk` into a clean venv without the lockfile, prove
     `openinference` is not importable, run a real `instructor.from_openai` client over `httpx.MockTransport`
     through a tool and an agent and assert the GenAI span names, usage keys and the absence of every OpenInference
@@ -48,6 +49,8 @@
     tooling plus `opentelemetry-instrumentation==0.51b0` compatible with the OpenTelemetry API floor, then run the
     suite). Observability tests exercise real installed discovery metadata, the auto-loader and enabled/disabled
     launcher subprocesses with local exporters; no live model/backend calls are needed.
+  - `newest-versions.yml` — every Monday, and by hand: the core and assembler tests on the newest versions the ranges
+    allow, installed without `uv.lock`.
   - `docs.yml` — on push to `main`: build Sphinx docs, run
     `scripts/generate_llms_files.py` (spec-compliant `llms.txt` index + `llms-*.txt`
     bundles, copied to the site root), deploy to GitHub Pages. The docs version needs

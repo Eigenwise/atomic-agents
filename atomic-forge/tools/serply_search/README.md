@@ -30,7 +30,8 @@ Searches Google web results, Google News, or Google Scholar through the [Serply]
 - `max_results_per_query` (int): 1-100 (default 10).
 
 ### Output Schema
-A list of `SerplySearchResultItem` items. Each has `query`, `title`, `url`, and optional `description`, `position` (web search), `published` and `source` (news), `authors` and `citations` (scholar).
+- `results`: a list of `SerplySearchResultItem` items. Each has `query`, `title`, `url`, and optional `description`, `position` (web search), `published` and `source` (news), `authors` and `citations` (scholar).
+- `failures`: a list of `SerplySearchFailure` items, one per query that could not be completed, each with `query` and `error`. HTTP errors (such as a 401 for an invalid API key), redirects, timeouts and unreadable responses are reported here, so they do not look like a search with no matches. Results from the other queries are kept. A successful empty search returns both `results=[]` and `failures=[]`.
 
 ## Usage
 

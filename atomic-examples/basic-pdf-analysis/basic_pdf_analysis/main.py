@@ -8,7 +8,6 @@ from google import genai
 from instructor.processing.multimodal import PDF
 from pydantic import Field
 
-
 load_dotenv()
 
 
@@ -43,10 +42,8 @@ system_prompt_generator = SystemPromptGenerator(
 agent = AtomicAgent[InputSchema, ExtractionResult](
     config=AgentConfig(
         client=client,
-        model="gemini-2.0-flash",
+        model="gemini-3.5-flash-lite",
         system_prompt_generator=system_prompt_generator,
-        input_schema=InputSchema,
-        output_schema=ExtractionResult,
     )
 )
 

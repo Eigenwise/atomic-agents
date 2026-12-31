@@ -157,7 +157,7 @@ async def test_bocha_search_tool_http_error_handled(mock_aiohttp_session, caplog
     mock_response = AsyncMock()
     mock_response.status = 500
     mock_response.reason = "Internal Server Error"
-    mock_response.text = AsyncMock(return_value="Server error")
+    mock_response.text = AsyncMock(return_value="Server error: invalid token sk-fake-secret")
     mock_aiohttp_session.post.return_value.__aenter__.return_value = mock_response
 
     tool = BoChaSearchTool(BoChaSearchToolConfig(api_key=mock_api_key))
@@ -170,6 +170,22 @@ async def test_bocha_search_tool_http_error_handled(mock_aiohttp_session, caplog
     assert len(result.results) == 0
     # Check that a warning was logged
     assert any("Query 'error query' failed" in rec.message for rec in caplog.records)
+    # The caller can tell this apart from a search with no matches
+    assert [failure.query for failure in result.failures] == [mock_query]
+    assert result.failures[0].error == "BoCha search failed for 'error query': HTTP 500"
+    assert "sk-fake-secret" not in result.model_dump_json()
+
+
+@pytest.mark.asyncio
+async def test_bocha_search_tool_network_error_reports_type(mock_aiohttp_session):
+    """Test that an error with no HTTP status is reported by type, without its text"""
+    mock_aiohttp_session.post.side_effect = ConnectionError("proxy rejected sk-fake-secret")
+
+    tool = BoChaSearchTool(BoChaSearchToolConfig(api_key="KEY"))
+    result = await tool.run_async(BoChaSearchToolInputSchema(queries=["offline query"]))
+
+    assert result.failures[0].error == "BoCha search failed for 'offline query': ConnectionError"
+    assert "sk-fake-secret" not in result.model_dump_json()
 
 
 @pytest.mark.asyncio

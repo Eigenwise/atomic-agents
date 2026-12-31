@@ -132,6 +132,15 @@ export OTEL_EXPORTER_OTLP_ENDPOINT=https://cloud.langfuse.com/api/public/otel
 export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic%20<base64 of public_key:secret_key>"
 ```
 
+**LangWatch** (untested against a live account): LangWatch takes OTLP over HTTP only (protobuf or JSON, no gRPC) and
+reads the `gen_ai.*` attributes for the model and the token counts. See
+[LangWatch's OpenTelemetry guide](https://langwatch.ai/docs/integration/opentelemetry/guide).
+
+```bash
+export OTEL_EXPORTER_OTLP_ENDPOINT=https://app.langwatch.ai/api/otel
+export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer%20<api key>"
+```
+
 **PostHog** (untested): PostHog AI Observability ingests OTLP over HTTP only (protobuf or JSON, no gRPC). Use the
 `TRACES` variables, because the generic endpoint variable appends `/v1/traces` and gets a 404. Use your project's client
 API host in the URL, see [PostHog's OpenTelemetry page](https://posthog.com/docs/ai-observability/installation/opentelemetry).
@@ -363,8 +372,9 @@ the SDK/Instructor response hook does not report it.
 Give each agent a stable name, so spans group the same way across deployments and class renames:
 
 ```python
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 agent = AtomicAgent[InputSchema, OutputSchema](
-    config=AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"}, name="orchestrator_planning")
+    config=AgentConfig(client=client, model="gpt-5.6-terra", name="orchestrator_planning")
 )
 ```
 
@@ -448,6 +458,10 @@ environment settings, while the other settings still come from the environment.
 
 A truncated value gets a companion attribute with the original size, for example `atomic_agents.input.original_length`.
 Hiding wins over truncation, and a hidden payload is never serialized in the first place.
+
+A dict you pass to an agent or a decision is recorded as its input schema shows it, so a `SecretStr` field stays
+masked. A dict that doesn't fit the schema isn't recorded, but Pydantic's error message can quote it. `hide_inputs`
+covers that message too.
 
 Covered by hiding and truncation: `atomic_agents.input`, `atomic_agents.output`, `input.value`, `output.value`,
 `gen_ai.tool.call.arguments`, `gen_ai.tool.call.result` and `atomic_agents.llm.last_validation_error`. `tool.parameters`

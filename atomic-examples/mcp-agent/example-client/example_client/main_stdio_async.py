@@ -28,13 +28,8 @@ from mcp.client.stdio import stdio_client
 class MCPConfig:
     """Configuration for the MCP Agent system using STDIO transport."""
 
-    # NOTE: In contrast to other examples, we use gpt-5.1 and not gpt-5-mini here.
-    # In my tests, gpt-5-mini was not smart enough to deal with multiple tools like that
-    # and at the moment MCP does not yet allow for adding sufficient metadata to
-    # clarify tools even more and introduce more constraints.
-    openai_model: str = "gpt-5.1"
+    openai_model: str = "gpt-5.6-terra"
     openai_api_key: str = os.getenv("OPENAI_API_KEY")
-    reasoning_effort: str = "low"
 
     # Command to run the STDIO server.
     # In practice, this could be something like "pipx some-other-persons-server or npx some-other-persons-server
@@ -48,7 +43,7 @@ class MCPConfig:
 
 config = MCPConfig()
 console = Console()
-client = instructor.from_openai(openai.OpenAI(api_key=config.openai_api_key))
+client = instructor.from_openai(openai.OpenAI(api_key=config.openai_api_key), mode=instructor.Mode.JSON_SCHEMA)
 
 
 class FinalResponseSchema(BaseIOSchema):
@@ -169,7 +164,6 @@ async def main():
             AgentConfig(
                 client=client,
                 model=config.openai_model,
-                model_api_parameters={"reasoning_effort": config.reasoning_effort},
                 history=history,
                 system_prompt_generator=SystemPromptGenerator(
                     background=[

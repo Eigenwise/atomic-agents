@@ -5,7 +5,6 @@ import os
 from dataclasses import dataclass, replace
 from typing import Protocol
 
-
 logger = logging.getLogger("atomic_agents.observability.tracing")
 DEFAULT_MAX_ATTRIBUTE_LENGTH = 4096
 

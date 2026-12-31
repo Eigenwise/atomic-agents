@@ -24,6 +24,7 @@ def _agent(raw_client, capacity):
     return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         AgentConfig(
             client=instructor.from_openai(raw_client),
+            model="gpt-6-luna",
             history=ChatHistory(max_messages=capacity),
             model_api_parameters={"max_retries": 1},
         )

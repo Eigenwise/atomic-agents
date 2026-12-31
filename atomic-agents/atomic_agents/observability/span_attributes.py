@@ -12,9 +12,9 @@ from opentelemetry import context as context_api
 from opentelemetry.util.types import AttributeValue
 
 from atomic_agents.agents.atomic_agent import AtomicAgent
+from atomic_agents.context.base_chat_history import BaseChatHistory
 
 from . import installation
-
 
 logger = logging.getLogger("atomic_agents.observability.tracing")
 
@@ -129,7 +129,7 @@ def _without_none(attributes: Mapping[str, AttributeValue | None]) -> dict[str, 
     return {key: value for key, value in attributes.items() if value is not None}
 
 
-def _agent_start_attributes(agent: AtomicAgent) -> dict[str, AttributeValue]:
+def _agent_start_attributes(agent: AtomicAgent, run_history: BaseChatHistory | None) -> dict[str, AttributeValue]:
     attributes: dict[str, AttributeValue] = {
         ATTR_OPERATION: "invoke_agent",
         ATTR_AGENT_NAME: _agent_display_name(agent),
@@ -143,7 +143,7 @@ def _agent_start_attributes(agent: AtomicAgent) -> dict[str, AttributeValue]:
                 ATTR_MODE: lambda: getattr(agent.mode, "value", None),
                 ATTR_INPUT_SCHEMA: lambda: agent.input_schema.__name__,
                 ATTR_OUTPUT_SCHEMA: lambda: agent.output_schema.__name__,
-                ATTR_HISTORY_MESSAGE_COUNT: lambda: len(agent.history.history),
+                ATTR_HISTORY_MESSAGE_COUNT: lambda: len((agent.history if run_history is None else run_history).history),
                 ATTR_CONTEXT_PROVIDERS: lambda: _context_provider_names(agent),
                 ATTR_SYSTEM_PROMPT_SHA256: lambda: _system_prompt_version(agent).get(ATTR_SYSTEM_PROMPT_SHA256),
                 ATTR_PROVIDER_NAME: lambda: _provider_attributes(agent).get(ATTR_PROVIDER_NAME),

@@ -21,7 +21,7 @@ Bundle into one message:
 1. **What should the agent do?** One sentence. Becomes the persona / `background` line.
 2. **Inputs and outputs.** Use `BasicChatInputSchema` / `BasicChatOutputSchema` for free-form chat. Use a custom pair for anything structured (extraction, classification, planning, routing). When custom, branch to the `create-atomic-schema` skill for the schema authoring.
 3. **Provider.** OpenAI / Anthropic / Groq / Ollama / Gemini / OpenRouter / MiniMax. Default: whatever the project already uses; otherwise OpenAI.
-4. **Conversational?** Yes → wire a `ChatHistory`. No (single-shot transformer) → omit it for stateless behavior.
+4. **Conversational?** Yes → wire a `ChatHistory`. No (single-shot transformer) → call `agent.reset_history()` before each `run()`. Leaving `history` out doesn't make an agent stateless, it gets its own.
 5. **Context providers.** Anything to inject into the prompt at runtime (current time, user identity, retrieved docs)? If yes, plan to also use the `create-atomic-context-provider` skill afterwards.
 
 Skip anything already settled in context.
@@ -32,7 +32,7 @@ State the plan in one short block:
 
 - File: `<project>/agents/<agent_name>.py` (or directly in `main.py` for a tiny project — see `../framework/references/project-structure.md`).
 - Schemas: which pair, where they live.
-- Provider + model + Instructor mode. Default models: OpenAI `gpt-5.6-terra`, Anthropic `claude-haiku-4-5`, Groq `llama-3.3-70b-versatile`, Ollama `llama3.1`, Gemini `gemini-2.5-flash`.
+- Provider + model + Instructor factory mode. Default models: OpenAI `gpt-5.6-terra`, Anthropic `claude-haiku-5-5`, Groq `openai/gpt-oss-120b`, Ollama `llama3.1`, Gemini `gemini-3.5-flash-lite`.
 - `SystemPromptGenerator` content — three sections: `background`, `steps`, `output_instructions`.
 - History? Hooks? Context providers?
 
@@ -54,25 +54,25 @@ from instructor import Mode
 The full per-provider matrix lives in `../framework/references/providers.md`. Quick recap:
 
 ```python
-# OpenAI — default mode is Mode.TOOLS
+# OpenAI
 import os, instructor, openai
-client = instructor.from_openai(openai.OpenAI(api_key=os.environ["OPENAI_API_KEY"]))
+client = instructor.from_openai(openai.OpenAI(api_key=os.environ["OPENAI_API_KEY"]), mode=Mode.JSON_SCHEMA)
 model = "gpt-5.6-terra"
-api_params = {"reasoning_effort": "none"}  # OpenAI refuses this model's tool calls without it
-
-# Anthropic — Mode.TOOLS, max_tokens REQUIRED in model_api_parameters
-import anthropic
-client = instructor.from_anthropic(anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"]))
-model = "claude-haiku-4-5"
-api_params = {"max_tokens": 4096}
-
-# Gemini — Mode.GENAI_TOOLS, assistant_role="model"
-from google import genai
-client = instructor.from_genai(genai.Client(api_key=os.environ["GEMINI_API_KEY"]), mode=Mode.GENAI_TOOLS)
-model = "gemini-2.5-flash"
 api_params = {}
 
-# Groq / Ollama / MiniMax — Mode.JSON in both factory and AgentConfig
+# Anthropic: max_tokens REQUIRED in model_api_parameters
+import anthropic
+client = instructor.from_anthropic(anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"]), mode=Mode.JSON_SCHEMA)
+model = "claude-haiku-5-5"
+api_params = {"max_tokens": 4096}
+
+# Gemini: assistant_role="model"
+from google import genai
+client = instructor.from_genai(genai.Client(api_key=os.environ["GEMINI_API_KEY"]), mode=Mode.JSON)
+model = "gemini-3.5-flash-lite"
+api_params = {}
+
+# Groq, Ollama, OpenRouter, MiniMax: see providers.md
 ```
 
 ### Build the agent
@@ -85,7 +85,7 @@ agent = AtomicAgent[MyInput, MyOutput](
     config=AgentConfig(
         client=client,
         model=model,
-        history=ChatHistory(),  # omit for stateless
+        history=ChatHistory(),  # left out, the agent makes its own
         system_prompt_generator=SystemPromptGenerator(
             background=["You are a concise research assistant."],
             steps=[
@@ -98,10 +98,7 @@ agent = AtomicAgent[MyInput, MyOutput](
                 "If unsure, set status='error' and explain why.",
             ],
         ),
-        # Provider-specific knobs — match the Instructor factory
-        # mode=Mode.TOOLS,                         # OpenAI / Anthropic / OpenRouter
-        # mode=Mode.JSON,                          # Groq / Ollama / MiniMax
-        # mode=Mode.GENAI_TOOLS, assistant_role="model",  # Gemini
+        # assistant_role="model",                  # Gemini through from_genai
         model_api_parameters=api_params,
     )
 )
@@ -109,14 +106,14 @@ agent = AtomicAgent[MyInput, MyOutput](
 
 ### Generics carry the truth
 
-`AtomicAgent[MyInput, MyOutput]` — write the type parameters explicitly. The framework reads them at class-definition time. Do **not** rely on subclass-level `input_schema` / `output_schema` class attributes.
+`AtomicAgent[MyInput, MyOutput]` — write the type parameters explicitly. The framework reads them from the instance. Do **not** rely on subclass-level `input_schema` / `output_schema` class attributes.
 
 ### Provider-specific knobs (most common gotchas)
 
 - **Anthropic** without `max_tokens` in `model_api_parameters` → API rejects every call.
-- **Gemini** without `assistant_role="model"` → role mismatch on every turn.
-- **Groq / Ollama / MiniMax** with `Mode.TOOLS` → tools formatted in a way the provider does not accept; flip to `Mode.JSON`.
-- **OpenAI since GPT-5.4** with `Mode.TOOLS` → needs `"reasoning_effort": "none"` in `model_api_parameters`, and `max_completion_tokens` instead of `max_tokens`. To let the model reason, use `Mode.RESPONSES_TOOLS` with `{"reasoning": {"effort": "low"}}`.
+- **Gemini** without `assistant_role="model"` → `Unsupported role: assistant` as soon as the history holds an answer.
+- **The mode** goes on the Instructor factory. `AgentConfig.mode` follows the client, leave it out. Without `mode=` the factory asks with a tool call, which the newest OpenAI and Claude models refuse.
+- **OpenAI** takes `max_completion_tokens`, not `max_tokens`. To set how much the model reasons, pass `"reasoning_effort": "low"`.
 
 ## Phase 4 — Run and verify
 
@@ -125,10 +122,10 @@ out = agent.run(MyInput(...))
 print(out)
 ```
 
-Quick smoke test without paying for a real call:
+Quick smoke test without paying for a real call. The client reads the key when it's built, so give it a stand-in (use the provider's variable):
 
 ```bash
-uv run python -c "from <project>.agents.<agent_name> import agent; print(type(agent).__name__, '->', agent.input_schema.__name__, '/', agent.output_schema.__name__)"
+uv run python -c "import os; os.environ.setdefault('OPENAI_API_KEY', 'not-a-real-key'); from <project>.agents.<agent_name> import agent; print(agent.input_schema.__name__, '->', agent.output_schema.__name__)"
 ```
 
 If output validation fails repeatedly, the `parse:error` hook has the details — see `../framework/references/hooks.md` for registration.
@@ -149,12 +146,12 @@ Tell the user:
 
 ## Anti-patterns
 
-- Forgetting to wrap the client with `instructor.from_*` — structured outputs silently stop working.
+- Forgetting to wrap the client with `instructor.from_*` — `AgentConfig` refuses it with a `ValidationError`.
 - `BaseModel` instead of `BaseIOSchema` for the agent's input or output type.
-- `AgentConfig.mode` out of sync with the Instructor factory mode.
+- Setting `AgentConfig.mode` to switch how a provider is called. Set it on the Instructor factory.
 - `assistant_role="assistant"` on Gemini — must be `"model"`.
 - Missing `max_tokens` on Anthropic — every call fails.
 - Hardcoded API keys in the source — read from env.
-- Unbounded `ChatHistory` in a long-running service — monitor `agent.get_context_token_count().utilization` or set `max_messages`.
+- Unbounded `ChatHistory` in a long-running service — set `max_context_tokens` on `AgentConfig` or `max_messages` on the history.
 
 For deep material — streaming, async, token counting, hooks, multi-agent history — load `../framework/references/agents.md`.

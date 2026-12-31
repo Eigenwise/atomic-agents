@@ -181,7 +181,8 @@ class Route(BaseIOSchema):
     agent: Literal["billing", "technical"] = Field(..., description="The agent that should answer")
 
 
-router = AtomicAgent[SupportMessage, Route](AgentConfig(client=instructor.from_openai(openai.OpenAI())))
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
+router = AtomicAgent[SupportMessage, Route](AgentConfig(client=client, model="gpt-6-luna"))
 ```
 
 To make it a decision:

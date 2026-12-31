@@ -417,6 +417,61 @@ class TestCreateModelFromSchema:
         with pytest.raises(ValidationError):
             model.model_validate({"tool_name": "count_items", "count": "invalid"})
 
+    def test_single_member_allof_resolves_reference(self) -> None:
+        # Pydantic v1 wraps the $ref of a described or defaulted model field in allOf.
+        schema = {
+            "type": "object",
+            "properties": {
+                "address": {"title": "Address", "description": "Where to ship", "allOf": [{"$ref": "#/definitions/Address"}]}
+            },
+            "required": ["address"],
+            "definitions": {"Address": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}},
+        }
+        model = SchemaTransformer.create_model_from_schema(schema, "ShipInput", "ship")
+
+        instance = model.model_validate({"tool_name": "ship", "address": {"city": "Ghent"}})
+        assert instance.model_dump()["address"] == {"city": "Ghent"}
+        assert "city" in model.model_json_schema()["$defs"]["Address"]["properties"]
+        assert model.model_fields["address"].description == "Where to ship"
+        with pytest.raises(ValidationError) as error:
+            model.model_validate({"tool_name": "ship", "address": {}})
+        assert error.value.errors()[0]["loc"] == ("address", "city")
+
+    def test_single_member_allof_keeps_the_field_type(self) -> None:
+        schema = {
+            "type": "object",
+            "properties": {
+                "code": {"type": "string", "allOf": [{"pattern": "^a"}]},
+                "options": {"type": "object", "allOf": [{"if": {"required": ["a"]}, "then": {"required": ["b"]}}]},
+            },
+            "required": ["code", "options"],
+        }
+        model = SchemaTransformer.create_model_from_schema(schema, "CodeInput", "check")
+
+        instance = model.model_validate({"tool_name": "check", "code": "abc", "options": {"x": 1}})
+        assert instance.code == "abc"
+        properties = model.model_json_schema()["properties"]
+        assert properties["code"]["type"] == "string"
+        assert properties["options"]["type"] == "object"
+        for code, options in [(5, {}), ("abc", 5)]:
+            with pytest.raises(ValidationError):
+                model.model_validate({"tool_name": "check", "code": code, "options": options})
+
+    def test_single_member_allof_keeps_the_fields_own_limit_and_name(self) -> None:
+        schema = {
+            "type": "object",
+            "properties": {
+                "code": {"type": "string", "maxLength": 5, "allOf": [{"maxLength": 10}]},
+                "address": {"allOf": [{"type": "object", "properties": {"city": {"type": "string"}}}]},
+            },
+            "required": ["code", "address"],
+        }
+        model = SchemaTransformer.create_model_from_schema(schema, "CodeInput", "check")
+
+        with pytest.raises(ValidationError):
+            model.model_validate({"tool_name": "check", "code": "abcdefgh", "address": {}})
+        assert "Address" in model.model_json_schema()["$defs"]
+
     @pytest.mark.parametrize("definitions_key", ["$defs", "definitions"])
     @pytest.mark.parametrize(
         "name, reference_token",

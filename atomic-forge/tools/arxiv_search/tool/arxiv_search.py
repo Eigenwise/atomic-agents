@@ -11,11 +11,16 @@ from pydantic import Field
 
 from atomic_agents import BaseIOSchema, BaseTool, BaseToolConfig
 
-
 logger = logging.getLogger(__name__)
 
 
 ATOM_NS = {"atom": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom"}
+
+# Lucene's English stop words. arXiv leaves almost all of them out of its index, so requiring one finds next to nothing.
+STOP_WORDS = frozenset(
+    "a an and are as at be but by for if in into is it no not of on or such that the their then there these they"
+    " this to was will with".split()
+)
 
 
 ################
@@ -38,7 +43,8 @@ class ArxivSearchToolInputSchema(BaseIOSchema):
     )
     max_results_per_query: int = Field(default=5, ge=1, le=50, description="Maximum number of papers per query.")
     sort_by: Literal["relevance", "lastUpdatedDate", "submittedDate"] = Field(
-        default="relevance", description="Sort order for results."
+        default="relevance",
+        description="Sort order for results. With a date order, a paper must match every plain keyword of the query.",
     )
     sort_order: Literal["ascending", "descending"] = Field(default="descending", description="Direction for the chosen sort.")
     category: Optional[str] = Field(
@@ -71,10 +77,20 @@ class ArxivPaper(BaseIOSchema):
     journal_ref: Optional[str] = Field(None, description="Journal reference, if provided.")
 
 
+class ArxivSearchFailure(BaseIOSchema):
+    """A query that could not be completed, distinct from a successful empty search."""
+
+    query: str = Field(..., description="The query that failed.")
+    error: str = Field(..., description="Reason the query could not be completed.")
+
+
 class ArxivSearchToolOutputSchema(BaseIOSchema):
     """Output of the arXiv search tool."""
 
     results: List[ArxivPaper] = Field(..., description="Matching papers across all queries.")
+    failures: List[ArxivSearchFailure] = Field(
+        default_factory=list, description="Queries that failed; an empty results list is conclusive only when this is empty."
+    )
 
 
 #################
@@ -104,13 +120,26 @@ class ArxivSearchTool(BaseTool[ArxivSearchToolInputSchema, ArxivSearchToolOutput
         self.timeout = config.timeout
 
     @staticmethod
-    def _build_search_query(query: str, category: Optional[str]) -> str:
+    def _require_all_words(query: str) -> str:
+        """Join the words and quoted phrases of a plain query with AND, unless it already has operators or groups."""
+        words = [w if w.startswith('"') else w.strip(".,;:?!'") for w in re.findall(r'"[^"]+"|[^\s"]+', query)]
+        if re.search(r"[()]", query) or {"AND", "OR", "ANDNOT"}.intersection(words):
+            return f"all:{query}"
+        words = [word for word in words if re.search(r"\w", word) and word.lower() not in STOP_WORDS]
+        return " AND ".join(f"all:{word}" for word in words) or f"all:{query}"
+
+    @classmethod
+    def _build_search_query(cls, query: str, category: Optional[str], sort_by: str = "relevance") -> str:
         # If the user already used field prefixes, leave them alone; otherwise wrap as `all:`
         field_prefixes = ("ti:", "au:", "abs:", "co:", "jr:", "cat:", "rn:", "id:", "all:", "submittedDate:")
         if any(prefix in query for prefix in field_prefixes):
             base = query
-        else:
+        elif sort_by == "relevance":
             base = f"all:{query}"
+        else:
+            # arXiv matches any word of "all:graph neural networks". Relevance ranks the best matches first, but
+            # sorting by date would put unrelated new papers on top, so every word is required.
+            base = cls._require_all_words(query)
         if category:
             # Group the query: arXiv binds `all:` to the first word only and gives AND
             # precedence, so "all:diffusion model AND cat:cs.CV" also matches any paper
@@ -193,7 +222,7 @@ class ArxivSearchTool(BaseTool[ArxivSearchToolInputSchema, ArxivSearchToolOutput
         category: Optional[str],
     ) -> List[ArxivPaper]:
         params = {
-            "search_query": self._build_search_query(query, category),
+            "search_query": self._build_search_query(query, category, sort_by),
             "start": "0",
             "max_results": str(max_results),
             "sortBy": sort_by,
@@ -223,12 +252,14 @@ class ArxivSearchTool(BaseTool[ArxivSearchToolInputSchema, ArxivSearchToolOutput
             grouped = await asyncio.gather(*tasks, return_exceptions=True)
 
         results: List[ArxivPaper] = []
+        failures: List[ArxivSearchFailure] = []
         for query, group in zip(params.queries, grouped):
             if isinstance(group, Exception):
                 logger.warning("arXiv query '%s' failed: %s", query, group)
+                failures.append(ArxivSearchFailure(query=query, error=str(group) or type(group).__name__))
                 continue
             results.extend(group)
-        return ArxivSearchToolOutputSchema(results=results)
+        return ArxivSearchToolOutputSchema(results=results, failures=failures)
 
     def run(self, params: ArxivSearchToolInputSchema) -> ArxivSearchToolOutputSchema:
         with ThreadPoolExecutor() as executor:

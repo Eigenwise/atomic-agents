@@ -18,7 +18,6 @@ from tool.deed_page import (  # noqa: E402
     DeedPageToolOutputSchema,
 )
 
-
 PUBLISHED = {
     "ok": True,
     "url": "https://quiet-fern-abcd.deed.page/",

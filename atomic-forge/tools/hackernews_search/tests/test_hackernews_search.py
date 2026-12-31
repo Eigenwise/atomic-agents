@@ -10,7 +10,6 @@ from tool.hackernews_search import (
     HackerNewsSearchToolOutputSchema,
 )
 
-
 SAMPLE_HITS = [
     {
         "objectID": "12345",

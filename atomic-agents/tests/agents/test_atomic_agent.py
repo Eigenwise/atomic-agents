@@ -153,7 +153,9 @@ def test_initial_history_with_local_schema_can_be_reset(mock_instructor):
 
     history = ChatHistory()
     history.add_message("user", LocalInput(chat_message="Initial context"))
-    agent = AtomicAgent[LocalInput, BasicChatOutputSchema](AgentConfig(client=mock_instructor, history=history))
+    agent = AtomicAgent[LocalInput, BasicChatOutputSchema](
+        AgentConfig(client=mock_instructor, model="gpt-6-luna", history=history)
+    )
 
     result = agent.run(LocalInput(chat_message="New question"))
     assert result.chat_message == "Test output"
@@ -1199,7 +1201,9 @@ def test_get_context_token_count_image_conversion_failure(mock_get_token_counter
     history.add_message("system", BasicChatInputSchema(chat_message="Earlier context"))
     history.add_message("user", ImageInputSchema(text="Describe this image", image=image))
     history.add_message("assistant", BasicChatOutputSchema(chat_message="Later reply"))
-    agent = AtomicAgent[ImageInputSchema, BasicChatOutputSchema](AgentConfig(client=mock_instructor, history=history))
+    agent = AtomicAgent[ImageInputSchema, BasicChatOutputSchema](
+        AgentConfig(client=mock_instructor, model="gpt-6-luna", history=history)
+    )
     expected_result = TokenCountResult(total=150, system_prompt=50, history=100, tools=0, model=agent.model)
     mock_get_token_counter.return_value.count_context.return_value = expected_result
 
@@ -1246,7 +1250,9 @@ def test_get_context_token_count_custom_history_stringifies_unusual_content(mock
             return deepcopy(self)
 
     history = CustomHistory()
-    agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](AgentConfig(client=mock_instructor, history=history))
+    agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
+        AgentConfig(client=mock_instructor, model="gpt-6-luna", history=history)
+    )
     expected_result = TokenCountResult(total=150, system_prompt=50, history=100, tools=0, model=agent.model)
     mock_get_token_counter.return_value.count_context.return_value = expected_result
 

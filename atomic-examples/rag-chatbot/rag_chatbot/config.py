@@ -1,6 +1,9 @@
 import os
 from dataclasses import dataclass
 from enum import Enum
+from dotenv import load_dotenv
+
+load_dotenv()
 
 
 class VectorDBType(Enum):
@@ -31,7 +34,6 @@ class ChatConfig:
 
     api_key: str = get_api_key()
     model: str = "gpt-5.6-terra"
-    reasoning_effort: str = "none"
     exit_commands: set[str] = frozenset({"/exit", "exit", "quit", "/quit"})
 
     def __init__(self):

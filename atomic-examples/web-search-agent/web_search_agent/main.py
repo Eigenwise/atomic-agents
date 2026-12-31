@@ -17,7 +17,6 @@ from web_search_agent.tools.searxng_search import (
 from web_search_agent.agents.query_agent import QueryAgentInputSchema, query_agent
 from web_search_agent.agents.question_answering_agent import question_answering_agent, QuestionAnsweringAgentInputSchema
 
-
 load_dotenv()
 
 # Initialize a Rich Console for pretty console outputs
