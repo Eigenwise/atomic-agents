@@ -27,7 +27,8 @@ Read before upgrading:
   become errors in 3.0. (#596)
 - MCP: a server that's down, refuses the login or stops raises an `MCPConnectionError` that says so, a `RuntimeError`. A web
   server over HTTP stream used to raise an `ExceptionGroup`, so an `except*` no longer catches it. The MCP package's own
-  error isn't attached any more, because it can hold your key.
+  error isn't attached any more, because it can hold your key. Calling a tool still raises a `RuntimeError`, with the new
+  error as its cause.
 - The lowest `mcp` goes from 1.8 to 1.11. `httpx` and `anyio`, which came along with it, are direct dependencies now.
 - The source archive on PyPI holds only the two packages and the files needed to build them. Tests, examples, docs and Forge tools are in the Git repository.
 
