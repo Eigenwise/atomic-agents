@@ -47,7 +47,7 @@ WHOLE_PAGE = None
 def test_the_examples_run(page, section, monkeypatch):
     chat = itertools.cycle(["Hello", "/exit"])
     monkeypatch.setattr(Console, "input", lambda self, prompt: "openai" if "provider" in prompt else next(chat))
-    monkeypatch.setattr(dotenv, "load_dotenv", lambda: None)
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda **options: None)
     monkeypatch.setenv("OPENAI_API_KEY", "not-used")
     monkeypatch.setattr(openai, "OpenAI", OfflineOpenAI)
     monkeypatch.setattr(openai, "AsyncOpenAI", OfflineAsyncOpenAI)
