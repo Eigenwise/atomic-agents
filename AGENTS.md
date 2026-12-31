@@ -281,10 +281,11 @@ cd docs && make html
 
 ### CI/CD
 
-Two GitHub Actions workflows:
+Three GitHub Actions workflows:
 
-1. **code-quality.yml** - On push/PR to main, four jobs: Black, Flake8, a Pyright check and the core tests; each Forge tool's tests in its own environment; a fresh install of the wheel that imports every subpackage; the core tests on the lowest allowed versions of the dependencies
+1. **code-quality.yml** - On push/PR to main: Black, Flake8 and a Pyright check; the core and assembler tests on Python 3.12, 3.13 and 3.14, on Windows too; each Forge tool's and each example's tests in its own environment; a fresh install of the wheel that imports every subpackage; the core tests on the lowest allowed versions of the dependencies
 2. **docs.yml** - Builds and deploys Sphinx documentation
+3. **newest-versions.yml** - Every Monday: the core and assembler tests on what a new user gets that day, without `uv.lock`
 
 ---
 
