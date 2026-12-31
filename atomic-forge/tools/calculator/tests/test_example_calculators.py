@@ -36,3 +36,10 @@ def test_the_examples_own_questions_still_calculate(calculator_module):
     )
 
     assert float(result.result) == pytest.approx(391.649519, abs=1e-6)
+
+
+@pytest.mark.parametrize("expression, expected", [("gcd(12, 18, 27)", 3), ("lcm(4, 6, 10)", 60)])
+def test_gcd_and_lcm_take_three_operands(calculator_module, expression, expected):
+    result = calculator_module.CalculatorTool().run(calculator_module.CalculatorToolInputSchema(expression=expression))
+
+    assert float(result.result) == expected
