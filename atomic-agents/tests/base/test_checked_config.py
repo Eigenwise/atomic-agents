@@ -9,7 +9,7 @@ from pydantic import AliasChoices, AliasPath, BaseModel, ConfigDict, Field, mode
 import pytest
 
 import atomic_agents
-from atomic_agents import AgentConfig, AtomicAgent, DecisionConfig
+from atomic_agents import AgentConfig, AtomicAgent, BasicChatInputSchema, BasicChatOutputSchema, DecisionConfig
 from atomic_agents.base import BasePromptConfig, BaseResourceConfig, BaseToolConfig
 
 
@@ -274,7 +274,7 @@ def test_config_that_is_chosen_by_its_options_warns_about_nothing():
 
 
 def test_config_without_a_model_says_which_one_is_used(client):
-    messages = messages_from(lambda: AtomicAgent(AgentConfig(client=client)))
+    messages = messages_from(lambda: AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](AgentConfig(client=client)))
 
     assert messages == [
         "AgentConfig got no model, so gpt-5.6-terra is used. In 3.0 you have to name one. To keep this one, write "

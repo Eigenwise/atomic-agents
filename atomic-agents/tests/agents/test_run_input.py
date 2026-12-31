@@ -199,9 +199,9 @@ def test_the_client_is_checked_in_optimized_python_too(tmp_path) -> None:
     program = tmp_path / "wrong_client.py"
     program.write_text(
         "import instructor, openai\n"
-        "from atomic_agents import AgentConfig, AtomicAgent\n"
+        "from atomic_agents import AgentConfig, AtomicAgent, BasicChatInputSchema as In, BasicChatOutputSchema as Out\n"
         "client = instructor.from_openai(openai.AsyncOpenAI(api_key='not-used'))\n"
-        "AtomicAgent(AgentConfig(client=client, model='m')).run({'chat_message': 'hello'})\n",
+        "AtomicAgent[In, Out](AgentConfig(client=client, model='m')).run({'chat_message': 'hello'})\n",
         encoding="utf-8",
     )
 
