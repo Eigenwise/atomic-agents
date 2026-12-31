@@ -108,3 +108,37 @@ def test_image_only_article_survives_the_public_http_path(scraper_module, page_s
     assert result.error is None
     assert f"![]({url}/chart.png)" in result.content
     assert "Unrelated material." not in result.content
+
+
+ARTICLE = "<h1>Research report</h1><p>Evidence survives.</p>" + "<p>The measurements were repeated in every room.</p>" * 10
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f'<div class="menu mainmenu"><ul><li>Home</li><li>Download</li></ul></div>{ARTICLE}',
+        f'<h3 class="kernel-toc-contents">Contents</h3><div class="body">{ARTICLE}</div>',
+        f'<div id="banner-content">Join our live session.</div><div id="content">{ARTICLE}</div>',
+        f'<a class="skip-to-content" href="#report">Skip to content</a><article id="report">{ARTICLE}</article>',
+        f'<div class="main-logo"><img src="/logo.png" alt="">Example Labs</div><article>{ARTICLE}</article>',
+        "".join(f"<article><h2>Entry {n}</h2><p>Summary.</p></article>" for n in range(9)) + "<p>Evidence survives.</p>",
+    ],
+    ids=["menu", "contents-heading", "banner", "skip-link", "logo", "article-list"],
+)
+def test_page_furniture_does_not_replace_the_article(scraper_module, page_server, body):
+    pages, url = page_server
+    pages["/report"] = f"<html><head><title>Research report</title></head><body>{body}</body></html>"
+    result = scraper_module.WebpageScraperTool().run(scraper_module.WebpageScraperToolInputSchema(url=f"{url}/report"))
+    assert result.error is None
+    assert "Evidence survives." in result.content
+
+
+def test_short_main_element_is_kept_beside_longer_text(scraper_module, page_server):
+    pages, url = page_server
+    pages["/note"] = (
+        "<html><head><title>Note</title></head><body><main>Selected article.</main>"
+        f"<aside>{'<p>Unrelated material.</p>' * 20}</aside></body></html>"
+    )
+    result = scraper_module.WebpageScraperTool().run(scraper_module.WebpageScraperToolInputSchema(url=f"{url}/note"))
+    assert result.error is None
+    assert result.content == "Selected article.\n"
