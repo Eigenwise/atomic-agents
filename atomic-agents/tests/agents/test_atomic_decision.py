@@ -168,10 +168,11 @@ def test_a_client_of_the_wrong_kind_names_the_method_to_use(method: str) -> None
     router = Router(DecisionConfig(client=build_client("typesafe", replying("typesafe", typesafe_answers()))))
     expected = "Use run or run_with_probabilities " if is_async else "Use run_async or run_with_probabilities_async "
 
-    with pytest.raises(TypeError, match=expected):
+    with pytest.raises(TypeError, match=expected) as raised:
         outcome = getattr(router, method)(QUESTION)
         if is_async:
             asyncio.run(outcome)
+    assert isinstance(raised.value, AssertionError), "2.17.0 raised an AssertionError"
 
 
 @pytest.mark.parametrize("method", METHODS)

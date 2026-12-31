@@ -6,6 +6,7 @@ from typing import Any, cast
 from instructor.decisions.client import AsyncDecisionsClient, DecisionsClient
 from pydantic import BaseModel, ConfigDict, Field
 
+from atomic_agents.agents._wrong_client import WrongClientError
 from atomic_agents.base._checked_input import checked_input
 from atomic_agents.base._schema_types import resolve_schema_types
 from atomic_agents.base.base_io_schema import BaseIOSchema
@@ -122,12 +123,12 @@ class AtomicDecision[InputSchema: BaseIOSchema, DecisionSchema: BaseIOSchema]:
 
     def _decide(self, user_input: InputSchema | dict[str, Any]) -> tuple[DecisionSchema, dict[str, Any]]:
         if not isinstance(self._client, DecisionsClient):
-            raise TypeError("This decision has an async client. Use run_async or run_with_probabilities_async instead.")
+            raise WrongClientError("This decision has an async client. Use run_async or run_with_probabilities_async instead.")
         return self._client.create_with_completion(response_model=self.output_schema, context=self._context(user_input))
 
     async def _decide_async(self, user_input: InputSchema | dict[str, Any]) -> tuple[DecisionSchema, dict[str, Any]]:
         if not isinstance(self._client, AsyncDecisionsClient):
-            raise TypeError("This decision has a sync client. Use run or run_with_probabilities instead.")
+            raise WrongClientError("This decision has a sync client. Use run or run_with_probabilities instead.")
         return await self._client.create_with_completion(response_model=self.output_schema, context=self._context(user_input))
 
 

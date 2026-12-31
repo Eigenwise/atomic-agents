@@ -163,8 +163,9 @@ def test_its_own_schema_a_subclass_and_no_input_pass_without_a_word(method: str,
 def test_the_wrong_kind_of_client_names_the_method_to_use(method: str, way_out: str) -> None:
     agent = agent_for("run" if method in ASYNC_METHODS else "run_async")
 
-    with pytest.raises(TypeError, match=way_out):
+    with pytest.raises(TypeError, match=way_out) as raised:
         call(agent, method, Question(text="Where is my parcel?"))
+    assert isinstance(raised.value, AssertionError), "2.17.0 raised an AssertionError"
 
 
 def test_the_client_is_checked_in_optimized_python_too(tmp_path) -> None:

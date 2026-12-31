@@ -4,6 +4,7 @@ from instructor.processing.multimodal import Image, Audio, PDF
 from pydantic import BaseModel, Field
 from typing import Optional, Type, Generator, AsyncGenerator, Dict, List, Callable, Union, Any
 import logging
+from atomic_agents.agents._wrong_client import WrongClientError
 from atomic_agents.context.chat_history import ChatHistory
 from atomic_agents.context.base_chat_history import BaseChatHistory
 from atomic_agents.context.system_prompt_generator import (
@@ -733,7 +734,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         if isinstance(self.client, instructor.AsyncInstructor) is is_async:
             return
         has, needs = ("a sync", "an async") if is_async else ("an async", "a sync")
-        raise TypeError(f"This agent has {has} client. Use {other_method}(), or give it {needs} client.")
+        raise WrongClientError(f"This agent has {has} client. Use {other_method}(), or give it {needs} client.")
 
     def _start_turn(self, user_input: Union[InputSchema, Dict[str, Any], None]) -> Optional[str]:
         """Add the input to the history as a new turn and return that turn's id, or None when there is no input."""
