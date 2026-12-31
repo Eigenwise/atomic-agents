@@ -7,13 +7,14 @@
 - Patterns: user, time, RAG, session, cached DB schema
 - Dynamic updates inside a run loop
 - Async data sources
+- Context that changes in a long conversation
 - Common mistakes
 
 ## What they do
 
 A context provider injects a named, titled block into the agent's system prompt at each `run()`. The base prompt stays static; the context is what changes.
 
-Registered providers come once, at the end of the system prompt, under `# EXTRA INFORMATION AND CONTEXT`, each rendered as:
+By default, registered providers come once, at the end of the system prompt, under `# EXTRA INFORMATION AND CONTEXT`, each rendered as:
 
 ```
 ## <provider title>
@@ -180,6 +181,43 @@ class AsyncCtx(BaseDynamicContextProvider):
 await ctx.refresh()
 await agent.run_async(input_data)
 ```
+
+## Context that changes in a long conversation
+
+<!-- shared: docs/guides/memory.md#Context That Changes in a Long Conversation -->
+Model providers charge a lot less for the part of a request they've seen before, and that part ends at the first difference. Context providers stand in the system prompt, so in front of the whole conversation. With one that changes every turn (a clock, search results, the state of an order) you pay the full price for nearly all of it, every turn.
+
+`context_placement="newest_message"` sends their text along with the newest message instead:
+
+```python
+agent = AtomicAgent[Input, Output](config=AgentConfig(
+    client=client,
+    model="gpt-5.6-terra",
+    system_prompt_generator=system_prompt,
+    context_placement="newest_message",
+))
+```
+
+Your context providers stay the way they are. What changes:
+
+- The system prompt and the earlier conversation are the same every turn, so they come from the provider's cache.
+- The model only sees the context of this moment. It never goes into the history.
+- A small model can miss a change that stands far in front of the question, and answer from earlier in the chat or make something up. Beside the question it reads it better.
+- The framework picks the exact spot, because the providers differ. At OpenAI and Azure OpenAI the context is a system message right behind the newest user message. Everywhere else it goes in front of the question, in the same message. On a Claude client the framework also sets the `cache_control` mark that turns Claude's caching on.
+
+Leave it at `"system_prompt"`, the default, when the context hardly ever changes: there it's cached with the rest, and beside the newest message you pay the full price for it every turn. Something big that never changes, like a database schema, belongs in `background`. Rules the model has to follow belong there too, since outside OpenAI the context becomes part of the user message.
+
+Good to know:
+
+- Caching starts at a minimum length (1,024 tokens at OpenAI, for example), so a short chat costs the same either way.
+- On a Claude client, set `tool_result_role="user"` when you use `add_tool_result()`. A tool result with the default role ends up in the system prompt, and then nothing comes from the cache.
+- With `Mode.MD_JSON` Instructor adds a line behind your question, and OpenAI's newest models then only reuse the system prompt. `Mode.TOOLS` and `Mode.JSON_SCHEMA` don't have that.
+- The `completion:response` hook gives you the provider's own usage numbers, with how much came from the cache. [Tracing](https://eigenwise.github.io/atomic-agents/guides/observability.html) records it as `gen_ai.usage.cache_read.input_tokens`.
+
+The rules of each provider: [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching), [Claude](https://platform.claude.com/docs/en/build-with-claude/prompt-caching), [Gemini](https://ai.google.dev/gemini-api/docs/caching).
+
+---
+<!-- /shared -->
 
 ## Common mistakes
 

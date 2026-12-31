@@ -169,6 +169,8 @@ agent_b.register_context_provider("session", shared)
 shared.set("locale", "en-GB")  # visible to both agents
 ```
 
+When the text changes every turn and the conversation gets long, set `context_placement="newest_message"` on the `AgentConfig`. In the system prompt a changing provider makes the user pay the full price for the whole conversation, every turn. When it does and when it doesn't pay off is in `../framework/references/context-providers.md`.
+
 Inspect or unregister:
 
 ```python
