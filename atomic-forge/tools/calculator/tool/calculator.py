@@ -1,5 +1,4 @@
 import ast
-import math
 import operator
 from typing import Dict, Any
 
@@ -106,6 +105,8 @@ _MATH_FUNCTIONS = {
     )
 }
 _MATH_FUNCTIONS.update(abs=sympy.Abs, ln=sympy.log)
+# Given one by one, SymPy takes the third operand for a polynomial generator.
+_MATH_FUNCTIONS.update(gcd=lambda *operands: sympy.gcd(operands), lcm=lambda *operands: sympy.lcm(operands))
 _MATH_CONSTANTS = {
     name: getattr(sympy, name) for name in ("pi", "E", "I", "oo", "nan", "GoldenRatio", "EulerGamma", "Catalan")
 }
@@ -164,13 +165,7 @@ class CalculatorTool(BaseTool[CalculatorToolInputSchema, CalculatorToolOutputSch
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
             function = self.allowed_functions.get(node.func.id, _MATH_FUNCTIONS.get(node.func.id))
             if callable(function):
-                args = [self._build_sympy_expression(arg, expression) for arg in node.args]
-                # SymPy treats arguments after the second as polynomial generators.
-                if len(args) > 2 and node.func.id not in self.allowed_functions:
-                    if (function is sympy.gcd or function is sympy.lcm) and all(isinstance(a, sympy.Integer) for a in args):
-                        operation = math.gcd if function is sympy.gcd else math.lcm
-                        return sympy.Integer(operation(*args))
-                result = function(*args)
+                result = function(*(self._build_sympy_expression(arg, expression) for arg in node.args))
                 if type(result) in (int, float, complex):
                     return sympy.sympify(result)
                 if isinstance(result, sympy.Expr):
