@@ -24,8 +24,6 @@ The client features a universal launcher that supports multiple implementations:
 - **http_stream**: HTTP Stream CLI client
 - **fastapi**: FastAPI HTTP API server
 
-[View Example Client README](example-client/README.md)
-
 ### 2. Example MCP Server (`example-mcp-server/`)
 
 A server that:
@@ -91,7 +89,7 @@ This example shows the flexibility of the MCP architecture with two distinct tra
    OPENAI_API_KEY=your_openai_api_key
    ```
 
-4. Run the example:
+4. Run the example. Each block starts in the `mcp-agent` folder:
 
    **Using STDIO transport (default):**
 
