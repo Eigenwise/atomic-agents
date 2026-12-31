@@ -48,7 +48,7 @@ def _agent_span(
     installed = installation._current_installation()
     with installed.tracer.start_as_current_span(
         f"invoke_agent {_agent_display_name(agent)}",
-        attributes=_agent_start_attributes(agent),
+        attributes=_agent_start_attributes(agent, kwargs.get("history")),
         record_exception=False,
         set_status_on_exception=False,
     ) as span:
@@ -100,7 +100,7 @@ def _start_agent_span(agent: AtomicAgent, args: tuple[object, ...], kwargs: dict
         return trace_api.INVALID_SPAN
     span = installation._current_installation().tracer.start_span(
         f"invoke_agent {_agent_display_name(agent)}",
-        attributes=_agent_start_attributes(agent),
+        attributes=_agent_start_attributes(agent, kwargs.get("history")),
     )
     _set_run_input_safely(span, agent, _user_input_from_call(args, kwargs))
     return span

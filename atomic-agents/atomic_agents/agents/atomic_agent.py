@@ -1,8 +1,9 @@
+import copy
 import instructor
 from instructor import Mode, Provider
 from instructor.processing.multimodal import Image, Audio, PDF
 from pydantic import Field
-from typing import Optional, Type, Generator, AsyncGenerator, Dict, List, Callable, Union, Any
+from typing import Optional, Type, Generator, AsyncGenerator, Dict, List, Callable, Self, Union, Any
 import logging
 from atomic_agents.agents._wrong_client import WrongClientError
 from atomic_agents.context.chat_history import ChatHistory
@@ -755,6 +756,21 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         has, needs = ("a sync", "an async") if is_async else ("an async", "a sync")
         raise WrongClientError(f"This agent has {has} client. Use {other_method}(), or give it {needs} client.")
 
+    def _for_run(self, history: Optional[BaseChatHistory]) -> Self:
+        """
+        The agent a run works on: this one, or a light copy that holds the history given for that run.
+
+        A run keeps its history, messages and current_user_input on the agent it works on. The copy keeps those of
+        runs at the same time apart, also for a subclass that overrides one of the steps.
+        """
+        if history is None:
+            return self
+        if not isinstance(history, BaseChatHistory):
+            raise TypeError(f"history takes a history object such as ChatHistory(), not {history!r:.80}.")
+        run_agent = copy.copy(self)
+        run_agent.history = history
+        return run_agent
+
     def _start_turn(self, user_input: Union[InputSchema, Dict[str, Any], None]) -> Optional[str]:
         """Add the input to the history as a new turn and return that turn's id, or None when there is no input."""
         if counts_as_no_input(user_input):
@@ -781,44 +797,51 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         ):
             self.history.delete_turn_id(turn_id)
 
-    def run(self, user_input: Union[InputSchema, Dict[str, Any], None] = None) -> OutputSchema:
+    def run(
+        self, user_input: Union[InputSchema, Dict[str, Any], None] = None, *, history: Optional[BaseChatHistory] = None
+    ) -> OutputSchema:
         """
         Runs the chat agent with the given user input synchronously.
 
         Args:
             user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
+            history: The history to use for this run only, for example ChatHistory() for a run that stands alone.
+                The agent's own history, messages and current_user_input then stay as they were.
 
         Returns:
             OutputSchema: The response from the chat agent.
         """
         self._require_client(is_async=False, other_method="run_async")
-        added_turn_id = self._start_turn(user_input)
+        run_agent = self._for_run(history)
+        added_turn_id = run_agent._start_turn(user_input)
 
-        self._trim_context()
+        run_agent._trim_context()
         try:
-            self._prepare_messages()
-            response = self.client.chat.completions.create(
-                messages=self.messages,
-                model=self.model,
-                response_model=self.output_schema,
-                **self._get_completion_kwargs(),
+            run_agent._prepare_messages()
+            response = run_agent.client.chat.completions.create(
+                messages=run_agent.messages,
+                model=run_agent.model,
+                response_model=run_agent.output_schema,
+                **run_agent._get_completion_kwargs(),
             )
         except Exception:
-            self._discard_turn(added_turn_id)
+            run_agent._discard_turn(added_turn_id)
             raise
-        self.history.add_message(self.assistant_role, response)
-        self._prepare_messages()
+        run_agent.history.add_message(run_agent.assistant_role, response)
+        run_agent._prepare_messages()
 
         return response
 
     def run_stream(
-        self, user_input: Union[InputSchema, Dict[str, Any], None] = None
+        self, user_input: Union[InputSchema, Dict[str, Any], None] = None, *, history: Optional[BaseChatHistory] = None
     ) -> Generator[OutputSchema, None, OutputSchema]:
         """
         Runs the chat agent with the given user input, supporting streaming output.
 
         Args:
             user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
+            history: The history to use for this run only, for example ChatHistory() for a run that stands alone.
+                The agent's own history, messages and current_user_input then stay as they were.
 
         Yields:
             OutputSchema: The answer so far, whole each time. A field that hasn't come in yet is None,
@@ -828,18 +851,19 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             OutputSchema: The final response from the chat agent.
         """
         self._require_client(is_async=False, other_method="run_async_stream")
+        run_agent = self._for_run(history)
         completed = False
-        added_turn_id = self._start_turn(user_input)
+        added_turn_id = run_agent._start_turn(user_input)
 
-        self._trim_context()
+        run_agent._trim_context()
         try:
-            self._prepare_messages()
+            run_agent._prepare_messages()
 
-            response_stream = self.client.chat.completions.create_partial(
-                model=self.model,
-                messages=self.messages,
-                response_model=self.output_schema,
-                **self._get_completion_kwargs(),
+            response_stream = run_agent.client.chat.completions.create_partial(
+                model=run_agent.model,
+                messages=run_agent.messages,
+                response_model=run_agent.output_schema,
+                **run_agent._get_completion_kwargs(),
                 stream=True,
             )
 
@@ -852,25 +876,29 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                 # Keep non-idempotent values such as Json[T] valid for revalidation,
                 # and omit computed fields that are outputs rather than inputs.
                 # Serialization aliases need not be valid input keys.
-                full_response_content = self.output_schema.model_validate(
+                full_response_content = run_agent.output_schema.model_validate(
                     last_response.model_dump(round_trip=True, by_alias=False), by_name=True
                 )
-                self.history.add_message(self.assistant_role, full_response_content)
+                run_agent.history.add_message(run_agent.assistant_role, full_response_content)
                 completed = True
         finally:
             if not completed:
-                self._discard_turn(added_turn_id)
+                run_agent._discard_turn(added_turn_id)
 
         if completed:
-            self._prepare_messages()
+            run_agent._prepare_messages()
             return full_response_content
 
-    async def run_async(self, user_input: Union[InputSchema, Dict[str, Any], None] = None) -> OutputSchema:
+    async def run_async(
+        self, user_input: Union[InputSchema, Dict[str, Any], None] = None, *, history: Optional[BaseChatHistory] = None
+    ) -> OutputSchema:
         """
         Runs the chat agent asynchronously with the given user input.
 
         Args:
             user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
+            history: The history to use for this run only, for example ChatHistory() for a run that stands alone.
+                The agent's own history, messages and current_user_input then stay as they were.
 
         Returns:
             OutputSchema: The response from the chat agent.
@@ -880,49 +908,56 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                                    Use run_async_stream() method instead for streaming responses.
         """
         self._require_client(is_async=True, other_method="run")
-        added_turn_id = self._start_turn(user_input)
+        run_agent = self._for_run(history)
+        added_turn_id = run_agent._start_turn(user_input)
 
-        self._trim_context()
+        run_agent._trim_context()
         try:
-            self._prepare_messages()
+            run_agent._prepare_messages()
 
-            response = await self.client.chat.completions.create(
-                model=self.model, messages=self.messages, response_model=self.output_schema, **self._get_completion_kwargs()
+            response = await run_agent.client.chat.completions.create(
+                model=run_agent.model,
+                messages=run_agent.messages,
+                response_model=run_agent.output_schema,
+                **run_agent._get_completion_kwargs(),
             )
         except Exception:
-            self._discard_turn(added_turn_id)
+            run_agent._discard_turn(added_turn_id)
             raise
 
-        self.history.add_message(self.assistant_role, response)
-        self._prepare_messages()
+        run_agent.history.add_message(run_agent.assistant_role, response)
+        run_agent._prepare_messages()
         return response
 
     async def run_async_stream(
-        self, user_input: Union[InputSchema, Dict[str, Any], None] = None
+        self, user_input: Union[InputSchema, Dict[str, Any], None] = None, *, history: Optional[BaseChatHistory] = None
     ) -> AsyncGenerator[OutputSchema, None]:
         """
         Runs the chat agent asynchronously with the given user input, supporting streaming output.
 
         Args:
             user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
+            history: The history to use for this run only, for example ChatHistory() for a run that stands alone.
+                The agent's own history, messages and current_user_input then stay as they were.
 
         Yields:
             OutputSchema: The answer so far, whole each time. A field that hasn't come in yet is None,
                 also when its type doesn't allow that.
         """
         self._require_client(is_async=True, other_method="run_stream")
+        run_agent = self._for_run(history)
         completed = False
-        added_turn_id = self._start_turn(user_input)
+        added_turn_id = run_agent._start_turn(user_input)
 
-        self._trim_context()
+        run_agent._trim_context()
         try:
-            self._prepare_messages()
+            run_agent._prepare_messages()
 
-            response_stream = self.client.chat.completions.create_partial(
-                model=self.model,
-                messages=self.messages,
-                response_model=self.output_schema,
-                **self._get_completion_kwargs(),
+            response_stream = run_agent.client.chat.completions.create_partial(
+                model=run_agent.model,
+                messages=run_agent.messages,
+                response_model=run_agent.output_schema,
+                **run_agent._get_completion_kwargs(),
                 stream=True,
             )
 
@@ -933,17 +968,17 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
 
             if last_response:
                 # See run_stream(): preserve validation input types and field names.
-                full_response_content = self.output_schema.model_validate(
+                full_response_content = run_agent.output_schema.model_validate(
                     last_response.model_dump(round_trip=True, by_alias=False), by_name=True
                 )
-                self.history.add_message(self.assistant_role, full_response_content)
+                run_agent.history.add_message(run_agent.assistant_role, full_response_content)
                 completed = True
         finally:
             if not completed:
-                self._discard_turn(added_turn_id)
+                run_agent._discard_turn(added_turn_id)
 
         if completed:
-            self._prepare_messages()
+            run_agent._prepare_messages()
 
     def get_context_provider(self, provider_name: str) -> BaseDynamicContextProvider:
         """
