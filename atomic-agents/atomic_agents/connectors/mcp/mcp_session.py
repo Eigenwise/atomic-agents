@@ -1,5 +1,6 @@
 """The one place that opens a connection to an MCP server and says in words what goes wrong."""
 
+from base64 import b64encode
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -225,17 +226,11 @@ def _hide_keys(connection: MCPConnection, text: str) -> str:
     """Take every value that can be a key out of a text, in case the server repeats it."""
     values = [*_headers(connection).values(), *(connection.env or {}).values()]
     if connection.url is not None:
-        address = urlsplit(connection.url)
-        values += [value for _, value in parse_qsl(address.query)] + [
-            address.query,
-            address.username or "",
-            address.password or "",
-        ]
-        values += address.path.split("/")
+        values += _values_in_address(connection.url)
     keys: set[str] = set()
     for value in values:
         # `Cookie: session=...; lang=en` holds a key among other things.
-        for piece in (value, *re.split(r"[\s;,&]+", value)):
+        for piece in (value, *re.split(r"[\s;,&:]+", value)):
             keys |= {piece.strip('"'), piece.partition("=")[2].strip('"')}
     keys |= {unquote(key) for key in keys}
     keys |= {quote(key, safe="") for key in keys} | {quote_plus(key) for key in keys}
@@ -243,6 +238,16 @@ def _hide_keys(connection: MCPConnection, text: str) -> str:
         if len(key) >= SHORTEST_KEY:
             text = text.replace(key, "***")
     return text
+
+
+def _values_in_address(url: str) -> list[str]:
+    address = urlsplit(url)
+    username, password = address.username or "", address.password or ""
+    login_as_httpx_sends_it = b64encode(f"{unquote(username)}:{unquote(password)}".encode()).decode()
+    # A part without a digit is nearly always a name, like /database, and hiding that garbles ordinary errors.
+    path_parts = [part for part in address.path.split("/") if re.search(r"\d", part)]
+    query_values = [value for _, value in parse_qsl(address.query)]
+    return [username, password, login_as_httpx_sends_it, address.query, *query_values, *path_parts]
 
 
 def _capitalized(sentence: str) -> str:

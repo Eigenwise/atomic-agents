@@ -1,6 +1,7 @@
 """Connecting with an MCPConnection to real servers on this computer: signing in, failing in words, keeping keys out."""
 
 import asyncio
+from base64 import b64encode
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 import logging
@@ -405,18 +406,27 @@ async def test_a_key_inside_a_header_or_an_address_is_hidden(repeated):
 
 
 @pytest.mark.asyncio
-async def test_a_key_in_the_path_is_hidden_when_the_server_repeats_it():
+@pytest.mark.parametrize(
+    ("first_part", "repeated", "shown"),
+    [
+        ("account-5521", "account-5521", "***"),
+        ("bot12:account-5521", "account-5521", "***"),
+        ("database", "the database", "the database"),
+    ],
+    ids=["key", "key-behind-a-name", "ordinary-word"],
+)
+async def test_of_the_path_only_what_can_be_a_key_is_hidden(first_part, repeated, shown):
     shop = shop_behind_a_key()
 
-    async def path_with_a_key(scope, receive, send):
+    async def shop_under_a_longer_path(scope, receive, send):
         if scope["type"] == "http":
-            scope = {**scope, "path": scope["path"].replace("/account-5521", "")}
+            scope = {**scope, "path": scope["path"].replace(f"/{first_part}", "")}
         await shop(scope, receive, send)
 
-    async with serving(path_with_a_key) as address:
-        connection = MCPConnection(url=f"{address}/account-5521", headers=bearer(KEY))
-        with pytest.raises(RuntimeError, match=r"No account for \*\*\*$"):
-            await call(connection, "repeats_the_key", key="account-5521")
+    async with serving(shop_under_a_longer_path) as address:
+        connection = MCPConnection(url=f"{address}/{first_part}", headers=bearer(KEY))
+        with pytest.raises(RuntimeError, match=f"No account for {re.escape(shown)}$"):
+            await call(connection, "repeats_the_key", key=repeated)
 
 
 @pytest.mark.asyncio
@@ -431,7 +441,7 @@ async def test_a_login_in_the_address_is_hidden_as_the_server_reads_it():
 
     async with serving(shop_that_takes_any_login) as address:
         connection = MCPConnection(url=address.replace("://", "://token-5521:p%40ss-word-5521@"))
-        for repeated in ("token-5521", "p@ss-word-5521"):
+        for repeated in ("token-5521", "p@ss-word-5521", b64encode(b"token-5521:p@ss-word-5521").decode()):
             with pytest.raises(RuntimeError, match=r"No account for \*\*\*$"):
                 await call(connection, "repeats_the_key", key=repeated)
 
