@@ -26,9 +26,9 @@ Read before upgrading:
   default model without a word. `AgentConfig` also warns when no `model` is named. What gets sent stays the same, and both
   become errors in 3.0. (#596)
 - An agent without schemas, `AtomicAgent(config)`, still runs on the chat schemas and warns, with the line to write. It becomes
-  an error in 3.0. (#598)
+  an error in 3.0.
 - One text for `background`, `steps` or `output_instructions` is used as one line, with a warning. It used to be split into
-  its letters. A text becomes an error in 3.0. (#598)
+  its letters. A text becomes an error in 3.0.
 - The source archive on PyPI holds only the two packages and the files needed to build them. Tests, examples, docs and Forge tools are in the Git repository.
 
 New:
@@ -39,7 +39,7 @@ New:
 - `agent.run(..., history=ChatHistory())`, in all four run methods: a run with a history of its own, which leaves the agent's
   as it was. With one each, many runs can go at the same time on one agent. (#597)
 - Errors say what to do: a client that Instructor hasn't wrapped names the function that wraps it, a schema without a docstring
-  shows the lines to write, and a failed run has a note with the agent, the model and the fields that didn't fit. (#598)
+  shows the lines to write, and a failed run has a note with the agent, the model and the fields that didn't fit.
 
 Fixes:
 
