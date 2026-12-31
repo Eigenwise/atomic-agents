@@ -25,10 +25,12 @@ Fixes:
 - MCP: a field's own keywords win over those of its single `allOf` member. (#578)
 - MCP: backslashes in STDIO commands are kept on Windows. (#562)
 - The `atomic` command deletes its temporary clone on Windows. (#553)
+- The tool list in the `atomic` command takes the keyboard as soon as it has loaded. (#589)
 
 Forge tools:
 
 - New: `keenable_search` (#548) and `serpapi_search` (#571).
+- `keenable_search` no longer follows redirects, so your API key can't end up at another host. (#576)
 - `arxiv_search`, `bocha_search`, `serply_search` and `wikipedia_search` report failed queries in a `failures` list. A failed query used to look like a search with no matches. (#555, #563, #557, #538)
 - `arxiv_search`: a search sorted by date requires every keyword. (#568, #580)
 - `datetime_tool`: an offset without a clock time is rejected, and dates at the edge of the supported range no longer overflow. (#531, #550)
