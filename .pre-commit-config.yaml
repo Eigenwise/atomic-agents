@@ -8,7 +8,7 @@ repos:
       - id: check-added-large-files
 
   - repo: https://github.com/psf/black
-    rev: 24.10.0
+    rev: 26.12.0
     hooks:
       - id: black
         args: [--line-length=127]
