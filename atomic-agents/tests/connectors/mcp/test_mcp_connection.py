@@ -421,6 +421,16 @@ async def test_a_key_in_the_path_is_hidden_when_the_server_repeats_it():
             await call(connection, "repeats_the_key", key="account-5521")
 
 
+@pytest.mark.asyncio
+async def test_a_login_in_the_address_is_hidden_as_the_server_reads_it():
+    async with serving(shop_behind_a_key()) as address:
+        host = address.removeprefix("http://")
+        connection = MCPConnection(url=f"http://token-5521:p%40ss-word-5521@{host}", headers=bearer(KEY))
+        for repeated in ("token-5521", "p@ss-word-5521"):
+            with pytest.raises(RuntimeError, match=r"No account for \*\*\*$"):
+                await call(connection, "repeats_the_key", key=repeated)
+
+
 def test_a_headers_function_that_returns_nothing_is_told_what_to_return():
     with pytest.raises(RuntimeError, match="`headers` has to give back a dict of names and values, not NoneType"):
         fetch_mcp_tools(MCPConnection(url=NOWHERE, headers=lambda: None))

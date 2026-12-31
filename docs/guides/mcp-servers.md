@@ -101,7 +101,7 @@ So a list of tools is no proof that your key works. Make one small call and read
 
 An `MCPConnection` never shows its headers, its environment variables, or the path and query of its address, not when you print it and not in its errors. When a server repeats your key in an error, you read `***` there.
 
-Put the key in a header and not in the address, even when the server allows both. The packages below Atomic Agents write whole addresses to their logs, and an answer they can't read as it came in. For a local server, use `env` and not an argument in the command, because other programs can read those arguments.
+Put the key in a header and not in the address, even when the server allows both. The packages below Atomic Agents write whole addresses to their logs, and an answer they can't read as it came in. For a local server, use `env` and not an argument in the command: other programs can read those arguments, and errors don't hide them.
 
 ## Open the session yourself
 
