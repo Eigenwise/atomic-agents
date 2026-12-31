@@ -306,6 +306,7 @@ phoenix = [
 dev = [
     { name = "beautifulsoup4" },
     { name = "black" },
+    { name = "fastapi" },
     { name = "flake8" },
     { name = "markdownify" },
     { name = "myst-parser" },
@@ -352,6 +353,7 @@ provides-extras = ["observability", "phoenix"]
 dev = [
     { name = "beautifulsoup4", specifier = ">=4.12.3,<5.0.0" },
     { name = "black", specifier = ">=24.8.0,<25.0.0" },
+    { name = "fastapi", specifier = ">=0.115.14,<1.0.0" },
     { name = "flake8", specifier = ">=7.1.1,<8.0.0" },
     { name = "markdownify", specifier = ">=0.9.0,<1.0.0" },
     { name = "myst-parser", specifier = ">=2.0.0,<3.0.0" },

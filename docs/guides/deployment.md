@@ -47,7 +47,7 @@ class AgentDeploymentConfig:
 
         return cls(
             openai_api_key=api_key,
-            model=os.getenv("AGENT_MODEL", "gpt-4o-mini"),
+            model=os.getenv("AGENT_MODEL", "gpt-6-luna"),
             max_tokens=int(os.getenv("AGENT_MAX_TOKENS", "2048")),
             temperature=float(os.getenv("AGENT_TEMPERATURE", "0.7")),
             timeout=float(os.getenv("AGENT_TIMEOUT", "30.0")),
@@ -89,7 +89,7 @@ def load_config(env: str = None) -> dict:
 
 # config/production.json example:
 # {
-#     "model": "gpt-4o",
+#     "model": "gpt-6-luna",
 #     "max_tokens": 4096,
 #     "timeout": 60,
 #     "rate_limit": {
@@ -147,7 +147,7 @@ class ProductionAgentFactory:
                 history=history,
                 system_prompt_generator=system_prompt_gen,
                 model_api_parameters={
-                    "max_tokens": self.config.max_tokens,
+                    "max_completion_tokens": self.config.max_tokens,
                     "temperature": self.config.temperature
                 }
             )
@@ -164,12 +164,13 @@ agent = factory.create_chat_agent(
 
 ## FastAPI Integration
 
-Deploy agents as REST APIs:
+Deploy agents as REST APIs. An agent holds the history of one conversation, so give every conversation its own agent. Share only the client: with one agent for everybody, two requests at the same time end up in each other's conversation.
 
 ```python
-from fastapi import FastAPI, HTTPException, Depends
+import uuid
+
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from contextlib import asynccontextmanager
 import instructor
 from openai import AsyncOpenAI
 from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
@@ -187,55 +188,40 @@ class ChatResponse(BaseModel):
     session_id: str
 
 
-# Session management (use Redis in production)
-sessions: dict[str, ChatHistory] = {}
+# The client reads OPENAI_API_KEY. All agents can share it.
+client = instructor.from_openai(AsyncOpenAI())
 
 
-def get_or_create_session(session_id: str | None) -> tuple[str, ChatHistory]:
-    """Get existing session or create new one."""
-    import uuid
-
-    if session_id and session_id in sessions:
-        return session_id, sessions[session_id]
-
-    new_id = session_id or str(uuid.uuid4())
-    sessions[new_id] = ChatHistory()
-    return new_id, sessions[new_id]
-
-
-# Global agent (created on startup)
-agent: AtomicAgent = None
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    """Initialize agent on startup."""
-    global agent
-    import os
-
-    client = instructor.from_openai(
-        AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-    )
-
-    agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
+def create_agent() -> AtomicAgent:
+    """Create an agent with an empty history."""
+    return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
-            model="gpt-4o-mini"
+            model="gpt-6-luna",
+            history=ChatHistory()
         )
     )
-    yield
 
 
-app = FastAPI(lifespan=lifespan)
+# One agent per conversation
+agents: dict[str, AtomicAgent] = {}
+
+
+def get_or_create_agent(session_id: str | None) -> tuple[str, AtomicAgent]:
+    """Get the agent of this conversation, or start a new conversation."""
+    session_id = session_id or str(uuid.uuid4())
+    if session_id not in agents:
+        agents[session_id] = create_agent()
+    return session_id, agents[session_id]
+
+
+app = FastAPI()
 
 
 @app.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
     """Chat endpoint with session management."""
-    session_id, history = get_or_create_session(request.session_id)
-
-    # Create agent with session history
-    agent.history = history
+    session_id, agent = get_or_create_agent(request.session_id)
 
     try:
         response = await agent.run_async(
@@ -252,8 +238,8 @@ async def chat(request: ChatRequest):
 @app.delete("/session/{session_id}")
 async def delete_session(session_id: str):
     """Delete a chat session."""
-    if session_id in sessions:
-        del sessions[session_id]
+    if session_id in agents:
+        del agents[session_id]
         return {"status": "deleted"}
     raise HTTPException(status_code=404, detail="Session not found")
 
@@ -261,8 +247,10 @@ async def delete_session(session_id: str):
 @app.get("/health")
 async def health_check():
     """Health check endpoint."""
-    return {"status": "healthy", "agent_loaded": agent is not None}
+    return {"status": "healthy"}
 ```
+
+The agents live in the memory of one process. With more than one worker or replica the next message can reach another process. Keep each history in a store they can all reach, such as Redis, and create the agent for each request with the history loaded from that store, without the `agents` dict: see [Writing a Custom Memory Backend](memory.md#writing-a-custom-memory-backend). Within one conversation, send the next message once the answer to the last one is in.
 
 ## Docker Deployment
 
@@ -308,7 +296,7 @@ services:
       - "8000:8000"
     environment:
       - OPENAI_API_KEY=${OPENAI_API_KEY}
-      - AGENT_MODEL=gpt-4o-mini
+      - AGENT_MODEL=gpt-6-luna
       - DEPLOYMENT_ENV=production
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
@@ -490,7 +478,7 @@ async def chat(request: ChatRequest):
 
 ## Health Checks
 
-Implement comprehensive health checks:
+`/health` above only says that the process is up, and costs nothing. This check also calls the model, so ask it less often:
 
 ```python
 from datetime import datetime
@@ -507,15 +495,14 @@ class HealthStatus(BaseModel):
 class HealthChecker:
     """Performs health checks for agent deployments."""
 
-    def __init__(self, agent: AtomicAgent):
-        self.agent = agent
+    def __init__(self):
         self.last_successful_request: datetime | None = None
 
     async def check_agent_health(self) -> bool:
         """Verify agent can process requests."""
         try:
-            # Simple test request
-            response = await self.agent.run_async(
+            # Simple test request, outside every conversation
+            response = await create_agent().run_async(
                 BasicChatInputSchema(chat_message="health check")
             )
             self.last_successful_request = datetime.utcnow()
@@ -549,9 +536,12 @@ class HealthChecker:
         )
 
 
+health_checker = HealthChecker()
+
+
 # Health check endpoint
-@app.get("/health", response_model=HealthStatus)
-async def health_check():
+@app.get("/health/ready", response_model=HealthStatus)
+async def readiness_check():
     return await health_checker.get_health_status()
 ```
 

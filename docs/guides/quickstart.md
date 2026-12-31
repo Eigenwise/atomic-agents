@@ -9,10 +9,10 @@ This guide will help you get started with the Atomic Agents framework. We'll cov
 
 ## Installation
 
-First, install the package using pip:
+First, install the package using pip. You need Python 3.12 or newer:
 
 ```bash
-pip install atomic-agents
+pip install "atomic-agents>=2"
 ```
 
 ## Basic Chatbot
@@ -174,7 +174,7 @@ async def main():
         # Use Live display to show streaming response
         with Live("", refresh_per_second=10, auto_refresh=True) as live:
             current_response = ""
-            async for partial_response in agent.run_async(input_schema):
+            async for partial_response in agent.run_async_stream(input_schema):
                 if hasattr(partial_response, "chat_message") and partial_response.chat_message:
                     # Only update if we have new content
                     if partial_response.chat_message != current_response:
@@ -293,7 +293,7 @@ The framework supports multiple AI providers:
     "anthropic": "claude-haiku-5-5",
     "groq": "openai/gpt-oss-120b",
     "ollama": "llama3",
-    "gemini": "gemini-2.0-flash-exp",
+    "gemini": "gemini-3.5-flash-lite",
     "openrouter": "mistral/ministral-8b"
 }
 ```
@@ -368,7 +368,7 @@ def setup_client(provider):
             ),
             mode=instructor.Mode.JSON
         )
-        model = "gemini-2.0-flash-exp"
+        model = "gemini-3.5-flash-lite"
         
     elif provider == "openrouter":
         from openai import OpenAI as OpenRouterClient

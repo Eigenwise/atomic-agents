@@ -270,29 +270,21 @@ Agent tests verify end-to-end behavior with mocked LLM responses.
 
 ### Mocking Instructor/OpenAI
 
+`AgentConfig` only accepts an Instructor client, so a bare `MagicMock()` is refused. Give the mock the spec of the client it stands in for. The agent asks for its answer with `client.chat.completions.create`, so that's where a test puts one.
+
 ```python
 # tests/conftest.py
 import pytest
-from unittest.mock import Mock, MagicMock
+from unittest.mock import MagicMock
 import instructor
 
 
 @pytest.fixture
-def mock_instructor():
+def mock_client():
     """Create a mocked instructor client."""
-    mock_client = MagicMock(spec=instructor.Instructor)
-    return mock_client
-
-
-@pytest.fixture
-def mock_openai_response():
-    """Factory for creating mock OpenAI responses."""
-    def _create_response(content: dict):
-        mock_response = Mock()
-        for key, value in content.items():
-            setattr(mock_response, key, value)
-        return mock_response
-    return _create_response
+    client = MagicMock(spec=instructor.Instructor)
+    client.chat = MagicMock()
+    return client
 ```
 
 ### Agent Unit Tests
@@ -300,19 +292,12 @@ def mock_openai_response():
 ```python
 # tests/test_agent.py
 import pytest
-from unittest.mock import Mock, MagicMock, patch
 from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
 from atomic_agents.context import ChatHistory
 
 
 class TestAtomicAgent:
     """Tests for AtomicAgent behavior."""
-
-    @pytest.fixture
-    def mock_client(self):
-        """Create a mocked instructor client."""
-        client = MagicMock()
-        return client
 
     @pytest.fixture
     def agent(self, mock_client):
@@ -333,17 +318,14 @@ class TestAtomicAgent:
     def test_run_adds_to_history(self, agent, mock_client):
         """Test that running the agent adds messages to history."""
         # Setup mock response
-        mock_response = BasicChatOutputSchema(chat_message="Hello!")
-        mock_client.chat.completions.create.return_value = mock_response
+        mock_client.chat.completions.create.return_value = BasicChatOutputSchema(chat_message="Hello!")
 
         # Run agent
-        input_data = BasicChatInputSchema(chat_message="Hi there")
+        response = agent.run(BasicChatInputSchema(chat_message="Hi there"))
 
-        with patch.object(agent, 'get_response', return_value=mock_response):
-            response = agent.run(input_data)
-
-        # Verify response
+        # Verify the response, and that question and answer are both in the history
         assert response.chat_message == "Hello!"
+        assert [message["role"] for message in agent.history.get_history()] == ["user", "assistant"]
 
     def test_history_management(self, agent):
         """Test history reset functionality."""
@@ -355,7 +337,7 @@ class TestAtomicAgent:
 
         # Reset and verify
         agent.reset_history()
-        # History should be reset to initial state
+        assert agent.history.get_history() == []
 
 
 class TestAgentWithCustomSchema:
@@ -369,11 +351,11 @@ class TestAgentWithCustomSchema:
         from atomic_agents import BaseIOSchema
 
         class CustomOutput(BaseIOSchema):
+            """An answer with its sources."""
             answer: str = Field(..., description="The answer")
             confidence: float = Field(..., description="Confidence 0-1")
             sources: List[str] = Field(default_factory=list)
 
-        mock_client = MagicMock()
         return AtomicAgent[BasicChatInputSchema, CustomOutput](
             config=AgentConfig(
                 client=mock_client,
@@ -392,7 +374,6 @@ class TestAgentWithCustomSchema:
 ```python
 # tests/test_integration.py
 import pytest
-from unittest.mock import MagicMock, patch
 from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
 from atomic_agents.context import ChatHistory, SystemPromptGenerator
 
@@ -401,10 +382,8 @@ class TestAgentIntegration:
     """Integration tests for complete agent workflows."""
 
     @pytest.fixture
-    def configured_agent(self):
+    def configured_agent(self, mock_client):
         """Create a fully configured agent."""
-        mock_client = MagicMock()
-
         system_prompt = SystemPromptGenerator(
             background=["You are a helpful assistant."],
             steps=["Think step by step.", "Provide clear answers."],
@@ -444,21 +423,20 @@ class TestAgentIntegration:
         assert retrieved is not None
         assert retrieved.get_info() == "Test context information"
 
-    def test_conversation_flow(self, configured_agent):
+    def test_conversation_flow(self, configured_agent, mock_client):
         """Test multi-turn conversation."""
-        mock_responses = [
+        mock_client.chat.completions.create.side_effect = [
             BasicChatOutputSchema(chat_message="Hello! How can I help?"),
             BasicChatOutputSchema(chat_message="Python is a programming language."),
         ]
 
-        with patch.object(configured_agent, 'get_response', side_effect=mock_responses):
-            # First turn
-            response1 = configured_agent.run(BasicChatInputSchema(chat_message="Hi"))
-            assert "Hello" in response1.chat_message
+        # First turn
+        response1 = configured_agent.run(BasicChatInputSchema(chat_message="Hi"))
+        assert "Hello" in response1.chat_message
 
-            # Second turn
-            response2 = configured_agent.run(BasicChatInputSchema(chat_message="What is Python?"))
-            assert "Python" in response2.chat_message
+        # Second turn
+        response2 = configured_agent.run(BasicChatInputSchema(chat_message="What is Python?"))
+        assert "Python" in response2.chat_message
 ```
 
 ## Async Testing
@@ -469,6 +447,7 @@ Test async agent methods with pytest-asyncio.
 # tests/test_async.py
 import pytest
 from unittest.mock import MagicMock, AsyncMock
+import instructor
 from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
 from atomic_agents.context import ChatHistory
 
@@ -478,31 +457,36 @@ class TestAsyncAgent:
     """Async tests for agent operations."""
 
     @pytest.fixture
-    def async_agent(self):
-        """Create agent with async client."""
-        mock_client = MagicMock()
-        mock_client.chat.completions.create = AsyncMock()
+    def async_client(self):
+        """Create a mocked async instructor client."""
+        client = MagicMock(spec=instructor.AsyncInstructor)
+        client.chat = MagicMock()
+        return client
 
+    @pytest.fixture
+    def async_agent(self, async_client):
+        """Create agent with async client."""
         return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
             config=AgentConfig(
-                client=mock_client,
+                client=async_client,
                 model="gpt-5.6-terra",
                 history=ChatHistory()
             )
         )
 
-    async def test_run_async(self, async_agent):
+    async def test_run_async(self, async_agent, async_client):
         """Test async run method."""
-        expected_response = BasicChatOutputSchema(chat_message="Async response")
+        async_client.chat.completions.create = AsyncMock(
+            return_value=BasicChatOutputSchema(chat_message="Async response")
+        )
 
-        with patch.object(async_agent, 'run_async', return_value=expected_response):
-            response = await async_agent.run_async(
-                BasicChatInputSchema(chat_message="Test async")
-            )
+        response = await async_agent.run_async(
+            BasicChatInputSchema(chat_message="Test async")
+        )
 
         assert response.chat_message == "Async response"
 
-    async def test_streaming_response(self, async_agent):
+    async def test_streaming_response(self, async_agent, async_client):
         """Test async streaming responses."""
         chunks = [
             BasicChatOutputSchema(chat_message="Hello"),
@@ -514,12 +498,13 @@ class TestAsyncAgent:
             for chunk in chunks:
                 yield chunk
 
-        with patch.object(async_agent, 'run_async_stream', side_effect=mock_stream):
-            collected = []
-            async for chunk in async_agent.run_async_stream(
-                BasicChatInputSchema(chat_message="Stream test")
-            ):
-                collected.append(chunk)
+        async_client.chat.completions.create_partial = mock_stream
+
+        collected = []
+        async for chunk in async_agent.run_async_stream(
+            BasicChatInputSchema(chat_message="Stream test")
+        ):
+            collected.append(chunk)
 
         assert len(collected) == 3
         assert collected[-1].chat_message == "Hello world!"
@@ -620,11 +605,11 @@ def test_calculator_operations(calculator, expression, expected):
 ### 4. Test Error Cases
 
 ```python
-def test_handles_api_timeout(agent):
+def test_handles_api_timeout(agent, mock_client):
     """Verify graceful handling of API timeouts."""
-    with patch.object(agent, 'get_response', side_effect=TimeoutError):
-        with pytest.raises(TimeoutError):
-            agent.run(BasicChatInputSchema(chat_message="test"))
+    mock_client.chat.completions.create.side_effect = TimeoutError
+    with pytest.raises(TimeoutError):
+        agent.run(BasicChatInputSchema(chat_message="test"))
 ```
 
 ## Summary

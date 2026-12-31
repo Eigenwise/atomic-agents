@@ -143,7 +143,7 @@ User Query: "Calculate (5 + 3) * 2 and reverse 'hello'"
 ┌─────────────────────────────────────────────────────┐
 │     Phase 3: Query Execution                        │
 │     ─────────────────────────                       │
-│     Main Orchestrator Agent (gpt-4o)               │
+│     Main Orchestrator Agent (gpt-5.1)              │
 │     - Executes add_numbers(5, 3) → 8               │
 │     - Executes multiply_numbers(8, 2) → 16         │
 │     - Executes reverse_text("hello") → "olleh"     │

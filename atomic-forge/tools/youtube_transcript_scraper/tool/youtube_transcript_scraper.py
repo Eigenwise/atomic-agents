@@ -6,6 +6,7 @@ from pydantic import Field, BaseModel, TypeAdapter
 from datetime import datetime, timedelta
 
 from googleapiclient.discovery import build
+from googleapiclient.http import build_http
 from youtube_transcript_api import (
     FetchedTranscript,
     NoTranscriptFound,
@@ -152,11 +153,12 @@ class YouTubeTranscriptTool(BaseTool[YouTubeTranscriptToolInputSchema, YouTubeTr
         try:
             return transcript_api.fetch(video_id)
         except NoTranscriptFound:
-            # fetch() only looks for English. YouTube generates captions in the spoken language, so that one goes first.
+            # fetch() only looks for plain "en". YouTube generates captions in the spoken language, so that one goes first.
             transcripts = transcript_api.list(video_id)
             spoken_languages = [transcript.language_code for transcript in transcripts if transcript.is_generated]
             all_languages = [transcript.language_code for transcript in transcripts]
-            return transcripts.find_transcript(spoken_languages + all_languages).fetch()
+            regional_english = [code for code in all_languages if code.startswith("en-")]
+            return transcripts.find_transcript(regional_english + spoken_languages + all_languages).fetch()
 
     @staticmethod
     def extract_video_id(url: str) -> str:
@@ -217,9 +219,11 @@ class YouTubeTranscriptTool(BaseTool[YouTubeTranscriptToolInputSchema, YouTubeTr
 
     def _fetch_video_details(self, video_id: str) -> Tuple[VideoMetadata, Dict[str, Any]]:
         """Fetch metadata and the raw video item in a single API request."""
-        youtube = build("youtube", "v3", developerKey=self.api_key)
+        youtube = build("youtube", "v3", http=build_http())
         try:
             request = youtube.videos().list(part="snippet,contentDetails", id=video_id)
+            # A key in the address would stand in the text of every HttpError.
+            request.headers["X-Goog-Api-Key"] = self.api_key or ""
             response = request.execute()
         finally:
             youtube.close()

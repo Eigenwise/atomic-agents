@@ -402,57 +402,49 @@ Agent with Tools Recipe
 Agent that uses a calculator tool for mathematical operations.
 
 Requirements:
-- pip install atomic-agents openai sympy
+- pip install atomic-agents openai
 - Set OPENAI_API_KEY environment variable
 """
 
-import os
+import operator
+from typing import Literal
 from pydantic import Field
 import instructor
 import openai
-from atomic_agents import AtomicAgent, AgentConfig, BaseTool, BaseToolConfig, BaseIOSchema
+from atomic_agents import AtomicAgent, AgentConfig, BaseTool, BaseIOSchema, BasicChatInputSchema
 from atomic_agents.context import ChatHistory, SystemPromptGenerator
+
+
+OPERATIONS = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}
 
 
 # Define Calculator Tool
 class CalculatorInputSchema(BaseIOSchema):
-    """Input for calculator."""
-    expression: str = Field(..., description="Mathematical expression to evaluate")
+    """One calculation with two numbers."""
+    left: float = Field(..., description="The number before the operator")
+    operation: Literal["+", "-", "*", "/"] = Field(..., description="What to do with the two numbers")
+    right: float = Field(..., description="The number after the operator")
 
 
 class CalculatorOutputSchema(BaseIOSchema):
     """Output from calculator."""
     result: float = Field(..., description="Calculation result")
-    expression: str = Field(..., description="Original expression")
 
 
 class CalculatorTool(BaseTool[CalculatorInputSchema, CalculatorOutputSchema]):
     """Simple calculator tool."""
 
     def run(self, params: CalculatorInputSchema) -> CalculatorOutputSchema:
-        try:
-            # Safe evaluation using sympy
-            from sympy import sympify
-            result = float(sympify(params.expression))
-            return CalculatorOutputSchema(
-                result=result,
-                expression=params.expression
-            )
-        except Exception as e:
-            raise ValueError(f"Could not evaluate: {params.expression}. Error: {e}")
+        return CalculatorOutputSchema(result=OPERATIONS[params.operation](params.left, params.right))
 
 
 # Agent output that can use tools
 class AgentOutputSchema(BaseIOSchema):
     """Agent response that may include tool usage."""
     message: str = Field(..., description="Response message")
-    needs_calculation: bool = Field(
-        default=False,
-        description="Whether a calculation is needed"
-    )
-    calculation_expression: str = Field(
-        default="",
-        description="Expression to calculate if needed"
+    calculation: CalculatorInputSchema | None = Field(
+        default=None,
+        description="The calculation to run, if one is needed"
     )
 
 
@@ -469,11 +461,11 @@ def create_tool_agent():
         ],
         steps=[
             "Determine if the request involves mathematical calculation.",
-            "If yes, set needs_calculation to true and provide the expression.",
+            "If yes, fill in the calculation.",
             "Provide a helpful response message."
         ],
         output_instructions=[
-            "For math questions, extract the expression to calculate.",
+            "For math questions, leave the result to the calculator.",
             "Always be helpful and explain your response."
         ]
     )
@@ -498,13 +490,12 @@ def process_with_tools(agent, calculator, user_message: str) -> str:
     response = agent.run(BasicChatInputSchema(chat_message=user_message))
 
     # Check if calculation is needed
-    if response.needs_calculation and response.calculation_expression:
+    calculation = response.calculation
+    if calculation:
         try:
-            calc_result = calculator.run(
-                CalculatorInputSchema(expression=response.calculation_expression)
-            )
-            return f"{response.message}\n\nCalculation: {calc_result.expression} = {calc_result.result}"
-        except ValueError as e:
+            result = calculator.run(calculation).result
+            return f"{response.message}\n\nCalculation: {calculation.left} {calculation.operation} {calculation.right} = {result}"
+        except ZeroDivisionError as e:
             return f"{response.message}\n\nCalculation error: {e}"
 
     return response.message

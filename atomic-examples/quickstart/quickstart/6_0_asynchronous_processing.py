@@ -51,22 +51,23 @@ dataset = [
 
 sem = asyncio.Semaphore(2)
 
-# Agent setup with specified configuration
-agent = AtomicAgent[BasicChatInputSchema, PersonSchema](
-    config=AgentConfig(
-        client=client,
-        model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
-        system_prompt_generator=system_prompt_generator,
+
+def create_agent() -> AtomicAgent[BasicChatInputSchema, PersonSchema]:
+    """Create an agent with an empty history, so each message gets a conversation of its own."""
+    return AtomicAgent[BasicChatInputSchema, PersonSchema](
+        config=AgentConfig(
+            client=client,
+            model="gpt-5.6-terra",
+            model_api_parameters={"reasoning_effort": "none"},
+            system_prompt_generator=system_prompt_generator,
+        )
     )
-)
 
 
 async def exec_agent(message: str):
     """Execute the agent with the provided message."""
     user_input = BasicChatInputSchema(chat_message=message)
-    agent.reset_history()
-    response = await agent.run_async(user_input)
+    response = await create_agent().run_async(user_input)
     return response
 
 

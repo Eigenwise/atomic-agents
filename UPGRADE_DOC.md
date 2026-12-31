@@ -11,7 +11,7 @@ Atomic Agents v2.0 introduces breaking changes to improve the developer experien
   ```bash
   uv sync
   # or
-  pip install --upgrade atomic-agents>=2.0.0
+  pip install --upgrade "atomic-agents>=2.0.0"
   ```
 
 ## Breaking Changes and Migration

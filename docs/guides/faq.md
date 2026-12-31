@@ -9,13 +9,13 @@ Common questions and answers about using Atomic Agents.
 Install using pip:
 
 ```bash
-pip install atomic-agents
+pip install "atomic-agents>=2"
 ```
 
 Or using uv (recommended):
 
 ```bash
-uv add atomic-agents
+uv add "atomic-agents>=2"
 ```
 
 You also need to install your LLM provider. OpenAI is included by default. For other providers, use instructor extras:
@@ -33,7 +33,7 @@ pip install instructor[google-genai]
 
 ### What Python version is required?
 
-Atomic Agents requires **Python 3.12 or higher**.
+Atomic Agents requires **Python 3.12 or higher**. On an older Python, `pip install atomic-agents` quietly installs an old 1.x version, and imports such as `from atomic_agents import AtomicAgent` fail.
 
 ```bash
 # Check your Python version
@@ -351,11 +351,11 @@ atomic
 Then import and use them:
 
 ```python
-from calculator.tool.calculator import CalculatorTool, CalculatorInputSchema
+from calculator.tool.calculator import CalculatorTool, CalculatorToolInputSchema
 
 calculator = CalculatorTool()
-result = calculator.run(CalculatorInputSchema(expression="2 + 2 * 3"))
-print(result.value)  # 8.0
+result = calculator.run(CalculatorToolInputSchema(expression="2 + 2 * 3"))
+print(result.result)  # 8.00000000000000
 ```
 
 ## Streaming & Async
@@ -479,7 +479,8 @@ Turn it off:
 config = AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"})
 ```
 
-An agent that leaves `model` out gets this setting along with the default model.
+An agent that leaves `model` out gets this setting along with the default model. For `gpt-6-luna` Instructor adds it, so that
+model works without the line.
 
 To let the model reason, use OpenAI's Responses API instead. GPT-6 Astra and GPT-6.1 Sol take tools only there:
 

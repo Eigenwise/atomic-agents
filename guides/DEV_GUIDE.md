@@ -109,6 +109,20 @@ uv build --package atomic-agents
 - Keep functions and methods small and focused on a single responsibility.
 - Use meaningful variable and function names.
 
+## Coding Assistants
+
+The root [`AGENTS.md`](../AGENTS.md) is the canonical source of repository guidance. Each supported assistant receives that guidance through its native project-instruction mechanism:
+
+| Assistant | Project configuration |
+| --- | --- |
+| **Cursor** | Reads [`AGENTS.md`](../AGENTS.md) [natively](https://cursor.com/docs/rules#agentsmd) when this repository is opened as the workspace root. |
+| **Windsurf / Devin Desktop** | Reads [`AGENTS.md`](../AGENTS.md) through its [Rules engine](https://docs.devin.ai/desktop/cascade/agents-md). |
+| **Cline** | Detects [`AGENTS.md`](../AGENTS.md) as a [supported rule type](https://docs.cline.bot/customization/cline-rules#supported-rule-types). |
+| **Continue 2.0+** | Reads the root [`AGENTS.md`](../AGENTS.md) natively as an always-on project instruction. |
+| **Aider** | [`.aider.conf.yml`](../.aider.conf.yml) loads `AGENTS.md` as a [read-only conventions file](https://aider.chat/docs/usage/conventions.html). |
+
+These files configure assistants working on the Atomic Agents repository itself. To add Atomic Agents framework knowledge to another project, install the skills from the README.
+
 ## Testing
 
 - Write unit tests for all new functionality.
