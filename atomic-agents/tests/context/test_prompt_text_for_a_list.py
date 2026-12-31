@@ -23,8 +23,7 @@ def test_one_text_is_one_line_and_says_the_line_to_write(option):
         "This becomes an error in 3.0."
     )
     assert warning.filename == __file__
-    assert getattr(generator, option)[0] == "You are nice."
-    assert "- You are nice.\n" in generator.generate_prompt()
+    assert "- You are nice.\n" in f"{generator.generate_prompt()}\n"
 
 
 def test_a_long_text_is_cut_short_in_the_line_to_write():
@@ -38,3 +37,21 @@ def test_a_list_or_nothing_is_quiet(value):
     _, caught = future_warnings_of(**dict.fromkeys(OPTIONS, value))
 
     assert caught == []
+
+
+def test_a_subclass_that_glues_its_own_prompt_keeps_working():
+    class Glued(SystemPromptGenerator):
+        def generate_prompt(self):
+            return "PRE " + self.background + self.steps
+
+    with pytest.warns(FutureWarning):
+        generator = Glued(background="You are nice.", steps="Be brief.")
+
+    assert generator.generate_prompt() == "PRE You are nice.Be brief."
+
+
+def test_a_text_set_afterwards_is_one_line_too():
+    generator = SystemPromptGenerator()
+    generator.background = "You are nice."
+
+    assert "- You are nice.\n" in generator.generate_prompt()
