@@ -38,6 +38,25 @@ def test_system_prompt_generator_default_initialization():
     assert generator.context_providers == {}
 
 
+def test_the_context_by_itself_is_what_the_prompt_ends_with():
+    providers = {
+        "first": MockContextProvider("First", "One"),
+        "silent": MockContextProvider("Silent", ""),
+        "second": MockContextProvider("Second", "Two\n"),
+    }
+    generator = SystemPromptGenerator(context_providers=providers)
+
+    context = generator.generate_context()
+
+    assert context == "# EXTRA INFORMATION AND CONTEXT\n## First\nOne\n\n## Second\nTwo"
+    assert generator.generate_prompt().endswith(f"\n\n{context}")
+
+
+@pytest.mark.parametrize("providers", [{}, {"silent": MockContextProvider("Silent", "")}])
+def test_the_context_by_itself_is_empty_when_no_provider_has_something_to_say(providers):
+    assert SystemPromptGenerator(context_providers=providers).generate_context() == ""
+
+
 def test_system_prompt_generator_custom_initialization():
     background = ["Custom background"]
     steps = ["Step 1", "Step 2"]

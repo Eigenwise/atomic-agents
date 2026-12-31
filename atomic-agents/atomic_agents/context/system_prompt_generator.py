@@ -1,6 +1,8 @@
 from abc import ABC, abstractmethod
 from typing import Dict, List, Optional
 
+_CONTEXT_HEADING = "# EXTRA INFORMATION AND CONTEXT"
+
 
 class BaseDynamicContextProvider(ABC):
     def __init__(self, title: str):
@@ -24,6 +26,20 @@ class BaseSystemPromptGenerator(ABC):
     @abstractmethod
     def generate_prompt(self) -> str:
         pass
+
+    def generate_context(self) -> str:
+        """
+        The context providers' text by itself, or "" when none has something to say.
+
+        An agent with context_placement="newest_message" sends this with the newest user message, and calls
+        generate_prompt() without context providers for the system prompt. Override it to give the text a layout of its own.
+        """
+        parts = []
+        for provider in self.context_providers.values():
+            info = provider.get_info()
+            if info:
+                parts.extend([f"## {provider.title}", info, ""])
+        return "\n".join([_CONTEXT_HEADING, *parts]).strip() if parts else ""
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__} (providers={list(self.context_providers)})"
@@ -67,12 +83,6 @@ class SystemPromptGenerator(BaseSystemPromptGenerator):
                 prompt_parts.append("")
 
         if self.context_providers:
-            prompt_parts.append("# EXTRA INFORMATION AND CONTEXT")
-            for provider in self.context_providers.values():
-                info = provider.get_info()
-                if info:
-                    prompt_parts.append(f"## {provider.title}")
-                    prompt_parts.append(info)
-                    prompt_parts.append("")
+            prompt_parts.append(self.generate_context() or _CONTEXT_HEADING)
 
         return "\n".join(prompt_parts).strip()
