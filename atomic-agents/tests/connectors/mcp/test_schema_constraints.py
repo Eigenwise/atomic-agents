@@ -3,7 +3,6 @@ from pydantic import ValidationError
 
 from atomic_agents.connectors.mcp import SchemaTransformer
 
-
 CONSTRAINT_CASES = [
     ({"type": "integer", "minimum": 0}, 0, -1),
     ({"type": "integer", "maximum": 10}, 10, 11),

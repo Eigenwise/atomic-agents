@@ -14,7 +14,6 @@ from googleapiclient.errors import HttpError
 import httplib2
 import pytest
 
-
 ROOT = Path(__file__).resolve().parents[4]
 IMPLEMENTATIONS = [
     "atomic-forge/tools/youtube_transcript_scraper/tool/youtube_transcript_scraper.py",

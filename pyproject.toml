@@ -61,7 +61,7 @@ atomic_agents = "atomic_agents.observability:AtomicAgentsInstrumentor"
 
 [dependency-groups]
 dev = [
-    "black>=24.8.0,<25.0.0",
+    "black>=24.8.0,<27.0.0",
     "flake8>=7.1.1,<8.0.0",
     "pre-commit>=4.0.0,<5.0.0",
     "pytest>=8.3.3,<10.0.0",

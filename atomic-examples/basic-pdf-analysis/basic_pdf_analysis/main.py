@@ -8,7 +8,6 @@ from google import genai
 from instructor.processing.multimodal import PDF
 from pydantic import Field
 
-
 load_dotenv()
 
 

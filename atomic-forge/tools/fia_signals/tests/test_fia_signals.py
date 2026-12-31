@@ -11,7 +11,6 @@ from tool.fia_signals import (  # noqa: E402
     FIASignalsToolInputSchema,
 )
 
-
 # --- Fixtures ---
 
 

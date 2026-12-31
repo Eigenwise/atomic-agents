@@ -15,7 +15,6 @@ from tool.outcrawl_search import (  # noqa: E402
     OutcrawlSearchToolOutputSchema,
 )
 
-
 SEARCH_HIT = {
     "url": "https://www.python.org/",
     "title": "Welcome to Python.org",

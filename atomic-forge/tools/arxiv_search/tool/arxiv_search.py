@@ -11,7 +11,6 @@ from pydantic import Field
 
 from atomic_agents import BaseIOSchema, BaseTool, BaseToolConfig
 
-
 logger = logging.getLogger(__name__)
 
 

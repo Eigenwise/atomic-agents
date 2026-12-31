@@ -37,7 +37,6 @@ from dspy_integration.presentation.console import (
     create_progress_context,
 )
 
-
 # =============================================================================
 # CODE EXAMPLES FOR DISPLAY
 # =============================================================================

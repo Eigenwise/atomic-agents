@@ -32,7 +32,6 @@ from .span_attributes import (
     ATTR_TOOL_CLASS,
 )
 
-
 logger = logging.getLogger("atomic_agents.observability.tracing")
 
 

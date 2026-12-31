@@ -291,8 +291,7 @@ def demonstrate_interactive_mode():
 def main():
     console.print(Panel.fit("🎯 AtomicAgent Hook System Comprehensive Demo", style="bold green"))
 
-    console.print(
-        """
+    console.print("""
 [bold cyan]This demonstration showcases:[/bold cyan]
 • 🔍 Comprehensive monitoring with hooks
 • 🛡️ Robust error handling and validation
@@ -301,8 +300,7 @@ def main():
 
 [bold yellow]The hook system provides zero-overhead monitoring when hooks aren't registered,
 and powerful insights when they are enabled.[/bold yellow]
-    """
-    )
+    """)
 
     try:
         demonstrate_basic_hooks()
@@ -321,8 +319,7 @@ and powerful insights when they are enabled.[/bold yellow]
         console.print(Panel("📊 Final Performance Summary", style="bold green"))
         display_metrics()
 
-        console.print(
-            """
+        console.print("""
 [bold green]✅ Hook system demonstration complete![/bold green]
 
 [bold cyan]Key takeaways:[/bold cyan]
@@ -336,8 +333,7 @@ and powerful insights when they are enabled.[/bold yellow]
 • Add monitoring service integration
 • Explore advanced error recovery patterns
 • Build custom metrics dashboards
-        """
-        )
+        """)
 
 
 if __name__ == "__main__":
