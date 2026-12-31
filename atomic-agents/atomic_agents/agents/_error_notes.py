@@ -8,7 +8,8 @@ and never holds text of the user or of the model: those can be private, and trac
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import get_args
+from http import HTTPStatus
+from typing import Any, get_args
 
 from instructor.core.exceptions import InstructorRetryException
 from pydantic import BaseModel, ValidationError
@@ -35,11 +36,11 @@ _REASONS_WITH_THE_VALUE_IN_THEM = frozenset(
 class _Call:
     agent_name: str | None
     model: str
-    output_schema: type[BaseModel]
+    output_schema: Any
 
 
 @contextmanager
-def notes_on_errors(agent_name: str | None, model: str, output_schema: type[BaseModel]) -> Iterator[None]:
+def notes_on_errors(agent_name: str | None, model: str, output_schema: Any) -> Iterator[None]:
     """Put the notes that fit under an error that passes through, and let it go on."""
     try:
         yield
@@ -56,13 +57,16 @@ def _refused_by_the_provider(error: Exception, call: _Call) -> str | None:
     if not isinstance(error, InstructorRetryException):
         return None
     status = getattr(error.__cause__, "status_code", None)
-    if not (isinstance(status, int) and 400 <= status < 500):
+    if not (isinstance(status, int) and 400 <= status < 500) or status == HTTPStatus.REQUEST_TIMEOUT:
         return None
     agent = f"agent {call.agent_name!r}" if call.agent_name else "this agent"
     return f"The provider refused the request of {agent}, for model {call.model!r}."
 
 
 def _never_fit_the_schema(error: Exception, call: _Call) -> str | None:
+    # An agent can also answer in a union or a list of schemas, which has no name or fields of its own.
+    if not (isinstance(call.output_schema, type) and issubclass(call.output_schema, BaseModel)):
+        return None
     schema_name = call.output_schema.__name__
     match error:
         case InstructorRetryException(failed_attempts=[_, *_] as attempts) if isinstance(error.__cause__, ValidationError):

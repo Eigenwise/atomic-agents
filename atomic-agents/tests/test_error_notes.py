@@ -118,6 +118,10 @@ def test_a_stream_that_does_not_fit_has_the_note_too(method):
     assert "BasicChatOutputSchema. The last answer: chat_message: Input should be a valid string. " in note
 
 
+def test_a_request_that_timed_out_was_not_refused():
+    assert notes_of(error_of(agent_answered_by(refused(408)))) == []
+
+
 class Line(BaseIOSchema):
     """One line of an order."""
 
@@ -137,6 +141,19 @@ class Order(BaseIOSchema):
         if code:
             raise ValueError(f"{code} is not a code we know")
         return code
+
+
+@pytest.mark.parametrize(
+    ("output_schema", "tool", "wrong_answer"),
+    [(Line | Order, "Line", {"wrong": 1}), (list[Line], "IterableLine", {"tasks": [{"wrong": 1}]})],
+    ids=["union", "list"],
+)
+def test_an_answer_of_several_schemas_keeps_its_own_error(output_schema, tool, wrong_answer):
+    unknown_model = error_of(agent_answered_by(refused(404), output_schema=output_schema))
+    misfit = error_of(agent_answered_by(arguments_of(tool, wrong_answer), output_schema=output_schema))
+
+    assert notes_of(unknown_model) == ["The provider refused the request of this agent, for model 'test-model'."]
+    assert notes_of(misfit) == []
 
 
 @pytest.mark.parametrize("method", METHODS)
