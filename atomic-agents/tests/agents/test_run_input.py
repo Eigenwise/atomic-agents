@@ -180,4 +180,4 @@ def test_the_client_is_checked_in_optimized_python_too(tmp_path) -> None:
 
     optimized_run = subprocess.run([sys.executable, "-O", program], capture_output=True, text=True)
 
-    assert "TypeError: This agent has an async client." in optimized_run.stderr
+    assert "WrongClientError: This agent has an async client." in optimized_run.stderr
