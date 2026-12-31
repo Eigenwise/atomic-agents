@@ -511,7 +511,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
 
     def _history_to_send(self) -> List[Dict]:
         """The chat history, in roles the backend takes."""
-        history = self.history.get_history()
+        history = list(self.history.get_history())
         # Remap "system" role messages in history when the backend doesn't support
         # mid-conversation system messages (e.g. Gemini). The initial system prompt
         # is built separately via _build_system_messages() and is unaffected.

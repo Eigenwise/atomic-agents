@@ -16,6 +16,16 @@ class BaseDynamicContextProvider(ABC):
         return self.get_info()
 
 
+def _written_out(context_providers: Dict[str, BaseDynamicContextProvider]) -> str:
+    """What the context providers have to say, under one heading, or "" when that's nothing."""
+    parts = []
+    for provider in context_providers.values():
+        info = provider.get_info()
+        if info:
+            parts.extend([f"## {provider.title}", info, ""])
+    return "\n".join([_CONTEXT_HEADING, *parts]).strip() if parts else ""
+
+
 class BaseSystemPromptGenerator(ABC):
     def __init__(self, context_providers: Optional[Dict[str, BaseDynamicContextProvider]] = None):
         # Copy so registering/unregistering providers on one generator does
@@ -31,15 +41,10 @@ class BaseSystemPromptGenerator(ABC):
         """
         The context providers' text by itself, or "" when none has something to say.
 
-        An agent with context_placement="newest_message" sends this with the newest user message, and calls
-        generate_prompt() without context providers for the system prompt. Override it to give the text a layout of its own.
+        Only an agent with context_placement="newest_message" calls this. It sends the text with the newest user message, and
+        calls generate_prompt() without context providers for the system prompt. Override it to give that text its own layout.
         """
-        parts = []
-        for provider in self.context_providers.values():
-            info = provider.get_info()
-            if info:
-                parts.extend([f"## {provider.title}", info, ""])
-        return "\n".join([_CONTEXT_HEADING, *parts]).strip() if parts else ""
+        return _written_out(self.context_providers)
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__} (providers={list(self.context_providers)})"
@@ -83,6 +88,6 @@ class SystemPromptGenerator(BaseSystemPromptGenerator):
                 prompt_parts.append("")
 
         if self.context_providers:
-            prompt_parts.append(self.generate_context() or _CONTEXT_HEADING)
+            prompt_parts.append(_written_out(self.context_providers) or _CONTEXT_HEADING)
 
         return "\n".join(prompt_parts).strip()

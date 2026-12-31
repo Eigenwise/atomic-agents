@@ -10,7 +10,7 @@ from instructor import Provider
 
 ContextPlacement = Literal["system_prompt", "newest_message"]
 
-_OPENAI_HOSTS = ("api.openai.com", "openai.azure.com")
+_OPENAI_HOSTS = ("api.openai.com", "openai.azure.com", "services.ai.azure.com", "cognitiveservices.azure.com")
 _CLAUDE_CACHE_MARK = {"type": "ephemeral"}
 
 
@@ -37,24 +37,29 @@ def with_newest_message(messages: List[Dict], context: str, client: Any, system_
     newest = max(index for index, message in enumerate(messages) if message["role"] == "user")
     earlier, question, later = messages[:newest], messages[newest], messages[newest + 1 :]
 
+    if getattr(client, "provider", None) is Provider.ANTHROPIC:
+        return [*_marked_for_claude(earlier), _in_front(context, question), *later]
     if system_role is not None and _talks_to_openai(client):
         return [*earlier, question, {"role": system_role, "content": context}, *later]
-    if getattr(client, "provider", None) is Provider.ANTHROPIC:
-        earlier = _marked_for_claude(earlier)
     return [*earlier, _in_front(context, question), *later]
 
 
 def _talks_to_openai(client: Any) -> bool:
-    """Whether requests go to OpenAI itself. Instructor names every server that speaks OpenAI's format "openai"."""
-    host = getattr(getattr(getattr(client, "client", None), "base_url", None), "host", None)
-    return isinstance(host, str) and any(host == known or host.endswith(f".{known}") for known in _OPENAI_HOSTS)
+    """Whether requests go to OpenAI or Azure. Instructor names every server that speaks OpenAI's format "openai"."""
+    if getattr(client, "provider", None) is Provider.AZURE_OPENAI:
+        return True
+    host = getattr(getattr(getattr(client, "client", None), "base_url", None), "host", None) or ""
+    return any(host == known or host.endswith(f".{known}") for known in _OPENAI_HOSTS)
 
 
 def _in_front(context: str, question: Dict) -> Dict:
     content = question["content"]
     if isinstance(content, str):
         return {**question, "content": f"{context}\n\n{content}"}
-    return {**question, "content": [context, *content]}
+    parts = content if isinstance(content, list) else [content]
+    # Claude refuses a message with text in front of its tool results.
+    tool_results = sum(isinstance(part, dict) and part.get("type") == "tool_result" for part in parts)
+    return {**question, "content": [*parts[:tool_results], context, *parts[tool_results:]]}
 
 
 def _marked_for_claude(messages: List[Dict]) -> List[Dict]:
