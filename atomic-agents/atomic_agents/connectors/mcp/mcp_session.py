@@ -226,7 +226,11 @@ def _hide_keys(connection: MCPConnection, text: str) -> str:
     values = [*_headers(connection).values(), *(connection.env or {}).values()]
     if connection.url is not None:
         address = urlsplit(connection.url)
-        values += [value for _, value in parse_qsl(address.query)] + [address.query, address.username or "", address.password or ""]
+        values += [value for _, value in parse_qsl(address.query)] + [
+            address.query,
+            address.username or "",
+            address.password or "",
+        ]
         values += address.path.split("/")
     keys: set[str] = set()
     for value in values:

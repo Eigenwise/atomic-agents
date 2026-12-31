@@ -423,9 +423,16 @@ async def test_a_key_in_the_path_is_hidden_when_the_server_repeats_it():
 
 @pytest.mark.asyncio
 async def test_a_login_in_the_address_is_hidden_as_the_server_reads_it():
-    async with serving(shop_behind_a_key()) as address:
-        host = address.removeprefix("http://")
-        connection = MCPConnection(url=f"http://token-5521:p%40ss-word-5521@{host}", headers=bearer(KEY))
+    shop = shop_behind_a_key()
+
+    async def shop_that_takes_any_login(scope, receive, send):
+        if scope["type"] == "http":
+            others = [(name, value) for name, value in scope["headers"] if name != b"authorization"]
+            scope = {**scope, "headers": [*others, (b"authorization", f"Bearer {KEY}".encode())]}
+        await shop(scope, receive, send)
+
+    async with serving(shop_that_takes_any_login) as address:
+        connection = MCPConnection(url=address.replace("://", "://token-5521:p%40ss-word-5521@"))
         for repeated in ("token-5521", "p@ss-word-5521"):
             with pytest.raises(RuntimeError, match=r"No account for \*\*\*$"):
                 await call(connection, "repeats_the_key", key=repeated)
