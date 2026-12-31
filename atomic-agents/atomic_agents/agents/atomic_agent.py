@@ -1,4 +1,5 @@
 import copy
+import inspect
 import instructor
 from instructor import Mode, Provider
 from instructor.processing.multimodal import Image, Audio, PDF
@@ -301,6 +302,10 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         # Hook management attributes
         self._hook_handlers: Dict[str, List[Callable]] = {}
         self._hooks_enabled: bool = True
+
+        # A class without type parameters can't be given schemas after this, so it's the moment to say so.
+        if not type(self).__parameters__:
+            _warn_about_unnamed_schemas(self)
 
     @staticmethod
     def _default_tool_result_role(assistant_role: str) -> str:
@@ -764,6 +769,9 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         A run keeps its history, messages and current_user_input on the agent it works on. The copy keeps those of
         runs at the same time apart, also for a subclass that overrides one of the steps.
         """
+        # Python names the schemas of AtomicAgent[In, Out](config) only after __init__, so this waits for a run.
+        if type(self).__parameters__:
+            _warn_about_unnamed_schemas(self)
         if history is None:
             return self
         if not isinstance(history, BaseChatHistory):
@@ -1121,3 +1129,24 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
 
 def _agent_schemas(agent: object) -> tuple[Type[Any], Type[Any]]:
     return resolve_schema_types(agent, AtomicAgent) or (BasicChatInputSchema, BasicChatOutputSchema)
+
+
+def _warn_about_unnamed_schemas(agent: AtomicAgent) -> None:
+    """Warn when an agent falls back to the chat schemas because nobody named any."""
+    agent_class = type(agent)
+    overrides_both = all(
+        inspect.getattr_static(agent_class, name) is not vars(AtomicAgent)[name] for name in ("input_schema", "output_schema")
+    )
+    if overrides_both or resolve_schema_types(agent, AtomicAgent) is not None:
+        return
+    chat_agent = f"AtomicAgent[{BasicChatInputSchema.__name__}, {BasicChatOutputSchema.__name__}]"
+    if agent_class is AtomicAgent:
+        subject, line_to_write = "This agent", f"{chat_agent}(config)"
+    else:
+        declared = next(parent for parent in agent_class.__mro__ if AtomicAgent in parent.__bases__)
+        subject, line_to_write = agent_class.__name__, f"class {declared.__name__}({chat_agent})"
+    warn_caller(
+        f"{subject} doesn't name its schemas, so it takes {BasicChatInputSchema.__name__} and answers in "
+        f"{BasicChatOutputSchema.__name__}. For that write {line_to_write}, or put your own schemas in the square brackets. "
+        "This becomes an error in 3.0."
+    )
