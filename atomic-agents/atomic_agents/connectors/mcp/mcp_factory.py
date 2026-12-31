@@ -17,6 +17,7 @@ from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base import BaseTool, BaseResource, BasePrompt
 from atomic_agents.connectors.mcp.schema_transformer import SchemaTransformer
 from atomic_agents.connectors.mcp.mcp_definition_service import (
+    _expand_resource_uri,
     _split_stdio_command,
     _transport_endpoint,
     MCPAttributeType,
@@ -719,27 +720,14 @@ class MCPFactory:
                             session = await stack.enter_async_context(ClientSession(read_stream, write_stream))
                             await session.initialize()
 
-                            # Substitute URI placeholders with provided parameters when available.
-                            call_args = arguments if isinstance(arguments, dict) else {}
-                            # If params contain keys, format the URI template.
-                            try:
-                                concrete_uri = bound_uri.format(**call_args) if call_args else bound_uri
-                            except Exception:
-                                concrete_uri = bound_uri
+                            concrete_uri = _expand_resource_uri(bound_uri, arguments)
                             resource_result: mcp.types.ReadResourceResult = await session.read_resource(uri=concrete_uri)
                             return resource_result
                         finally:
                             await stack.aclose()
 
                     async def _read_with_persistent_session():
-                        call_args = arguments if isinstance(arguments, dict) else {}
-
-                        try:
-                            concrete_uri_p = bound_uri.format(**call_args) if call_args else bound_uri
-                        except Exception:
-                            concrete_uri_p = bound_uri
-
-                        return await persistent_session.read_resource(uri=concrete_uri_p)
+                        return await persistent_session.read_resource(uri=_expand_resource_uri(bound_uri, arguments))
 
                     try:
                         if persistent_session is not None:

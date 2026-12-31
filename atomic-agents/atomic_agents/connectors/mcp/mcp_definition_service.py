@@ -14,7 +14,7 @@ from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamablehttp_client
 from mcp.shared.exceptions import McpError
 import mcp.types as types
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +58,31 @@ def _transport_endpoint(endpoint: Optional[str], suffix: str) -> str:
         return endpoint
     path = parts.path.rstrip("/") + suffix
     return urlunsplit((parts.scheme, parts.netloc, path, parts.query, parts.fragment))
+
+
+_URI_EXPRESSION = re.compile(r"\{([^}]+)\}")
+
+
+def _query_parameter_names(expression: str) -> List[str]:
+    """Return the names in a query expression such as ``?query,limit``, or an empty list for any other expression."""
+    return expression[1:].split(",") if expression[0] in "?&" else []
+
+
+def _expand_resource_uri(uri_template: str, arguments: Dict[str, Any]) -> str:
+    """Fill in a resource's URI template, leaving out the query parameters without a value."""
+
+    def expand_query(match: re.Match[str]) -> str:
+        names = _query_parameter_names(match[1])
+        if not names:
+            return match[0]
+        query = urlencode({name: arguments[name] for name in names if name in arguments}, quote_via=quote)
+        return match[1][0] + query if query else ""
+
+    uri = _URI_EXPRESSION.sub(expand_query, uri_template)
+    try:
+        return uri.format(**arguments) if arguments else uri
+    except Exception:
+        return uri
 
 
 # Text in quotes, escaped characters, and any other backslash.
@@ -350,10 +375,15 @@ class MCPDefinitionService:
                     raise ValueError(f"Unexpected resource format: {mcp_resource}")
 
                 # Preserve encoded URI identity; only explicit template braces define parameters.
-                placeholders = re.findall(r"\{([^}]+)\}", uri) if parse_placeholders else []
+                expressions = _URI_EXPRESSION.findall(uri) if parse_placeholders else []
                 properties: Dict[str, Any] = {}
-                for param_name in placeholders:
-                    properties[param_name] = {"type": "string", "description": f"URI parameter {param_name}"}
+                required: List[str] = []
+                for expression in expressions:
+                    query_names = _query_parameter_names(expression)
+                    for param_name in query_names or [expression]:
+                        properties[param_name] = {"type": "string", "description": f"URI parameter {param_name}"}
+                    if not query_names:
+                        required.append(expression)
 
                 resources.append(
                     MCPResourceDefinition(
@@ -361,7 +391,7 @@ class MCPDefinitionService:
                         description=description,
                         uri=uri,
                         mime_type=getattr(mcp_resource, "mimeType", None),
-                        input_schema={"type": "object", "properties": properties, "required": list(placeholders)},
+                        input_schema={"type": "object", "properties": properties, "required": required},
                     )
                 )
 
