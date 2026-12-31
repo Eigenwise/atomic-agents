@@ -268,8 +268,7 @@ def test_a_cancelled_run_gets_no_note():
 def test_the_note_is_the_last_thing_an_uncaught_error_prints(answer, note, tmp_path):
     program = tmp_path / "uncaught.py"
     program.write_text(
-        textwrap.dedent(
-            f"""
+        textwrap.dedent(f"""
             import httpx, instructor, openai
             from atomic_agents import AgentConfig, AtomicAgent, BasicChatInputSchema as In, BasicChatOutputSchema as Out
 
@@ -277,8 +276,7 @@ def test_the_note_is_the_last_thing_an_uncaught_error_prints(answer, note, tmp_p
             sdk = openai.OpenAI(api_key="not-used", http_client=httpx.Client(transport=transport))
             client = instructor.from_openai(sdk, mode=instructor.Mode.JSON_SCHEMA)
             AtomicAgent[In, Out](AgentConfig(client=client, model="test-model")).run(In(chat_message="Hello"))
-            """
-        ),
+            """),
         encoding="utf-8",
     )
 
