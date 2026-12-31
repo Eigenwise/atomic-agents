@@ -230,6 +230,7 @@ def borrowed_names() -> dict[str, Any]:
         "turn_id": history.get_current_turn_id(),
         "input_data": MyInput(),
         "query_input": MyInput(),
+        "system_prompt": SystemPromptGenerator(),
         "query": MyInput(),
         "rag": NamedContext(),
         "ctx": NamedContext(),
@@ -241,8 +242,8 @@ def borrowed_names() -> dict[str, Any]:
         "fake_async_client": instructor.from_openai(openai.AsyncOpenAI()),
         "fake_streaming_client": instructor.from_openai(openai.AsyncOpenAI()),
     }
-    names |= {name: MyInput for name in ("MyInput", "In")}
-    names |= {name: MyOutput for name in ("MyOutput", "Out", "RouteOut", "WorkOut")}
+    names |= {name: MyInput for name in ("MyInput", "Input", "In")}
+    names |= {name: MyOutput for name in ("MyOutput", "Output", "Out", "RouteOut", "WorkOut")}
     names |= {name: build_agent() for name in ("agent", "router", "billing_agent", "tech_agent", "agent_a", "agent_b")}
     names |= {name: type(name, (NamedContext,), {}) for name in ("UserCtx", "TimeCtx", "SessionCtx", "ScrapedContentCtx")}
     for name, (input_schema, output_schema) in AGENTS_OF_THE_READER.items():

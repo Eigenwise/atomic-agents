@@ -224,6 +224,10 @@ class VerboseOutput(BaseIOSchema):
     )
 ```
 
+### Changing Context in a Long Conversation
+
+A context provider whose text changes every turn stops the model provider from reusing the conversation from its cache, so you pay the full price for all of it. Set `context_placement="newest_message"` on the `AgentConfig`: see [Context That Changes in a Long Conversation](memory.md#context-that-changes-in-a-long-conversation).
+
 ## Response Caching
 
 Cache responses for repeated queries:

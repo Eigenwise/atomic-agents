@@ -611,7 +611,7 @@ Context providers inject dynamic information into agent system prompts at runtim
 | Aspect | ChatHistory (Memory) | Context Providers |
 |--------|---------------------|-------------------|
 | **Purpose** | Store conversation turns | Inject dynamic context |
-| **Location** | Message history | System prompt |
+| **Location** | Message history | System prompt, or [with the newest message](#context-that-changes-in-a-long-conversation) |
 | **Persistence** | Saved with history | Regenerated each call |
 | **Use Case** | Conversation continuity | Real-time data (RAG, user info, time) |
 
@@ -769,6 +769,44 @@ class SessionContextProvider(BaseDynamicContextProvider):
             return "No session data."
         return "\n".join(f"- {k}: {v}" for k, v in self.data.items())
 ```
+
+### Context That Changes in a Long Conversation
+
+Model providers charge a lot less for the part of a request they've seen before, and that part ends at the first difference. Context providers stand in the system prompt, so in front of the whole conversation. With one that changes every turn (a clock, search results, the state of an order) you pay the full price for nearly all of it, every turn.
+
+`context_placement="newest_message"` sends their text along with the newest message instead:
+
+```python
+agent = AtomicAgent[Input, Output](config=AgentConfig(
+    client=client,
+    model="gpt-5.6-terra",
+    system_prompt_generator=system_prompt,
+    context_placement="newest_message",
+))
+```
+
+Your context providers stay the way they are. What changes:
+
+- The system prompt and the earlier conversation are the same every turn, so OpenAI, Azure OpenAI, Claude and Gemini can read them from their cache.
+- The model only sees the context of this moment. It never goes into the history.
+- A small model can miss a change that stands far in front of the question, and answer from earlier in the chat or make something up. Beside the question it reads it better.
+- The framework picks the exact spot, because the providers differ. At OpenAI and Azure OpenAI the context is a system message right behind the newest user message. Everywhere else it goes in front of the question, in the same message. On a Claude client the framework also sets the `cache_control` mark that turns Claude's caching on.
+
+Leave it at `"system_prompt"`, the default, when the context hardly ever changes. OpenAI caches it there with the rest, and beside the newest message you pay the full price for it every turn. On Claude nothing is cached there until you turn its caching on yourself. Something big that never changes, like a database schema, belongs in `background`. Rules the model has to follow belong there too, since outside OpenAI the context becomes part of the user message.
+
+Good to know:
+
+- Caching starts at a minimum length (1,024 tokens at OpenAI, 4,096 at Gemini's newest models), so a short chat costs the same either way.
+- Gemini promises nothing about its cache. Now and then a turn still pays the full price.
+- Claude charges 25% extra for what it writes to its cache, and forgets it after 5 minutes without a message. When people usually take longer than that to answer, you pay more than without caching.
+- Behind LiteLLM, OpenRouter or Instructor's Bedrock client the framework can't tell which model gets the request. The context goes in front of the question there, without a cache mark, and OpenAI's newest models and Claude then reuse little or nothing of the conversation.
+- On a Claude client, set `tool_result_role="user"` when you use `add_tool_result()`. A tool result with the default role ends up in the system prompt, so the turn after each new one pays the full price.
+- With `system_role=None` there's no system prompt, but the context still goes along with the question.
+- A system prompt generator of your own is asked for its prompt without context providers, and for their text with `generate_context()`.
+- With `Mode.MD_JSON` Instructor adds a line behind your question, and OpenAI's newest models then only reuse the system prompt. `Mode.TOOLS` and `Mode.JSON_SCHEMA` don't have that.
+- The `completion:response` hook gives you the provider's own usage numbers, with how much came from the cache. [Tracing](observability.md) records it as `gen_ai.usage.cache_read.input_tokens`.
+
+The rules of each provider: [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching), [Claude](https://platform.claude.com/docs/en/build-with-claude/prompt-caching), [Gemini](https://ai.google.dev/gemini-api/docs/caching).
 
 ---
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `context_placement="newest_message"`: when to send the context providers' text with the newest message, in the context provider skill and its reference.
+
 ### Changed
 
 - Facts that also live in the framework's docs or code (the hooks table, the models and modes table, the Forge tool list, the framework imports, the `AgentConfig` fields, the version floors, the `AGENTS.md` template of `new-app`) are now written from those sources, and a check fails when they differ.
