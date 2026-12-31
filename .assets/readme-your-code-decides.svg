@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 538" role="img">
+  <title>The agent read_order turns an Email into an Order. An if statement in your own code looks at the quantity and picks check_shelf or check_supplier. Both give a Stock, and the agent write_reply turns that into a Reply</title>
+  <style>
+    text { font: 17px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: #1f2328 }
+    .title { font-size: 27px; font-weight: 700 }
+    .name { font-size: 20px; font-weight: 700 }
+    .code { font: 600 20px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace }
+    .middle { text-anchor: middle }
+    .page { fill: #ffffff; stroke: #d1d9e0 }
+    .agent { fill: #1f62e0 }
+    .yours { fill: #1a7f37 }
+    .on { fill: #ffffff }
+    .card { fill: #ffd33d; stroke: #9a6700; stroke-width: 1.5; stroke-linejoin: round }
+    .ink { font-size: 18px; font-weight: 600; fill: #1f2328 }
+    .badge { font-size: 15px; font-weight: 700; fill: #1f62e0 }
+    .ai-title { fill: #1f62e0 }
+    .your-title { fill: #1a7f37 }
+    .line { fill: none; stroke: #59636e; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #f0f6fc }
+      .on { fill: #ffffff }
+      .ink { fill: #1f2328 }
+      .badge { fill: #1f62e0 }
+      .ai-title { fill: #6ea8ff }
+      .your-title { fill: #4ac26b }
+      .page { fill: #0d1117; stroke: #3d444d }
+      .line { stroke: #9198a1 }
+    }
+  </style>
+  <rect class="page" x=".5" y=".5" width="439" height="537" rx="10"/>
+  <text class="title ai-title" x="24" y="46">AI reads and writes.</text>
+  <text class="title your-title" x="24" y="80">Your code decides.</text>
+
+  <path class="line" d="M220 130v120M109 280v124h222V280M220 404v90"/>
+  <text x="121" y="309">no</text>
+  <text x="343" y="309">yes</text>
+
+  <rect class="card" x="166" y="102" width="108" height="32" rx="4"/>
+  <text class="ink middle" x="220" y="124">Email</text>
+  <rect class="agent" x="125" y="144" width="190" height="48" rx="10"/>
+  <rect class="on" x="137" y="156" width="32" height="24" rx="6"/>
+  <text class="badge middle" x="153" y="173">AI</text>
+  <text class="name on" x="179" y="175">read_order</text>
+  <path class="card" d="M166 218 186 202H254L274 218 254 234H186z"/>
+  <text class="ink middle" x="220" y="224">Order</text>
+  <rect class="yours" x="24" y="244" width="392" height="46" rx="10"/>
+  <text class="code on middle" x="220" y="274">if order.quantity &gt; 25:</text>
+  <rect class="yours" x="24" y="324" width="170" height="48" rx="10"/>
+  <text class="name on middle" x="109" y="355">check_shelf</text>
+  <rect class="yours" x="246" y="324" width="170" height="48" rx="10"/>
+  <text class="name on middle" x="331" y="355">check_supplier</text>
+  <rect class="card" x="166" y="388" width="108" height="32" rx="16"/>
+  <text class="ink middle" x="220" y="410">Stock</text>
+  <rect class="agent" x="125" y="430" width="190" height="48" rx="10"/>
+  <rect class="on" x="137" y="442" width="32" height="24" rx="6"/>
+  <text class="badge middle" x="153" y="459">AI</text>
+  <text class="name on" x="179" y="461">write_reply</text>
+  <rect class="card" x="166" y="488" width="108" height="32" rx="12"/>
+  <text class="ink middle" x="220" y="510">Reply</text>
+</svg>

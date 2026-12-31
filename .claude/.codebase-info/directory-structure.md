@@ -25,7 +25,6 @@ atomic-agents/                  # repo root (uv workspace)
 │                               #   also installable cross-tool via `npx skills add eigenwise/atomic-agents`)
 ├── .claude-plugin/             # marketplace.json — plugin marketplace manifest (drives npx skills discovery)
 ├── docs/                       # Sphinx + MyST documentation (api/, guides/, examples/)
-├── guides/                     # DEV_GUIDE.md and contributor guides
 ├── scripts/                    # generate_llms_files.py (llms.txt index + llms-*.txt bundles)
 ├── pyproject.toml              # package metadata, deps, [tool.black], uv workspace
 ├── pyrightconfig.json          # Pyright configuration for the uv-managed `.venv`
@@ -59,6 +58,6 @@ Self-contained tools (`arxiv_search`, `calculator`, `firecrawl_search`, `fxmacro
 `mcp-agent`, `fastapi-memory`, `persistent-memory`, `youtube-summarizer`, …), each with its own
 `pyproject.toml`. These are excluded from the workspace build.
 
-### `docs/` and `guides/`
+### `docs/`
 `docs/` is a Sphinx + MyST site (`api/` reference, `guides/`, `examples/`, `conf.py`), deployed to
-GitHub Pages. `guides/DEV_GUIDE.md` is the contributor setup/workflow guide.
+GitHub Pages. `docs/contributing.md` is the contributor setup/workflow guide.

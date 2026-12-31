@@ -2,7 +2,7 @@
 
 ## What is this Repository?
 
-**atomic-monorepo** is the development repository for **Atomic Agents**, a lightweight and modular Python framework for building Agentic AI applications. The framework is built around the principle of **atomicity** - creating single-purpose, reusable, and composable components for AI pipelines.
+This monorepo is the development repository for **Atomic Agents**, a lightweight and modular Python framework for building Agentic AI applications. The framework is built around the principle of **atomicity** - creating single-purpose, reusable, and composable components for AI pipelines.
 
 ### Core Philosophy
 
@@ -22,13 +22,12 @@ Built on top of [Instructor](https://github.com/jxnl/instructor) (for structured
 This repository contains four main packages/projects:
 
 ```
-atomic-monorepo/
+atomic-agents/
 ├── atomic-agents/          # Core framework library (main package)
 ├── atomic-assembler/       # CLI tool for managing components
 ├── atomic-examples/        # Example projects and use cases
 ├── atomic-forge/           # Collection of downloadable tools
 ├── docs/                   # Sphinx documentation
-├── guides/                 # Development guides
 ├── .github/workflows/      # CI/CD pipelines
 ├── pyproject.toml          # Project configuration
 └── README.md              # Main documentation
@@ -85,7 +84,7 @@ atomic  # Launch interactive TUI
 - `decision-routing/` - Support desk routed by a decision and its probabilities
 - `mcp-agent/` - Model Context Protocol integration
 - `fastapi-memory/` - API with memory/state management
-- And 5+ more examples...
+- The rest are in [`atomic-examples/`](atomic-examples/)
 
 Each example is self-contained and demonstrates specific patterns and capabilities.
 
@@ -242,7 +241,7 @@ Through Instructor, Atomic Agents supports all major LLM providers:
 ```bash
 # Clone the repository
 git clone https://github.com/eigenwise/atomic-agents.git
-cd atomic-monorepo
+cd atomic-agents
 
 # Install dependencies
 uv sync
@@ -284,7 +283,7 @@ cd docs && make html
 
 Two GitHub Actions workflows:
 
-1. **code-quality.yml** - Runs Black, Flake8, and pytest on push/PR to main/v2.0
+1. **code-quality.yml** - On push/PR to main, four jobs: Black, Flake8, a Pyright check and the core tests; each Forge tool's tests in its own environment; a fresh install of the wheel that imports every subpackage; the core tests on the lowest allowed versions of the dependencies
 2. **docs.yml** - Builds and deploys Sphinx documentation
 
 ---

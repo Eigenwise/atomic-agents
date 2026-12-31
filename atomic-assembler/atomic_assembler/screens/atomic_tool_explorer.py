@@ -111,7 +111,7 @@ class AtomicToolExplorerScreen(Screen):
             self.notify(f"Failed to load tool catalogue: {event.error}", severity="error", markup=False)
             return
         self._catalog_ready = True
-        self.tool_list.update_list(event.tools)
+        self._show_tools(event.tools)
 
     def compose(self) -> ComposeResult:
         yield self.title_widget
@@ -131,8 +131,11 @@ class AtomicToolExplorerScreen(Screen):
     def refresh_tool_list(self):
         if not self._catalog_ready:
             return
-        tools = self.atomic_tool_manager.get_atomic_tools(self.github_repo_cloner.tools_path)
+        self._show_tools(self.atomic_tool_manager.get_atomic_tools(self.github_repo_cloner.tools_path))
+
+    def _show_tools(self, tools: list[dict]) -> None:
         self.tool_list.update_list(tools)
+        self.tool_list.set_highlighted_index(0)
 
     def _render_tool_item(self, tool: dict) -> str:
         return f"🔧 {tool['name']}"
