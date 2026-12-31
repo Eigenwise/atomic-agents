@@ -17,13 +17,17 @@ def example(request):
     return module
 
 
-def test_overlapping_captions_are_not_counted_twice(example, monkeypatch):
+OVERLAPPING = [
+    FetchedTranscriptSnippet(text="first", start=0.0, duration=6.0),
+    FetchedTranscriptSnippet(text="second", start=3.0, duration=6.0),
+    FetchedTranscriptSnippet(text="third", start=6.0, duration=4.0),
+]
+
+
+@pytest.mark.parametrize(("snippets", "length"), [(OVERLAPPING, 10.0), ([], 0.0)], ids=["overlapping", "no captions"])
+def test_a_video_is_as_long_as_its_last_caption(example, monkeypatch, snippets, length):
     captions = FetchedTranscript(
-        snippets=[
-            FetchedTranscriptSnippet(text="first", start=0.0, duration=6.0),
-            FetchedTranscriptSnippet(text="second", start=3.0, duration=6.0),
-            FetchedTranscriptSnippet(text="third", start=6.0, duration=4.0),
-        ],
+        snippets=snippets,
         video_id="abcdefghijk",
         language="English",
         language_code="en",
@@ -41,4 +45,4 @@ def test_overlapping_captions_are_not_counted_twice(example, monkeypatch):
 
     result = tool.run(example.YouTubeTranscriptToolInputSchema(video_url="abcdefghijk"))
 
-    assert result.duration == 10.0
+    assert result.duration == length
