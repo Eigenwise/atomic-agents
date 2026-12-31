@@ -315,7 +315,7 @@ for document in ["The first contract...", "The second contract..."]:
     print(answer.chat_message)
 ```
 
-All four run methods take `history`. It counts for that run only: the agent's own `history`, `messages` and `current_user_input` stay as they were. That also makes it safe to run many at once on one agent, as long as each run gets its own history. The [performance guide](performance.md#concurrent-request-handling) shows how.
+All four run methods take `history`. It counts for that run only: the agent's own `history`, `messages` and `current_user_input` stay as they were. That also makes it safe to run many at once on one agent, as long as each run gets its own history. Context providers still belong to the agent, so every run sees the same ones. The [performance guide](performance.md#concurrent-request-handling) shows how.
 
 The history you give holds the turn afterwards, so you can keep it for a short exchange on the side:
 
