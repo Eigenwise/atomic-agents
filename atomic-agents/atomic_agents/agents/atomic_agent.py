@@ -1,3 +1,4 @@
+from contextlib import AbstractContextManager
 import copy
 import inspect
 import instructor
@@ -14,6 +15,7 @@ from atomic_agents.context.system_prompt_generator import (
     SystemPromptGenerator,
     BaseSystemPromptGenerator,
 )
+from atomic_agents.agents._error_notes import notes_on_errors
 from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base._caller_warning import warn_caller
 from atomic_agents.base._checked_config import CheckedConfig
@@ -781,6 +783,10 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         run_agent.history = history
         return run_agent
 
+    def _notes_on_errors(self) -> AbstractContextManager[None]:
+        """Around what a run asks of Instructor and the provider, and around nothing of the caller's own."""
+        return notes_on_errors(self.name, self.model, self.output_schema)
+
     def _start_turn(self, user_input: Union[InputSchema, Dict[str, Any], None]) -> Optional[str]:
         """Add the input to the history as a new turn and return that turn's id, or None when there is no input."""
         if counts_as_no_input(user_input):
@@ -828,12 +834,13 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         run_agent._trim_context()
         try:
             run_agent._prepare_messages()
-            response = run_agent.client.chat.completions.create(
-                messages=run_agent.messages,
-                model=run_agent.model,
-                response_model=run_agent.output_schema,
-                **run_agent._get_completion_kwargs(),
-            )
+            with run_agent._notes_on_errors():
+                response = run_agent.client.chat.completions.create(
+                    messages=run_agent.messages,
+                    model=run_agent.model,
+                    response_model=run_agent.output_schema,
+                    **run_agent._get_completion_kwargs(),
+                )
         except Exception:
             run_agent._discard_turn(added_turn_id)
             raise
@@ -869,28 +876,29 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         try:
             run_agent._prepare_messages()
 
-            response_stream = run_agent.client.chat.completions.create_partial(
-                model=run_agent.model,
-                messages=run_agent.messages,
-                response_model=run_agent.output_schema,
-                **run_agent._get_completion_kwargs(),
-                stream=True,
-            )
-
-            last_response = None
-            for partial_response in response_stream:
-                last_response = partial_response
-                yield partial_response
-
-            if last_response:
-                # Keep non-idempotent values such as Json[T] valid for revalidation,
-                # and omit computed fields that are outputs rather than inputs.
-                # Serialization aliases need not be valid input keys.
-                full_response_content = run_agent.output_schema.model_validate(
-                    last_response.model_dump(round_trip=True, by_alias=False), by_name=True
+            with run_agent._notes_on_errors():
+                response_stream = run_agent.client.chat.completions.create_partial(
+                    model=run_agent.model,
+                    messages=run_agent.messages,
+                    response_model=run_agent.output_schema,
+                    **run_agent._get_completion_kwargs(),
+                    stream=True,
                 )
-                run_agent.history.add_message(run_agent.assistant_role, full_response_content)
-                completed = True
+
+                last_response = None
+                for partial_response in response_stream:
+                    last_response = partial_response
+                    yield partial_response
+
+                if last_response:
+                    # Keep non-idempotent values such as Json[T] valid for revalidation,
+                    # and omit computed fields that are outputs rather than inputs.
+                    # Serialization aliases need not be valid input keys.
+                    full_response_content = run_agent.output_schema.model_validate(
+                        last_response.model_dump(round_trip=True, by_alias=False), by_name=True
+                    )
+                    run_agent.history.add_message(run_agent.assistant_role, full_response_content)
+                    completed = True
         finally:
             if not completed:
                 run_agent._discard_turn(added_turn_id)
@@ -925,12 +933,13 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         try:
             run_agent._prepare_messages()
 
-            response = await run_agent.client.chat.completions.create(
-                model=run_agent.model,
-                messages=run_agent.messages,
-                response_model=run_agent.output_schema,
-                **run_agent._get_completion_kwargs(),
-            )
+            with run_agent._notes_on_errors():
+                response = await run_agent.client.chat.completions.create(
+                    model=run_agent.model,
+                    messages=run_agent.messages,
+                    response_model=run_agent.output_schema,
+                    **run_agent._get_completion_kwargs(),
+                )
         except Exception:
             run_agent._discard_turn(added_turn_id)
             raise
@@ -963,26 +972,27 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         try:
             run_agent._prepare_messages()
 
-            response_stream = run_agent.client.chat.completions.create_partial(
-                model=run_agent.model,
-                messages=run_agent.messages,
-                response_model=run_agent.output_schema,
-                **run_agent._get_completion_kwargs(),
-                stream=True,
-            )
-
-            last_response = None
-            async for partial_response in response_stream:
-                last_response = partial_response
-                yield partial_response
-
-            if last_response:
-                # See run_stream(): preserve validation input types and field names.
-                full_response_content = run_agent.output_schema.model_validate(
-                    last_response.model_dump(round_trip=True, by_alias=False), by_name=True
+            with run_agent._notes_on_errors():
+                response_stream = run_agent.client.chat.completions.create_partial(
+                    model=run_agent.model,
+                    messages=run_agent.messages,
+                    response_model=run_agent.output_schema,
+                    **run_agent._get_completion_kwargs(),
+                    stream=True,
                 )
-                run_agent.history.add_message(run_agent.assistant_role, full_response_content)
-                completed = True
+
+                last_response = None
+                async for partial_response in response_stream:
+                    last_response = partial_response
+                    yield partial_response
+
+                if last_response:
+                    # See run_stream(): preserve validation input types and field names.
+                    full_response_content = run_agent.output_schema.model_validate(
+                        last_response.model_dump(round_trip=True, by_alias=False), by_name=True
+                    )
+                    run_agent.history.add_message(run_agent.assistant_role, full_response_content)
+                    completed = True
         finally:
             if not completed:
                 run_agent._discard_turn(added_turn_id)
