@@ -37,7 +37,6 @@ from .span_attributes import (
 )
 from .span_payloads import _record_failure, _record_payload, _set_output_safely, _set_run_input_safely
 
-
 logger = logging.getLogger("atomic_agents.observability.tracing")
 
 

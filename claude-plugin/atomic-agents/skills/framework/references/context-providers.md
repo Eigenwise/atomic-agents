@@ -13,7 +13,7 @@
 
 A context provider injects a named, titled block into the agent's system prompt at each `run()`. The base prompt stays static; the context is what changes.
 
-Every `SystemPromptGenerator` section is followed by registered providers, rendered as:
+Registered providers come once, at the end of the system prompt, under `# EXTRA INFORMATION AND CONTEXT`, each rendered as:
 
 ```
 ## <provider title>
@@ -184,7 +184,7 @@ await agent.run_async(input_data)
 ## Common mistakes
 
 - Slow I/O in `get_info()` — runs on every `agent.run()`.
-- Returning a non-string from `get_info()` — raises at prompt time.
+- Returning a non-string from `get_info()` — it raises at prompt time, except `None`, which is left out without a word.
 - Forgetting to register the provider after creating it — context silently missing.
 - Duplicate titles across providers — they collide in the rendered prompt; use distinct titles.
 - Storing secrets in the context — they end up in every LLM request. Inject only what the model needs to reason about.

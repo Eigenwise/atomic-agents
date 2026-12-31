@@ -6,7 +6,6 @@ from pydantic import Field
 
 from atomic_agents import BaseIOSchema, BaseTool, BaseToolConfig
 
-
 BASE_URL = "https://fiasignals.com"
 
 

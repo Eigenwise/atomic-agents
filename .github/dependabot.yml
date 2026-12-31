@@ -1,0 +1,24 @@
+version: 2
+
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    # Without this it also widens the version ranges in pyproject.toml, which are a promise to our users.
+    versioning-strategy: lockfile-only
+    schedule:
+      interval: "monthly"
+    groups:
+      uv-monthly:
+        applies-to: version-updates
+        patterns: ["*"]
+      uv-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      actions-monthly:
+        patterns: ["*"]

@@ -67,7 +67,7 @@ Each agent gets its own `ChatHistory` (or none at all). Sharing `ChatHistory` ac
 
 ## Router
 
-One agent classifies, others handle. Model the classification as a discriminated output:
+One agent classifies, others handle. For a pick from fixed answers with probabilities there's `AtomicDecision`, see the [decisions guide](https://eigenwise.github.io/atomic-agents/guides/decisions.html). With an agent, model the classification as a discriminated output:
 
 ```python
 from typing import Literal, Union
@@ -124,11 +124,18 @@ class ActionCandidates(BaseIOSchema):
     """Matched action IDs."""
     ids: list[str] = Field(..., description="Ordered by relevance.")
 
+class Argument(BaseIOSchema):
+    """One argument for an action."""
+    name: str = Field(..., description="The argument's name.")
+    value: str = Field(..., description="Its value, as JSON.")
+
 class ExecuteAction(BaseIOSchema):
     """Run a specific action by ID."""
     id: str = Field(..., description="Action ID from search.")
-    args: dict = Field(default_factory=dict, description="JSON-shaped args.")
+    args: list[Argument] = Field(..., description="The action's arguments, empty when it takes none.")
 ```
+
+The arguments are a list of pairs because several providers refuse or empty a free `dict`, see [A free dictionary in your schema](providers.md#a-free-dictionary-in-your-schema).
 
 The host holds the full catalog internally. The LLM only sees the two tools. Context stays lean. Full implementation (three MCP servers, 24 tools, ~92% token reduction on definitions) in `atomic-examples/progressive-disclosure/`.
 

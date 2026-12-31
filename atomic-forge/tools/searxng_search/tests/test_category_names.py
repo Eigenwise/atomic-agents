@@ -6,7 +6,6 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-
 TOOL_PATHS = [
     "atomic-forge/tools/searxng_search/tool/searxng_search.py",
     "atomic-examples/deep-research/deep_research/tools/searxng_search.py",

@@ -459,22 +459,16 @@ uv run example-mcp-server --mode=sse
 
 2. **Run the Client**:
 
-Using the main launcher with transport selection:
+Pick the transport with `--client`:
 ```bash
 cd example-client
-uv run python -m example_client.main --transport sse
+uv run python -m example_client.main --client sse
 ```
 
-Directly calling the SSE client:
+The STDIO client starts the server itself, so it needs no server of its own:
 ```bash
 cd example-client
-uv run python -m example_client.main_sse
-```
-
-Directly calling the STDIO client:
-```bash
-cd example-client
-uv run python -m example_client.main_stdio
+uv run python -m example_client.main --client stdio
 ```
 
 3. **Example Queries**:
@@ -510,7 +504,7 @@ except RuntimeError as error:
    - Implement proper error handling
 
 2. **Production**:
-   - Use SSE transport for production deployments
+   - Use HTTP Stream (Streamable HTTP) for production deployments, SSE only for servers and clients that still need it
    - Configure appropriate CORS settings
    - Implement authentication if needed
 

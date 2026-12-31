@@ -184,7 +184,7 @@ Quick smoke test that the provider renders:
 uv run python -c "from <project>.context_providers import UserCtx; c = UserCtx(); c.name='Alice'; c.role='admin'; print(c.get_info())"
 ```
 
-Then confirm the rendered system prompt includes the provider's section by inspecting `agent.system_prompt_generator.generate_prompt(...)` or by running the agent and checking the first request's payload via the `completion:kwargs` hook (see `../framework/references/hooks.md`).
+Then confirm the rendered system prompt includes the provider's section by inspecting `agent.system_prompt_generator.generate_prompt()` or by running the agent and checking the first request's payload via the `completion:kwargs` hook (see `../framework/references/hooks.md`).
 
 ## Phase 6 — Hand off
 
@@ -199,7 +199,7 @@ Tell the user:
 ## Anti-patterns
 
 - Slow I/O inside `get_info()` — runs on every `agent.run()`. Cache it or refresh externally.
-- Returning a non-string from `get_info()` — raises at prompt time.
+- Returning a non-string from `get_info()` — it raises at prompt time, except `None`, which is left out without a word.
 - Forgetting `register_context_provider(...)` — the provider never reaches the prompt.
 - Duplicate titles across providers on the same agent — sections collide. Use unique titles.
 - Storing secrets in the provider — they end up in every LLM request. Inject only what the model needs to reason about.

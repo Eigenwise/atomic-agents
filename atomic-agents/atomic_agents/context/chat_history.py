@@ -13,7 +13,6 @@ from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base.multimodal import VideoURL
 from atomic_agents.context.base_chat_history import BaseChatHistory
 
-
 MULTIMODAL_TYPES = (Image, Audio, PDF, VideoURL)
 
 

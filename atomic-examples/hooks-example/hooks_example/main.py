@@ -15,11 +15,14 @@ import openai
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, field_validator
 
 from atomic_agents import AtomicAgent, AgentConfig
 from atomic_agents.context import ChatHistory, SystemPromptGenerator
 from atomic_agents.base.base_io_schema import BaseIOSchema
+from dotenv import load_dotenv
+
+load_dotenv()
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -59,12 +62,20 @@ class DetailedResponse(BaseIOSchema):
     confidence_level: str = Field(..., description="Must be 'low', 'medium', or 'high'")
     requires_followup: bool = Field(default=False, description="Whether follow-up is needed")
 
+    # Not a Literal: the API enforces those itself, and the demo would never see an error.
+    @field_validator("confidence_level")
+    @classmethod
+    def check_confidence_level(cls, confidence_level: str) -> str:
+        if confidence_level not in ("low", "medium", "high"):
+            raise ValueError("confidence_level must be 'low', 'medium', or 'high'")
+        return confidence_level
+
 
 def setup_api_key() -> str:
     api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
         console.print("[bold red]Error: OPENAI_API_KEY environment variable not set.[/bold red]")
-        console.print("Please set it with: export OPENAI_API_KEY='your-api-key-here'")
+        console.print("Please put OPENAI_API_KEY=your-api-key-here in a .env file.")
         exit(1)
     return api_key
 
@@ -93,6 +104,8 @@ def display_metrics():
 def on_parse_error(error):
     metrics["parse_errors"] += 1
     metrics["failed_requests"] += 1
+    # The answer did arrive, so on_completion_response already counted it as a success.
+    metrics["successful_requests"] -= 1
     logger.error(f"🚨 Parse error occurred: {type(error).__name__}: {error}")
 
     if isinstance(error, ValidationError):
@@ -278,8 +291,7 @@ def demonstrate_interactive_mode():
 def main():
     console.print(Panel.fit("🎯 AtomicAgent Hook System Comprehensive Demo", style="bold green"))
 
-    console.print(
-        """
+    console.print("""
 [bold cyan]This demonstration showcases:[/bold cyan]
 • 🔍 Comprehensive monitoring with hooks
 • 🛡️ Robust error handling and validation
@@ -288,8 +300,7 @@ def main():
 
 [bold yellow]The hook system provides zero-overhead monitoring when hooks aren't registered,
 and powerful insights when they are enabled.[/bold yellow]
-    """
-    )
+    """)
 
     try:
         demonstrate_basic_hooks()
@@ -308,8 +319,7 @@ and powerful insights when they are enabled.[/bold yellow]
         console.print(Panel("📊 Final Performance Summary", style="bold green"))
         display_metrics()
 
-        console.print(
-            """
+        console.print("""
 [bold green]✅ Hook system demonstration complete![/bold green]
 
 [bold cyan]Key takeaways:[/bold cyan]
@@ -323,8 +333,7 @@ and powerful insights when they are enabled.[/bold yellow]
 • Add monitoring service integration
 • Explore advanced error recovery patterns
 • Build custom metrics dashboards
-        """
-        )
+        """)
 
 
 if __name__ == "__main__":

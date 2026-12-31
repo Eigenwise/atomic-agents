@@ -11,7 +11,6 @@ import pytest
 
 from atomic_agents import AgentConfig, AtomicAgent, BasicChatInputSchema, BasicChatOutputSchema
 
-
 type ChatAgent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema]
 
 QUESTION = BasicChatInputSchema(chat_message="hey")

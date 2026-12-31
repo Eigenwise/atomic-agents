@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 from bs4 import BeautifulSoup
 
-
 REPOSITORY = Path(__file__).resolve().parents[4]
 IMPLEMENTATIONS = [
     "atomic-forge/tools/webpage_scraper/tool/webpage_scraper.py",

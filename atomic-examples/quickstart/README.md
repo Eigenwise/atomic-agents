@@ -24,7 +24,15 @@ To run these examples:
    uv sync
    ```
 
-4. Run the examples using uv:
+4. Create a `.env` file in the `quickstart` directory with your key:
+
+   ```env
+   OPENAI_API_KEY=your_openai_api_key
+   ```
+
+   Example 4 reads the key of the provider you pick from the same file, such as `ANTHROPIC_API_KEY` or `GROQ_API_KEY`.
+
+5. Run the examples using uv:
 
    ```bash
    uv run python quickstart/1_0_basic_chatbot.py

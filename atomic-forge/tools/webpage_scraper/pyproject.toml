@@ -21,7 +21,7 @@ dependencies = [
     "markdownify>=0.11.0,<1.0.0",
     "readability-lxml>=0.8.1,<1.0.0",
     "requests>=2.31.0,<3.0.0",
-    "lxml>=5.1.0,<6.0.0",
+    "lxml>=5.1.0,<7.0.0",
     "lxml-html-clean>=0.3.1,<1.0.0",
 ]
 
@@ -29,7 +29,7 @@ dependencies = [
 dev = [
     "coverage>=7.6.1,<8.0.0",
     "pytest-cov>=5.0.0,<6.0.0",
-    "pytest>=8.3.3,<9.0.0",
+    "pytest>=8.3.3,<10.0.0",
 ]
 
 [tool.uv.sources]

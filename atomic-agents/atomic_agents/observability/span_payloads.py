@@ -27,7 +27,6 @@ from .span_attributes import (
     ATTR_ERROR_TYPE,
 )
 
-
 logger = logging.getLogger("atomic_agents.observability.tracing")
 
 

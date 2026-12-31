@@ -23,16 +23,18 @@ Diagnostic workflow for the "it's broken" moment. Most atomic-agents failures ar
 | `ImportError`/`ModuleNotFoundError` on `atomic_agents.lib.*`, `atomic_agents.agents.base_agent`, or `BaseAgent` | v1 import paths, removed in v2 | Import from the top level: `from atomic_agents import AtomicAgent, AgentConfig, BaseIOSchema, BaseTool`; context pieces from `atomic_agents.context` |
 | `ValueError: <Name> must have a non-empty docstring to serve as its description` at import time | `BaseIOSchema` subclass without a docstring | Add a docstring describing the schema — it flows into the LLM prompt, so write it for the model |
 | `ValidationError` when constructing `AgentConfig`, complaining about `client` | Raw provider SDK client passed; `AgentConfig.client` requires an Instructor-wrapped client | Wrap it: `instructor.from_openai(...)`, `instructor.from_anthropic(...)`, `instructor.from_genai(...)` |
-| `TypeError` about missing type parameters, or output typed as `BasicChatOutputSchema` when a custom schema was expected | `AtomicAgent` instantiated without generics | Write `AtomicAgent[InputSchema, OutputSchema](config=...)` — the type parameters carry runtime information (they drive Instructor's `response_model`) |
+| Output typed as `BasicChatOutputSchema` when a custom schema was expected (there's no error) | `AtomicAgent` instantiated without generics | Write `AtomicAgent[InputSchema, OutputSchema](config=...)` — the type parameters carry runtime information (they drive Instructor's `response_model`) |
 
 ### Provider errors at run time
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| OpenAI 400: function tools conflict with the default or requested `reasoning_effort` in Chat Completions | Since GPT-5.4, Chat Completions takes tools only with reasoning off | `model_api_parameters={"reasoning_effort": "none"}` on `AgentConfig`; to keep reasoning, `mode=Mode.RESPONSES_TOOLS` on the client with `{"reasoning": {"effort": "low"}}` |
+| OpenAI 400: function tools conflict with the default or requested `reasoning_effort` in Chat Completions | Without `mode=` the client asks with a tool call, and the model takes that only with reasoning off, or not at all | Create the client with `mode=Mode.JSON_SCHEMA` |
+| Anthropic 400: `tool_choice` type `tool` and `any` are not supported for this model | Claude Opus and Sonnet 5.6 refuse a forced tool call | Create the client with `mode=Mode.JSON_SCHEMA` |
 | Anthropic error mentioning `max_tokens` is required | Anthropic requires it per request | `model_api_parameters={"max_tokens": 4096}` on `AgentConfig` |
-| Gemini error about invalid role / role ordering | Gemini names the assistant role `model` | `assistant_role="model"` on `AgentConfig`; use `instructor.from_genai(...)` with `mode=Mode.GENAI_TOOLS` and match `AgentConfig.mode` |
-| Empty output, `None` fields, or JSON-parse noise on Groq / Ollama / MiniMax | Provider needs JSON mode; factory and config modes disagree | Create the client with `Mode.JSON` and set `mode=Mode.JSON` on `AgentConfig` — the two must always match |
+| Gemini error about invalid role / role ordering | Gemini names the assistant role `model` | `assistant_role="model"` on `AgentConfig`; use `instructor.from_genai(...)` with `mode=Mode.JSON` |
+| Empty output, `None` fields, or JSON-parse noise on Groq / Ollama / MiniMax | The model doesn't take tool calls well | Create the client with the mode the provider matrix gives and leave `AgentConfig.mode` out, it follows the client |
+| Another refusal about a mode, a parameter or a field in the schema | The model doesn't take it | Look the message up under [When a model refuses](../framework/references/providers.md#when-a-model-refuses) |
 | Works on OpenAI, breaks on another provider with no code change | Provider quirks live in `AgentConfig`, not the agent | Check the per-provider matrix in [framework/references/providers.md](../framework/references/providers.md) |
 
 ### Wrong or degraded behavior (no exception)
@@ -40,7 +42,8 @@ Diagnostic workflow for the "it's broken" moment. Most atomic-agents failures ar
 | Symptom | Cause | Fix |
 |---|---|---|
 | `InstructorRetryException` from `run()` with a `ValidationError` as its `__cause__` (`except ValidationError` misses it) | Model can't satisfy the output schema | Improve field `description=`s and the schema docstring first; loosen over-tight constraints; only then consider a stronger model. Inspect attempts via the `parse:error` hook |
-| Agent "forgets" earlier turns | Fresh `ChatHistory` created per call, or none passed | Create one `ChatHistory` and reuse it across `run()` calls |
+| Agent "forgets" earlier turns | A new agent or `ChatHistory` per call, or `reset_history()` between turns | Keep one agent (or one `ChatHistory`) per conversation |
+| Agent answers with another user's details | One agent serves several conversations; it keeps every turn, with or without `history=` | One agent per conversation, or `reset_history()` before calls that must stand alone |
 | Context/cost grows without bound in long sessions | Unbounded history | Set `max_context_tokens` on `AgentConfig` — oldest turns are trimmed automatically |
 | Every `run()` is slow before the LLM call even starts | Blocking I/O in a context provider's `get_info()` | `get_info()` runs on every `run()`; move fetching out, cache, or make the provider hold precomputed state |
 | `history.load(...)` "doesn't work" | Called as a classmethod | `load` is an instance method that mutates in place: `history = ChatHistory(); history.load(saved)`. `dump()` returns a JSON string |

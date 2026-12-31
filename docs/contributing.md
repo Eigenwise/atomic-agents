@@ -45,6 +45,7 @@ GitHub runs the same checks on your pull request. `uv run pre-commit install` le
 - Adding something? Add tests for what it does and for what can go wrong, and cover all of the new code. `uv run pytest --cov=atomic_agents atomic-agents` lists the lines no test reaches.
 - Give public functions type hints and a docstring in [Google's style](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings).
 - Change the docs along with the code. `cd docs && uv run sphinx-build -b html . _build/html` builds this site on your computer.
+- The skills of the Claude Code plugin repeat some facts from the docs and the code. `uv run python scripts/sync_shared_facts.py` copies them over. A test fails when you forget it.
 - Say in the pull request what changes and why, and link the issue it's about.
 
 ## What gets reviewed

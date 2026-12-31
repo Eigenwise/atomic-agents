@@ -9,7 +9,6 @@ from mcp import types
 from atomic_agents.connectors.mcp.mcp_definition_service import MCPDefinitionService
 from atomic_agents.connectors.mcp.mcp_factory import fetch_mcp_resources_async
 
-
 ENCODED_URIS = [
     "resource://bucket/key%2Fvalue",
     "resource://bucket/a%23b",

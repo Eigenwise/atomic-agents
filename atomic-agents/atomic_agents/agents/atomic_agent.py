@@ -576,16 +576,14 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         from textwrap import dedent
 
         schema = self.output_schema.model_json_schema()
-        return dedent(
-            f"""
+        return dedent(f"""
         As a genius expert, your task is to understand the content and provide
         the parsed objects in json that match the following json_schema:
 
         {json.dumps(schema, indent=2, ensure_ascii=False)}
 
         Make sure to return an instance of the JSON, not the schema itself
-        """
-        ).strip()
+        """).strip()
 
     def _serialize_history_for_token_count(self) -> List[Dict[str, Any]]:
         """

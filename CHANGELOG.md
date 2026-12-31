@@ -31,6 +31,7 @@ New:
 
 - A tool, resource, prompt, agent or decision has its `input_schema` and `output_schema` on the class too, so
   `AtomicAgent[Question, SearchTool.input_schema]` works without making the tool first. (#595)
+- Tested on Python 3.14, on Linux and Windows. (#599)
 - `agent.run(..., history=ChatHistory())`, in all four run methods: a run with a history of its own, which leaves the agent's
   as it was. With one each, many runs can go at the same time on one agent. (#597)
 
@@ -64,6 +65,8 @@ Examples and docs:
   Claude examples ask with `Mode.JSON_SCHEMA`, which the newest models want. (#591)
 - The error guide shows how to catch the errors that really come: one `InstructorRetryException`, with the cause inside it. (#592)
 - The streaming examples print each answer once, and no page or example names a model its provider has stopped. (#593)
+- Every example reads its key from a `.env` file in its own folder, so it runs with the command in its README. (#598)
+- The texts for AI assistants (`llms.txt` and its siblings) come out of the docs by themselves, with every page in them. (#601)
 - The calculators in the orchestration and Phoenix examples no longer run the model's text as Python. (#581)
 
 ## 2.17.0 (2026-12-22)

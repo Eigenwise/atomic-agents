@@ -5,7 +5,6 @@ from mcp import ClientSession, types
 
 from atomic_agents.connectors.mcp import MCPDefinitionService
 
-
 CATALOGS = [
     (
         "list_tools",

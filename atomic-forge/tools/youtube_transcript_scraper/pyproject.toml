@@ -13,7 +13,7 @@ readme = "README.md"
 authors = [
     { name = "Kenny Vaneetvelde", email = "kenny.vaneetvelde@gmail.com" }
 ]
-requires-python = ">=3.12,<3.14"
+requires-python = ">=3.12"
 dependencies = [
     "atomic-agents",
     "pydantic>=2.10.3,<3.0.0",
@@ -24,7 +24,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "coverage>=7.6.1,<8.0.0",
-    "pytest>=8.3.3,<9.0.0",
+    "pytest>=8.3.3,<10.0.0",
     "pytest-cov>=5.0.0,<6.0.0",
     "python-dotenv>=1.0.0,<2.0.0",
     "rich>=13.7.0,<14.0.0",

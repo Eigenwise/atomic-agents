@@ -15,7 +15,6 @@ from youtube_transcript_api import (
 )
 from atomic_agents import BaseIOSchema, BaseTool, BaseToolConfig
 
-
 VIDEO_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{11}")
 SHARE_LINK_HOST = "youtu.be"
 YOUTUBE_HOSTS = frozenset({"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"})
@@ -133,7 +132,7 @@ class YouTubeTranscriptTool(BaseTool[YouTubeTranscriptToolInputSchema, YouTubeTr
 
         transcripts = fetched_transcript.to_raw_data()
         transcript_text = " ".join([transcript["text"] for transcript in transcripts])
-        total_duration = sum([transcript["duration"] for transcript in transcripts])
+        total_duration = max((transcript["start"] + transcript["duration"] for transcript in transcripts), default=0.0)
 
         metadata = self.fetch_video_metadata(video_id)
 

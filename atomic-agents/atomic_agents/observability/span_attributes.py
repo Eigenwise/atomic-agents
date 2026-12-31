@@ -16,7 +16,6 @@ from atomic_agents.context.base_chat_history import BaseChatHistory
 
 from . import installation
 
-
 logger = logging.getLogger("atomic_agents.observability.tracing")
 
 
