@@ -88,7 +88,7 @@ Work through the categories below in order. Raise an issue only at ≥75% confid
 
 ### 8. Hooks
 
-- Error paths use `register_hook("parse:error", ...)` / `register_hook("completion:error", ...)` / `register_hook("completion:last_attempt", ...)` instead of blanket `try/except` around `run()`.
+- A failed `run()` is caught as `InstructorRetryException`, with the provider's error as `__cause__`. `except openai.RateLimitError` (or another provider or validation error) around `run()` never matches. Hooks only watch: they can't retry a call or keep its error from the caller. Streams can also raise unwrapped errors.
 - Hook handlers don't raise — they log/meter and return.
 - `agent.hooks_enabled` is treated as a property, not a method (no parentheses).
 

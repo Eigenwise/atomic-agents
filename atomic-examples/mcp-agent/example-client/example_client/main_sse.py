@@ -26,11 +26,10 @@ class MCPConfig:
 
     mcp_server_url: str = "http://localhost:6969"
 
-    # NOTE: In contrast to other examples, we use gpt-5.1 and not gpt-5-mini here.
-    # In my tests, gpt-5-mini was not smart enough to deal with multiple tools like that
-    # and at the moment MCP does not yet allow for adding sufficient metadata to
-    # clarify tools even more and introduce more constraints.
-    openai_model: str = "gpt-5.1"
+    # NOTE: A stronger model than in most other examples. A small one is not good enough
+    # at choosing among several tools like this, and MCP does not yet allow for adding
+    # enough metadata to clarify the tools and constrain them more.
+    openai_model: str = "gpt-6.2-sol"
     openai_api_key: str = os.getenv("OPENAI_API_KEY")
     reasoning_effort: str = "low"
 

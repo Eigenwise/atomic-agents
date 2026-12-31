@@ -32,9 +32,9 @@ system_prompt_generator = SystemPromptGenerator(
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
-        model="o3-mini",
+        model="gpt-6.2-sol",
         system_prompt_generator=system_prompt_generator,
-        # It is a convention to use "developer" as the system role for reasoning models from OpenAI such as o1, o3-mini.
+        # It is a convention to use "developer" as the system role for reasoning models from OpenAI such as gpt-6.2-sol.
         # Also these models are often used without a system prompt, which you can do by setting system_role=None
         system_role="developer",
     )

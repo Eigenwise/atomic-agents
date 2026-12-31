@@ -60,7 +60,7 @@ def setup_client(provider):
             google.genai.Client(api_key=api_key),
             mode=instructor.Mode.GENAI_TOOLS,
         )
-        model = "gemini-2.5-flash"
+        model = "gemini-3.5-flash-lite"
         model_api_parameters = {}
         assistant_role = "model"
     elif provider == "6" or provider == "openrouter":
@@ -87,7 +87,7 @@ def setup_client(provider):
 
         api_key = os.getenv("EDENAI_API_KEY")
         client = instructor.from_openai(EdenAIClient(base_url="https://api.edenai.run/v3", api_key=api_key))
-        model = "openai/gpt-4o-mini"
+        model = "openai/gpt-6-luna"
         model_api_parameters = {"max_tokens": 2048}
         assistant_role = "assistant"
     else:

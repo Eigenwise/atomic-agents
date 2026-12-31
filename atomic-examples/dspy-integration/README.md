@@ -419,7 +419,7 @@ Atomic Agents uses Instructor under the hood for structured output:
 │ Step 2: LLM Generation                                                      │
 │                                                                             │
 │ The LLM generates output attempting to match the schema. Modern LLMs       │
-│ (like GPT-4) support function calling which helps with this.               │
+│ support function calling, which helps with this.                          │
 └─────────────────────────────────────────────────────────────────────────────┘
                                     │
                                     ▼
@@ -728,7 +728,7 @@ class MovieGenreSignature(dspy.Signature):
 Instructor retries automatically, but if you consistently get errors:
 - Check your schema constraints aren't too restrictive
 - Ensure the LLM model supports structured output well
-- Consider using a more capable model (GPT-4 > GPT-3.5)
+- Consider using a more capable model (`gpt-6.2-sol` over `gpt-6-luna`)
 
 **4. "Optimization not improving accuracy"**
 
