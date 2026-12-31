@@ -206,24 +206,31 @@ async def test_unfinished_async_stream_discards_its_user_turn(close_early):
 
 
 @pytest.mark.asyncio
-async def test_cancelled_async_stream_discards_its_user_turn():
+@pytest.mark.parametrize("method", ["run_async", "run_async_stream"])
+async def test_cancelled_async_run_discards_its_user_turn(method):
     history = _completed_history()
     turn_before = history.get_current_turn_id()
-    waiting_for_next_part = asyncio.Event()
+    waiting_for_response = asyncio.Event()
+
+    async def wait_for_cancellation(**kwargs):
+        waiting_for_response.set()
+        await asyncio.Event().wait()
 
     async def create_partial(**kwargs):
         yield BasicChatOutputSchema(chat_message="partial")
-        waiting_for_next_part.set()
-        await asyncio.Event().wait()
+        await wait_for_cancellation()
 
-    agent = _agent(_async_client(create_partial=create_partial), history)
+    agent = _agent(_async_client(create=wait_for_cancellation, create_partial=create_partial), history)
 
     async def consume():
-        return [part async for part in agent.run_async_stream(BasicChatInputSchema(chat_message="new question"))]
+        user_input = BasicChatInputSchema(chat_message="new question")
+        if method == "run_async":
+            return await agent.run_async(user_input)
+        return [part async for part in agent.run_async_stream(user_input)]
 
     task = asyncio.create_task(consume())
     try:
-        await asyncio.wait_for(waiting_for_next_part.wait(), timeout=2)
+        await asyncio.wait_for(waiting_for_response.wait(), timeout=2)
     finally:
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -236,3 +243,17 @@ def test_empty_stream_does_not_mask_an_already_evicted_turn():
     history = ChatHistory(max_messages=0)
     agent = _agent(_sync_client(create_partial=lambda **kwargs: iter(())), history)
     assert list(agent.run_stream(BasicChatInputSchema(chat_message="new question"))) == []
+
+
+def test_interrupted_run_discards_its_user_turn():
+    history = _completed_history()
+    turn_before = history.get_current_turn_id()
+
+    def interrupt(**kwargs):
+        raise KeyboardInterrupt
+
+    agent = _agent(_sync_client(create=interrupt), history)
+    with pytest.raises(KeyboardInterrupt):
+        agent.run(BasicChatInputSchema(chat_message="new question"))
+
+    assert history.get_current_turn_id() == turn_before

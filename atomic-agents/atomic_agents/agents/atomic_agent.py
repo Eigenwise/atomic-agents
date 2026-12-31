@@ -823,7 +823,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                 response_model=run_agent.output_schema,
                 **run_agent._get_completion_kwargs(),
             )
-        except Exception:
+        except BaseException:  # Cancelling and Ctrl+C aren't an Exception.
             run_agent._discard_turn(added_turn_id)
             raise
         run_agent.history.add_message(run_agent.assistant_role, response)
@@ -920,7 +920,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                 response_model=run_agent.output_schema,
                 **run_agent._get_completion_kwargs(),
             )
-        except Exception:
+        except BaseException:  # Cancelling and Ctrl+C aren't an Exception.
             run_agent._discard_turn(added_turn_id)
             raise
 
