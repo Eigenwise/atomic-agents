@@ -197,15 +197,33 @@ class BasicChatOutputSchema(BaseIOSchema):
 
 ### Key Methods
 
-- `run(user_input: Optional[BaseIOSchema] = None) -> BaseIOSchema`: Process user input and get response
-- `run_stream(user_input: Optional[BaseIOSchema] = None)`: Stream partial responses
-- `run_async(user_input: Optional[BaseIOSchema] = None) -> BaseIOSchema`: Process user input and get response, with an async client
-- `run_async_stream(user_input: Optional[BaseIOSchema] = None)`: Stream partial responses, with an async client
+- `run(user_input: BaseIOSchema | dict | None = None) -> BaseIOSchema`: Process user input and get response
+- `run_stream(user_input: BaseIOSchema | dict | None = None)`: Stream partial responses
+- `run_async(user_input: BaseIOSchema | dict | None = None) -> BaseIOSchema`: Process user input and get response, with an async client
+- `run_async_stream(user_input: BaseIOSchema | dict | None = None)`: Stream partial responses, with an async client
 - `reset_history()`: Reset history to initial state
 - `get_context_provider(provider_name: str)`: Get a registered context provider
 - `register_context_provider(provider_name: str, provider: BaseDynamicContextProvider)`: Register a new context provider
 - `unregister_context_provider(provider_name: str)`: Remove a context provider
 - `get_context_token_count() -> TokenCountResult`: Get the complete context token count with an additive breakdown
+
+### What You Can Pass
+
+All four run methods, and those of `AtomicDecision`, take the input schema or a dict with its fields:
+
+```python
+agent.run(BasicChatInputSchema(chat_message="Where is my parcel?"))
+agent.run({"chat_message": "Where is my parcel?"})
+```
+
+The dict is checked against the schema first. When it doesn't fit you get Pydantic's `ValidationError` with a note on what to pass, and nothing is sent. A string or anything else raises a `TypeError`.
+
+Pydantic ignores a key it doesn't know, so a typo in the name of a field with a default goes unnoticed. Set `model_config = ConfigDict(extra="forbid")` on your schema to get an error instead.
+
+Two things still run and give a `FutureWarning`. In 3.0 they become errors:
+
+- An instance of another schema than the declared one.
+- Something empty that isn't a schema, like `""` or `{}`. An agent runs without new input then, so leave the input out instead.
 
 ### Context Providers
 

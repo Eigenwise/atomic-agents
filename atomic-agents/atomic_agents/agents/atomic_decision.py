@@ -6,6 +6,8 @@ from typing import Any, cast
 from instructor.decisions.client import AsyncDecisionsClient, DecisionsClient
 from pydantic import BaseModel, ConfigDict, Field
 
+from atomic_agents.agents._wrong_client import WrongClientError
+from atomic_agents.base._checked_input import checked_input
 from atomic_agents.base._schema_types import resolve_schema_types
 from atomic_agents.base.base_io_schema import BaseIOSchema
 
@@ -92,21 +94,21 @@ class AtomicDecision[InputSchema: BaseIOSchema, DecisionSchema: BaseIOSchema]:
         # The type arguments are only known at runtime, which a type checker cannot follow.
         return cast("type[DecisionSchema]", self._schema_types()[1])
 
-    def run(self, user_input: InputSchema) -> DecisionSchema:
+    def run(self, user_input: InputSchema | dict[str, Any]) -> DecisionSchema:
         """Decide on the input and return the filled-in decision schema."""
         output, _ = self._decide(user_input)
         return output
 
-    def run_with_probabilities(self, user_input: InputSchema) -> DecisionResult[DecisionSchema]:
+    def run_with_probabilities(self, user_input: InputSchema | dict[str, Any]) -> DecisionResult[DecisionSchema]:
         """Decide on the input and also return the probabilities behind each field."""
         return _read_result(*self._decide(user_input))
 
-    async def run_async(self, user_input: InputSchema) -> DecisionSchema:
+    async def run_async(self, user_input: InputSchema | dict[str, Any]) -> DecisionSchema:
         """The async version of `run`."""
         output, _ = await self._decide_async(user_input)
         return output
 
-    async def run_with_probabilities_async(self, user_input: InputSchema) -> DecisionResult[DecisionSchema]:
+    async def run_with_probabilities_async(self, user_input: InputSchema | dict[str, Any]) -> DecisionResult[DecisionSchema]:
         """The async version of `run_with_probabilities`."""
         return _read_result(*await self._decide_async(user_input))
 
@@ -116,21 +118,18 @@ class AtomicDecision[InputSchema: BaseIOSchema, DecisionSchema: BaseIOSchema]:
             raise TypeError("Name both schemas: AtomicDecision[InputSchema, DecisionSchema](config)")
         return schema_types
 
-    def _decide(self, user_input: InputSchema) -> tuple[DecisionSchema, dict[str, Any]]:
-        assert isinstance(
-            self._client, DecisionsClient
-        ), "This decision has an async client. Use run_async or run_with_probabilities_async instead."
-        return self._client.create_with_completion(
-            response_model=self.output_schema, context=user_input.model_dump(mode="json")
-        )
+    def _context(self, user_input: InputSchema | dict[str, Any]) -> dict[str, Any]:
+        return checked_input(user_input, self.input_schema, tolerated=BaseModel).model_dump(mode="json")
 
-    async def _decide_async(self, user_input: InputSchema) -> tuple[DecisionSchema, dict[str, Any]]:
-        assert isinstance(
-            self._client, AsyncDecisionsClient
-        ), "This decision has a sync client. Use run or run_with_probabilities instead."
-        return await self._client.create_with_completion(
-            response_model=self.output_schema, context=user_input.model_dump(mode="json")
-        )
+    def _decide(self, user_input: InputSchema | dict[str, Any]) -> tuple[DecisionSchema, dict[str, Any]]:
+        if not isinstance(self._client, DecisionsClient):
+            raise WrongClientError("This decision has an async client. Use run_async or run_with_probabilities_async instead.")
+        return self._client.create_with_completion(response_model=self.output_schema, context=self._context(user_input))
+
+    async def _decide_async(self, user_input: InputSchema | dict[str, Any]) -> tuple[DecisionSchema, dict[str, Any]]:
+        if not isinstance(self._client, AsyncDecisionsClient):
+            raise WrongClientError("This decision has a sync client. Use run or run_with_probabilities instead.")
+        return await self._client.create_with_completion(response_model=self.output_schema, context=self._context(user_input))
 
 
 def _read_result[DecisionSchema: BaseIOSchema](output: DecisionSchema, raw: dict[str, Any]) -> DecisionResult[DecisionSchema]:

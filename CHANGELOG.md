@@ -15,10 +15,16 @@ Read before upgrading:
 - `pyyaml` is no longer a direct dependency. LiteLLM still pulls it in today, so if your code imports `yaml`, list `pyyaml` in your own dependencies.
 - `format_tool_message` is deprecated and will be removed in 3.0. Calling it raises a `DeprecationWarning`. Build the tool call dict yourself, with `tool_call.model_dump_json()` as its arguments.
 - The demos at the bottom of `atomic_agent.py` and `chat_history.py` are gone, so running those modules with `python -m` does nothing.
+- `run()` and its three siblings check their input before anything is sent. A dict is checked against the input schema: its
+  fields reach the model now, where the model used to get `{}`, and one that doesn't fit raises Pydantic's `ValidationError`.
+  A string or a list raises a `TypeError` that says what to pass. (#594)
+- An instance of another schema than the declared one still runs, and so does something empty like `""` or `{}`, which counts
+  as no input. Both give a `FutureWarning` and become errors in 3.0. (#594)
 - The source archive on PyPI holds only the two packages and the files needed to build them. Tests, examples, docs and Forge tools are in the Git repository.
 
 Fixes:
 
+- An agent or decision run with the wrong kind of client says which method to use, under `python -O` too. (#594)
 - When `max_context_tokens` can't fit the new input, the run still raises `ValueError`, and the history now stays as it was. Older turns used to be deleted first. (#552)
 - Streamed responses and history snapshots keep field names when they're validated again, so serialization aliases don't break them. (#570)
 - MCP: tuple schemas written the draft-07 way, with `items` as a list, generate a working model. (#527, #577)

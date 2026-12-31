@@ -4,6 +4,7 @@ from instructor.processing.multimodal import Image, Audio, PDF
 from pydantic import BaseModel, Field
 from typing import Optional, Type, Generator, AsyncGenerator, Dict, List, Callable, Union, Any
 import logging
+from atomic_agents.agents._wrong_client import WrongClientError
 from atomic_agents.context.chat_history import ChatHistory
 from atomic_agents.context.base_chat_history import BaseChatHistory
 from atomic_agents.context.system_prompt_generator import (
@@ -12,6 +13,7 @@ from atomic_agents.context.system_prompt_generator import (
     BaseSystemPromptGenerator,
 )
 from atomic_agents.base.base_io_schema import BaseIOSchema
+from atomic_agents.base._checked_input import checked_input, counts_as_no_input
 from atomic_agents.base._schema_types import resolve_schema_types
 from atomic_agents.utils.token_counter import get_token_counter, TokenCountResult
 import json
@@ -727,6 +729,23 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
 
         return result
 
+    def _require_client(self, *, is_async: bool, other_method: str) -> None:
+        """Raise when the client is of the other kind, and name the method that goes with it."""
+        if isinstance(self.client, instructor.AsyncInstructor) is is_async:
+            return
+        has, needs = ("a sync", "an async") if is_async else ("an async", "a sync")
+        raise WrongClientError(f"This agent has {has} client. Use {other_method}(), or give it {needs} client.")
+
+    def _start_turn(self, user_input: Union[InputSchema, Dict[str, Any], None]) -> Optional[str]:
+        """Add the input to the history as a new turn and return that turn's id, or None when there is no input."""
+        if counts_as_no_input(user_input):
+            return None
+        checked = checked_input(user_input, self.input_schema)
+        self.history.initialize_turn()
+        self.current_user_input = checked
+        self.history.add_message("user", checked)
+        return self.history.get_current_turn_id()
+
     def _discard_turn(self, turn_id: Optional[str]) -> None:
         """
         Removes the turn a failed run started, so the history never keeps a user message
@@ -743,26 +762,18 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         ):
             self.history.delete_turn_id(turn_id)
 
-    def run(self, user_input: Optional[InputSchema] = None) -> OutputSchema:
+    def run(self, user_input: Union[InputSchema, Dict[str, Any], None] = None) -> OutputSchema:
         """
         Runs the chat agent with the given user input synchronously.
 
         Args:
-            user_input (Optional[InputSchema]): The input from the user. If not provided, skips adding to history.
+            user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
 
         Returns:
             OutputSchema: The response from the chat agent.
         """
-        assert not isinstance(
-            self.client, instructor.AsyncInstructor
-        ), "The run method is not supported for async clients. Use run_async instead."
-
-        added_turn_id = None
-        if user_input:
-            self.history.initialize_turn()
-            self.current_user_input = user_input
-            self.history.add_message("user", user_input)
-            added_turn_id = self.history.get_current_turn_id()
+        self._require_client(is_async=False, other_method="run_async")
+        added_turn_id = self._start_turn(user_input)
 
         self._trim_context()
         try:
@@ -781,12 +792,14 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
 
         return response
 
-    def run_stream(self, user_input: Optional[InputSchema] = None) -> Generator[OutputSchema, None, OutputSchema]:
+    def run_stream(
+        self, user_input: Union[InputSchema, Dict[str, Any], None] = None
+    ) -> Generator[OutputSchema, None, OutputSchema]:
         """
         Runs the chat agent with the given user input, supporting streaming output.
 
         Args:
-            user_input (Optional[InputSchema]): The input from the user. If not provided, skips adding to history.
+            user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
 
         Yields:
             OutputSchema: Partial responses from the chat agent.
@@ -794,17 +807,9 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         Returns:
             OutputSchema: The final response from the chat agent.
         """
-        assert not isinstance(
-            self.client, instructor.AsyncInstructor
-        ), "The run_stream method is not supported for async clients. Use run_async instead."
-
+        self._require_client(is_async=False, other_method="run_async_stream")
         completed = False
-        added_turn_id = None
-        if user_input:
-            self.history.initialize_turn()
-            self.current_user_input = user_input
-            self.history.add_message("user", user_input)
-            added_turn_id = self.history.get_current_turn_id()
+        added_turn_id = self._start_turn(user_input)
 
         self._trim_context()
         try:
@@ -840,12 +845,12 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             self._prepare_messages()
             return full_response_content
 
-    async def run_async(self, user_input: Optional[InputSchema] = None) -> OutputSchema:
+    async def run_async(self, user_input: Union[InputSchema, Dict[str, Any], None] = None) -> OutputSchema:
         """
         Runs the chat agent asynchronously with the given user input.
 
         Args:
-            user_input (Optional[InputSchema]): The input from the user. If not provided, skips adding to history.
+            user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
 
         Returns:
             OutputSchema: The response from the chat agent.
@@ -854,14 +859,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             NotAsyncIterableError: If used as an async generator (in an async for loop).
                                    Use run_async_stream() method instead for streaming responses.
         """
-        assert isinstance(self.client, instructor.AsyncInstructor), "The run_async method is for async clients."
-
-        added_turn_id = None
-        if user_input:
-            self.history.initialize_turn()
-            self.current_user_input = user_input
-            self.history.add_message("user", user_input)
-            added_turn_id = self.history.get_current_turn_id()
+        self._require_client(is_async=True, other_method="run")
+        added_turn_id = self._start_turn(user_input)
 
         self._trim_context()
         try:
@@ -878,24 +877,21 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         self._prepare_messages()
         return response
 
-    async def run_async_stream(self, user_input: Optional[InputSchema] = None) -> AsyncGenerator[OutputSchema, None]:
+    async def run_async_stream(
+        self, user_input: Union[InputSchema, Dict[str, Any], None] = None
+    ) -> AsyncGenerator[OutputSchema, None]:
         """
         Runs the chat agent asynchronously with the given user input, supporting streaming output.
 
         Args:
-            user_input (Optional[InputSchema]): The input from the user. If not provided, skips adding to history.
+            user_input: The input schema, or a dict with its fields. Left out, nothing is added to the history.
 
         Yields:
             OutputSchema: Partial responses from the chat agent.
         """
-        assert isinstance(self.client, instructor.AsyncInstructor), "The run_async method is for async clients."
+        self._require_client(is_async=True, other_method="run_stream")
         completed = False
-        added_turn_id = None
-        if user_input:
-            self.history.initialize_turn()
-            self.current_user_input = user_input
-            self.history.add_message("user", user_input)
-            added_turn_id = self.history.get_current_turn_id()
+        added_turn_id = self._start_turn(user_input)
 
         self._trim_context()
         try:
