@@ -1,3 +1,4 @@
+import os
 from typing import Optional
 import warnings
 
@@ -7,6 +8,7 @@ import pydantic
 from pydantic import AliasChoices, AliasPath, BaseModel, ConfigDict, Field, model_validator
 import pytest
 
+import atomic_agents
 from atomic_agents import AgentConfig, AtomicAgent, DecisionConfig
 from atomic_agents.base import BasePromptConfig, BaseResourceConfig, BaseToolConfig
 
@@ -80,6 +82,15 @@ def test_value_never_stands_in_the_warning(client):
 
     assert len(messages) == 1
     assert "sk-secret" not in messages[0]
+
+
+def test_warning_points_at_a_package_whose_name_starts_like_ours():
+    neighbour = f"{os.path.dirname(atomic_agents.__file__)}_app{os.sep}main.py"
+
+    with pytest.warns(FutureWarning) as caught:
+        exec(compile("BaseToolConfig(titel='Search')", neighbour, "exec"), {"BaseToolConfig": BaseToolConfig})
+
+    assert [warning.filename for warning in caught] == [neighbour]
 
 
 def test_name_that_looks_like_nothing_gets_no_guess(client):
