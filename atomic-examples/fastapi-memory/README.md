@@ -26,7 +26,7 @@ uv sync
 export OPENAI_API_KEY="your-api-key-here"
 ```
 
-Or create a `.env` file in the project root:
+Or create a `.env` file in the `fastapi-memory` directory:
 ```
 OPENAI_API_KEY=your_openai_api_key
 ```

@@ -26,12 +26,8 @@ class MCPConfig:
 
     mcp_server_url: str = "http://localhost:6969"
 
-    # NOTE: A stronger model than in most other examples. A small one is not good enough
-    # at choosing among several tools like this, and MCP does not yet allow for adding
-    # enough metadata to clarify the tools and constrain them more.
-    openai_model: str = "gpt-6.2-sol"
+    openai_model: str = "gpt-5.6-terra"
     openai_api_key: str = os.getenv("OPENAI_API_KEY")
-    reasoning_effort: str = "low"
 
     def __post_init__(self):
         if not self.openai_api_key:
@@ -184,7 +180,6 @@ def main():
             AgentConfig(
                 client=client,
                 model=config.openai_model,
-                model_api_parameters={"reasoning_effort": config.reasoning_effort},
                 history=history,
                 system_prompt_generator=SystemPromptGenerator(
                     background=[

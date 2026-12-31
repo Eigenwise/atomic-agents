@@ -5,6 +5,9 @@ import openai
 from rich.console import Console
 from atomic_agents import BaseIOSchema, AtomicAgent, AgentConfig, BasicChatInputSchema
 from atomic_agents.context import SystemPromptGenerator
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # API Key setup
 API_KEY = ""

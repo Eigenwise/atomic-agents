@@ -6,6 +6,9 @@ from rich.panel import Panel
 from rich.text import Text
 from atomic_agents.context import ChatHistory
 from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # API Key setup
 API_KEY = ""

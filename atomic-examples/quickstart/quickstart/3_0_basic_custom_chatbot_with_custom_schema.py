@@ -8,6 +8,9 @@ from typing import List
 from pydantic import Field
 from atomic_agents.context import SystemPromptGenerator, ChatHistory
 from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BaseIOSchema
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # API Key setup
 API_KEY = ""

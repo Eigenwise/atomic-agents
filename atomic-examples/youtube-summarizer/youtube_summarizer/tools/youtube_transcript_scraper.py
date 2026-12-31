@@ -136,7 +136,7 @@ class YouTubeTranscriptTool(BaseTool[YouTubeTranscriptToolInputSchema, YouTubeTr
 
         transcripts = fetched_transcript.to_raw_data()
         transcript_text = " ".join([transcript["text"] for transcript in transcripts])
-        total_duration = sum([transcript["duration"] for transcript in transcripts])
+        total_duration = max((transcript["start"] + transcript["duration"] for transcript in transcripts), default=0.0)
 
         metadata = self.fetch_video_metadata(video_id)
 

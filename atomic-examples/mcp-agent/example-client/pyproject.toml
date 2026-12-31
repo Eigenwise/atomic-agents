@@ -21,6 +21,7 @@ dependencies = [
     "openai>=2.0.0,<3.0.0",
     "mcp[cli]>=1.9.4",
     "fastapi>=0.115.14,<1.0.0",
+    "python-dotenv>=1.0.1,<2.0.0",
 ]
 
 [tool.uv.sources]

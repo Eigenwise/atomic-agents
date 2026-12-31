@@ -7,6 +7,9 @@ from rich.text import Text
 from rich.live import Live
 from atomic_agents.context import ChatHistory
 from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # API Key setup
 API_KEY = ""
