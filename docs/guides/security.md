@@ -272,7 +272,7 @@ system_prompt_generator = SystemPromptGenerator(
 )
 ```
 
-This lowers the risk. It doesn't remove it, so don't give an agent that reads outside text a tool that can send, pay or delete without asking someone. The [Testing Guide](testing.md) shows how to check your own prompt and model, under "Testing What Your Agent Reads".
+This lowers the risk. It doesn't remove it, so don't give an agent that reads outside text a tool that can send, pay or delete without asking someone.
 
 ## Output Sanitization
 
