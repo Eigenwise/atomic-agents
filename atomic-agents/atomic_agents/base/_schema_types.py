@@ -17,6 +17,9 @@ class schema_property[Schema: BaseIOSchema]:
         self._read = read
         self.__doc__ = read.__doc__
 
+    def __set_name__(self, owner: type, name: str) -> None:
+        self._base = owner
+
     def __get__(self, instance: object | None, owner: type) -> type[Schema]:
         if instance is not None:
             return self._read(instance)
@@ -27,7 +30,8 @@ class schema_property[Schema: BaseIOSchema]:
             schema = self._read(owner)
         except TypeError as error:
             raise unnamed from error
-        if isinstance(schema, TypeVar):
+        # Python passes AtomicAgent[In, Out].input_schema on to AtomicAgent, without what stands in the brackets.
+        if owner is self._base or isinstance(schema, TypeVar):
             raise unnamed
         return schema
 

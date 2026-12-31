@@ -105,6 +105,12 @@ def test_a_class_that_leaves_its_schemas_open_says_to_name_them(base: type) -> N
     create_autospec(Reusable)
 
 
+@pytest.mark.parametrize("base", [BaseTool, BaseResource, BasePrompt, AtomicAgent, AtomicDecision])
+def test_schemas_named_in_brackets_only_are_not_answered_with_other_ones(base: type) -> None:
+    with pytest.raises(AttributeError, match=rf"class Yours\({base.__name__}\[YourInput, YourOutput\]\)"):
+        base[Search, Results].output_schema
+
+
 def test_a_decision_without_types_says_to_name_them() -> None:
     with pytest.raises(AttributeError, match="AtomicDecision doesn't name its schemas"):
         AtomicDecision.output_schema
