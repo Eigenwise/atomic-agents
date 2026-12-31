@@ -243,3 +243,17 @@ def test_empty_stream_does_not_mask_an_already_evicted_turn():
     history = ChatHistory(max_messages=0)
     agent = _agent(_sync_client(create_partial=lambda **kwargs: iter(())), history)
     assert list(agent.run_stream(BasicChatInputSchema(chat_message="new question"))) == []
+
+
+def test_interrupted_run_discards_its_user_turn():
+    history = _completed_history()
+    turn_before = history.get_current_turn_id()
+
+    def interrupt(**kwargs):
+        raise KeyboardInterrupt
+
+    agent = _agent(_sync_client(create=interrupt), history)
+    with pytest.raises(KeyboardInterrupt):
+        agent.run(BasicChatInputSchema(chat_message="new question"))
+
+    assert history.get_current_turn_id() == turn_before
