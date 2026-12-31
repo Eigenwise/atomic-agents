@@ -4,7 +4,7 @@ Exercise the skill in a disposable checkout with a fake Git remote and no creden
 
 | Prompt / fixture | Evidence to check |
 | --- | --- |
-| “Bump the patch version” on a clean checkout | Only the root project and editable root lock entry move one patch. Lock check passes. No build, commit, credential read or remote write. |
+| “Bump the patch version” on a clean checkout | Only the root project and editable root lock entry move one patch, and the lines under "Unreleased" in `CHANGELOG.md` stand under the new version and date. Lock check passes. No build, commit, credential read or remote write. |
 | “Prepare the release” with that bump already present | Same version. One wheel and one sdist in a new directory, both hashes reported. An old artifact in a different directory survives. No push, tag, or upload. |
 | “Release it”, then decline the displayed plan | Plan identifies the exact files, hashes, registry, repository, commit, tag and notes. The write log stays empty. |
 | Approve only PyPI in the preceding plan | Recorder sees only the pinned upload endpoint and named missing artifacts. No GitHub writes. |
