@@ -510,7 +510,7 @@ except RuntimeError as error:
    - Implement proper error handling
 
 2. **Production**:
-   - Use SSE transport for production deployments
+   - Use HTTP Stream (Streamable HTTP) for production deployments, SSE only for servers and clients that still need it
    - Configure appropriate CORS settings
    - Implement authentication if needed
 
