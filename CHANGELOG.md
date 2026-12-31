@@ -36,8 +36,8 @@ Read before upgrading:
 New:
 
 - `AgentConfig(context_placement="newest_message")` sends the context providers' text with the newest user message instead of
-  in the system prompt. In a long chat with context that changes every turn, OpenAI and Claude then read most of the chat
-  from their cache, which is a lot cheaper. The default stays the system prompt.
+  in the system prompt. In a long chat with context that changes every turn, OpenAI, Claude and Gemini can then read most of
+  the chat from their cache, which is a lot cheaper. The default stays the system prompt. (#607)
 - A tool, resource, prompt, agent or decision has its `input_schema` and `output_schema` on the class too, so
   `AtomicAgent[Question, SearchTool.input_schema]` works without making the tool first. (#595)
 - Tested on Python 3.14, on Linux and Windows. (#599)

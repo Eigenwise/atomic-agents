@@ -787,7 +787,7 @@ agent = AtomicAgent[Input, Output](config=AgentConfig(
 
 Your context providers stay the way they are. What changes:
 
-- The system prompt and the earlier conversation are the same every turn, so OpenAI, Azure OpenAI and Claude can read them from their cache.
+- The system prompt and the earlier conversation are the same every turn, so OpenAI, Azure OpenAI, Claude and Gemini can read them from their cache.
 - The model only sees the context of this moment. It never goes into the history.
 - A small model can miss a change that stands far in front of the question, and answer from earlier in the chat or make something up. Beside the question it reads it better.
 - The framework picks the exact spot, because the providers differ. At OpenAI and Azure OpenAI the context is a system message right behind the newest user message. Everywhere else it goes in front of the question, in the same message. On a Claude client the framework also sets the `cache_control` mark that turns Claude's caching on.
@@ -796,7 +796,8 @@ Leave it at `"system_prompt"`, the default, when the context hardly ever changes
 
 Good to know:
 
-- Caching starts at a minimum length (1,024 tokens at OpenAI, for example), so a short chat costs the same either way.
+- Caching starts at a minimum length (1,024 tokens at OpenAI, 4,096 at Gemini's newest models), so a short chat costs the same either way.
+- Gemini promises nothing about its cache. Now and then a turn still pays the full price.
 - Claude charges 25% extra for what it writes to its cache, and forgets it after 5 minutes without a message. When people usually take longer than that to answer, you pay more than without caching.
 - Behind LiteLLM, OpenRouter or Instructor's Bedrock client the framework can't tell which model gets the request. The context goes in front of the question there, without a cache mark, and OpenAI's newest models and Claude then reuse little or nothing of the conversation.
 - On a Claude client, set `tool_result_role="user"` when you use `add_tool_result()`. A tool result with the default role ends up in the system prompt, so the turn after each new one pays the full price.
