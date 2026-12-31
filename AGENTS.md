@@ -28,7 +28,6 @@ atomic-agents/
 ├── atomic-examples/        # Example projects and use cases
 ├── atomic-forge/           # Collection of downloadable tools
 ├── docs/                   # Sphinx documentation
-├── guides/                 # Development guides
 ├── .github/workflows/      # CI/CD pipelines
 ├── pyproject.toml          # Project configuration
 └── README.md              # Main documentation
