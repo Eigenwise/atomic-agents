@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 EXAMPLE_CALCULATORS = {
     "orchestration-agent": "atomic-examples/orchestration-agent/orchestration_agent/tools/calculator.py",

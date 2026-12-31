@@ -15,7 +15,6 @@ from pydantic import Field, SecretStr, StringConstraints
 
 from atomic_agents import BaseIOSchema, BaseTool, BaseToolConfig
 
-
 logger = logging.getLogger(__name__)
 
 Engine = Literal["google_maps", "google_shopping", "google_jobs"]

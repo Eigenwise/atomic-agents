@@ -11,7 +11,6 @@ from reportlab.pdfgen import canvas
 
 from tool.pdf_reader import PdfReaderTool, PdfReaderToolInputSchema
 
-
 FIRST = "https://example.invalid/research?version=2&section=methods"
 SECOND = "https://example.invalid/data#table-1"
 

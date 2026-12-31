@@ -15,7 +15,6 @@ from atomic_agents.agents.atomic_agent import AtomicAgent
 
 from . import installation
 
-
 logger = logging.getLogger("atomic_agents.observability.tracing")
 
 

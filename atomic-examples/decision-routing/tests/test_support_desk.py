@@ -12,7 +12,6 @@ from rich.console import Console
 
 from atomic_agents import DecisionAnswer, DecisionResult
 
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from decision_routing import main as example  # noqa: E402

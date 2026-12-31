@@ -11,7 +11,6 @@ import pytest
 
 from tool.weather import WeatherTool, WeatherToolConfig, WeatherToolInputSchema
 
-
 FORECAST = {
     "timezone": "Europe/Paris",
     "current": {"time": "2026-01-01T12:00", "temperature_2m": 0.0, "relative_humidity_2m": 73, "weather_code": 0},

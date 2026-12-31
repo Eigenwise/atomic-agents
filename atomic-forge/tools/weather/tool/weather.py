@@ -6,7 +6,6 @@ from pydantic import Field
 
 from atomic_agents import BaseIOSchema, BaseTool, BaseToolConfig
 
-
 # WMO weather interpretation codes — https://open-meteo.com/en/docs#weathervariables
 _WEATHER_CODE_DESCRIPTIONS = {
     0: "Clear sky",

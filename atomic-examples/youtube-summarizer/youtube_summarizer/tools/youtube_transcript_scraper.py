@@ -15,7 +15,6 @@ from youtube_transcript_api import (
 )
 from atomic_agents import BaseIOSchema, BaseTool, BaseToolConfig
 
-
 VIDEO_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{11}")
 SHARE_LINK_HOST = "youtu.be"
 YOUTUBE_HOSTS = frozenset({"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"})

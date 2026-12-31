@@ -58,9 +58,9 @@ console = Console()
 FOLLOW_UP_SUB_TOPICS = 2
 
 
-def _run_agent[
-    InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema
-](agent: AtomicAgent[InputSchema, OutputSchema], params: InputSchema, state: ResearchState) -> OutputSchema:
+def _run_agent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema](
+    agent: AtomicAgent[InputSchema, OutputSchema], params: InputSchema, state: ResearchState
+) -> OutputSchema:
     """Reserve one call before starting it, including attempts that later fail."""
     if state.agent_calls >= ResearchBudget.hard_call_cap:
         raise RuntimeError(f"Hard call cap reached ({ResearchBudget.hard_call_cap} agent call attempts).")
