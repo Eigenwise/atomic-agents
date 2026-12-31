@@ -141,8 +141,10 @@ resource-template listing retains its existing empty-list fallback.
 ### Nullable tool arguments
 
 For a required tool argument that accepts a string or JSON null, pass
-`query=None` to send `"query": null`. Leaving an optional argument out still
-omits it unless the generated model supplies a non-null default.
+`query=None` to send `"query": null`. The tool omits optional fields set to
+`None`, even when the server accepts null. This also applies to nested model
+fields. Null values in mappings and array positions are preserved. Leaving
+out a field with a non-null default still sends that default.
 
 ### Parameters that match routing fields
 
