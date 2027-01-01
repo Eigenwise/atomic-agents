@@ -956,7 +956,7 @@ def test_unusable_length_beside_a_recursive_reference_costs_only_the_description
     assert model(tool_name="invite", who={"home": IN_GHENT}).who.home == IN_GHENT
 
 
-def test_tool_too_big_to_describe_goes_without_descriptions(caplog):
+def test_big_tool_describes_only_its_upper_levels():
     size = 60
     steps = {
         f"Step{number}": {
@@ -979,7 +979,23 @@ def test_tool_too_big_to_describe_goes_without_descriptions(caplog):
     model = SchemaTransformer.create_model_from_schema(schema, "Plan", "plan")
 
     assert model(tool_name="plan", start={"after": after}).start.after == after
-    assert "Can't describe" in caplog.text
+    assert "other" in json.dumps(model.model_json_schema())
+
+
+def test_long_line_of_references_can_be_used_from_deep_inside_a_program():
+    length, frames = 35, 250
+    steps = {
+        f"Step{number}": {"type": "object", "properties": {"next": {"allOf": [{"$ref": f"#/$defs/Step{number + 1}"}]}}}
+        for number in range(length)
+    }
+    steps[f"Step{length}"] = PLACE
+    schema = {"properties": {"start": {"$ref": "#/$defs/Step0"}}, "$defs": steps}
+    model = SchemaTransformer.create_model_from_schema(schema, "Plan", "plan")
+
+    def deeper(frames_left):
+        return deeper(frames_left - 1) if frames_left else model.model_json_schema()
+
+    assert "Step5" in deeper(frames)["$defs"]
 
 
 def test_unusable_bound_on_a_recursive_list_costs_only_the_descriptions():

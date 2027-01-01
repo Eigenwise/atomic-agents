@@ -30,6 +30,15 @@ logger = logging.getLogger(__name__)
 # Off while a model is made for the second time, because describing its nested values to the model went wrong.
 _describes_nested_values: ContextVar[bool] = ContextVar("describes_nested_values", default=True)
 
+# Each level takes some 30 stack frames when Pydantic makes the JSON Schema, and a program can call that from deep inside.
+_DEEPEST_DESCRIBED_LEVEL = 10
+
+
+def _describes_this_level(model_cache: Dict[str, Type]) -> bool:
+    # A referenced object that isn't finished yet stands in the cache as a forward reference.
+    level = sum(isinstance(value, ForwardRef) for value in model_cache.values())
+    return _describes_nested_values.get() and level <= _DEEPEST_DESCRIBED_LEVEL
+
 
 def _leave_additional_properties_unstated(json_schema: Dict[str, Any]) -> None:
     json_schema.pop("additionalProperties", None)
@@ -354,7 +363,7 @@ class SchemaTransformer:
             python_type, _ = SchemaTransformer.json_to_pydantic_field(
                 siblings, True, root_schema, model_cache, untitled_model_name
             )
-            if _describes_nested_values.get():
+            if _describes_this_level(model_cache):
                 member = {**prop_schema["allOf"][0], **siblings}
                 described_type, _ = SchemaTransformer.json_to_pydantic_field(
                     member, True, root_schema, model_cache, untitled_model_name
@@ -419,7 +428,7 @@ class SchemaTransformer:
                             items_schema, True, root_schema, model_cache, untitled_model_name
                         )
                         python_type = List[items_type]
-                        if _describes_nested_values.get():
+                        if _describes_this_level(model_cache):
                             item_types = [
                                 SchemaTransformer.json_to_pydantic_field(
                                     item, True, root_schema, model_cache, untitled_model_name
@@ -452,7 +461,7 @@ class SchemaTransformer:
             if (
                 json_type in ("object", None)
                 and SchemaTransformer._builds_nested_model(prop_schema)
-                and _describes_nested_values.get()
+                and _describes_this_level(model_cache)
             ):
                 nested_model = SchemaTransformer._create_nested_model(
                     prop_schema, prop_schema.get("title", untitled_model_name), root_schema, model_cache
@@ -502,7 +511,10 @@ class SchemaTransformer:
         """
         arguments = (schema, model_name, tool_name_literal, docstring, attribute_type, is_output_schema)
         try:
-            return SchemaTransformer._create_root_model(*arguments)
+            model = SchemaTransformer._create_root_model(*arguments)
+            # Some descriptions only turn out to be unusable here.
+            model.model_json_schema()
+            return model
         except Exception as error:
             # Without the descriptions the tool still works, and its values stay the same.
             describes_nested_values = _describes_nested_values.set(False)
