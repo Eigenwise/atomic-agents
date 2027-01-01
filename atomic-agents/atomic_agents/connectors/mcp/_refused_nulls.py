@@ -5,20 +5,26 @@ from copy import deepcopy
 from typing import Any, Dict, Iterator, List, Tuple
 
 from referencing import Registry, Resource
+from referencing.exceptions import Unresolvable
 from referencing.jsonschema import DRAFT202012
+
+from atomic_agents.connectors.mcp.schema_transformer import JSON_TYPE_MAP
 
 logger = logging.getLogger(__name__)
 
 
-def _types_of(schema: Dict[str, Any]) -> List[str]:
-    declared = schema["type"]
-    return declared if isinstance(declared, list) else [declared]
+def _rules_out_type(schema: Dict[str, Any], json_type: str) -> bool:
+    declared = schema.get("type")
+    types = declared if isinstance(declared, list) else [declared]
+    # A type that JSON Schema doesn't know, such as "any", says nothing for certain.
+    return json_type not in types and JSON_TYPE_MAP.keys() >= set(types)
 
 
-def _allows_choice(schema: Any, value: Any) -> bool:
-    if not isinstance(schema, dict):
-        return True
-    return ("const" not in schema or schema["const"] == value) and ("enum" not in schema or value in schema["enum"])
+def _rules_out_choice(schema: Any, value: Any) -> bool:
+    # Only these are sure to reach the server as they are. A date or an enum still becomes something else.
+    if not isinstance(schema, dict) or not isinstance(value, (str, int, float, type(None))):
+        return False
+    return ("const" in schema and schema["const"] != value) or ("enum" in schema and value not in schema["enum"])
 
 
 class _ServerSchema:
@@ -33,14 +39,27 @@ class _ServerSchema:
         resource = Resource.from_contents(root_schema, default_specification=DRAFT202012)
         # An empty registry never retrieves remote schemas.
         self._resolver = Registry().resolver_with_root(resource)
+        self._root_schema = root_schema
+        self._referenced: Dict[str, Any] = {}
         self._null_refusals: Dict[int, bool] = {}
 
+    def _look_up(self, reference: str) -> Any:
+        if reference not in self._referenced:
+            try:
+                self._referenced[reference] = self._resolver.lookup(reference).contents
+            except Unresolvable:
+                self._referenced[reference] = True
+        return self._referenced[reference]
+
     def follow_references(self, schema: Any) -> Any:
+        """Find the schema that a reference stands for, or True, which allows anything, when only the server can tell."""
         followed = set()
         while isinstance(schema, dict) and "$ref" in schema and schema["$ref"] not in followed:
             followed.add(schema["$ref"])
-            schema = self._resolver.lookup(schema["$ref"]).contents
-        return schema
+            schema = self._look_up(schema["$ref"])
+        # Inside a schema with an address of its own, references mean something else.
+        has_own_address = isinstance(schema, dict) and "$id" in schema and schema is not self._root_schema
+        return True if has_own_address else schema
 
     def refuses_null(self, schema: Any) -> bool:
         schema = self.follow_references(schema)
@@ -51,8 +70,8 @@ class _ServerSchema:
             # The answer for a schema that leads back to itself.
             self._null_refusals[id(schema)] = False
             self._null_refusals[id(schema)] = (
-                ("type" in schema and "null" not in _types_of(schema))
-                or not _allows_choice(schema, None)
+                _rules_out_type(schema, "null")
+                or _rules_out_choice(schema, None)
                 or any(self.refuses_null(part) for part in schema.get("allOf", []))
                 or any(
                     all(self.refuses_null(variant) for variant in schema[union])
@@ -75,10 +94,15 @@ class _ServerSchema:
     def _can_describe(variant: Any, value: Any) -> bool:
         if not isinstance(variant, dict):
             return bool(variant)
-        if "type" in variant and ("object" if isinstance(value, dict) else "array") not in _types_of(variant):
-            return False
+        if not isinstance(value, dict):
+            return not _rules_out_type(variant, "array")
         fields = variant.get("properties", {})
-        return not isinstance(value, dict) or all(_allows_choice(fields.get(name), item) for name, item in value.items())
+        # A null can be left out itself, so it doesn't rule out a variant.
+        given = {name: item for name, item in value.items() if item is not None}
+        return not (
+            _rules_out_type(variant, "object")
+            or any(_rules_out_choice(fields.get(name), item) for name, item in given.items())
+        )
 
 
 def _nested_values(schema: Dict[str, Any], value: Any) -> Iterator[Tuple[Any, Any]]:

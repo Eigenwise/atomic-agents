@@ -1,3 +1,4 @@
+from datetime import date
 import pytest
 from pydantic import BaseModel, ValidationError
 from mcp import ClientSession, StdioServerParameters
@@ -3505,6 +3506,41 @@ HOME_OR_SHOP = {
             {"kind": "shop", "floor": None},
         ),
         ({"properties": {"floor": {"type": "integer", "nullable": True}}}, {"floor": None}, {"floor": None}),
+        ({"properties": {"floor": {"type": "any"}}}, {"floor": None}, {"floor": None}),
+        (
+            {
+                "anyOf": [
+                    {"properties": {"day": {"const": "2027-01-01"}, "floor": {"type": ["integer", "null"]}}},
+                    {"properties": {"day": {"type": "string"}, "floor": {"type": "integer"}}},
+                ]
+            },
+            {"day": date(2027, 1, 1), "floor": None},
+            {"day": date(2027, 1, 1), "floor": None},
+        ),
+        (
+            {
+                "anyOf": [
+                    {"properties": {"kind": {"const": "home"}}},
+                    {"properties": {"kind": {"type": "string"}, "floor": {"type": "integer"}}},
+                ]
+            },
+            {"kind": None, "floor": None},
+            {"kind": None, "floor": None},
+        ),
+        (
+            {
+                "$id": "https://example.com/place",
+                "type": ["object", "null"],
+                "properties": {"next": {"$ref": "#"}},
+            },
+            {"next": None},
+            {"next": None},
+        ),
+        (
+            {"properties": {"floor": {"type": "integer"}, "door": {"$ref": "https://example.com/door.json"}}},
+            {"floor": None, "door": None},
+            {"door": None},
+        ),
         (
             {"anyOf": [{"properties": {"floor": {"type": "integer"}}}, {"properties": {"door": {"type": "string"}}}]},
             {"floor": None},
@@ -3533,6 +3569,11 @@ HOME_OR_SHOP = {
         "patterned-keys",
         "condition",
         "nullable-of-openapi",
+        "unknown-type",
+        "variant-by-date",
+        "variant-by-null",
+        "address-of-its-own",
+        "one-remote-field",
         "any-variant-possible",
         "field-called-pattern",
     ],
