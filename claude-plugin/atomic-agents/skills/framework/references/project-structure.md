@@ -89,7 +89,7 @@ license = { text = "MIT" }
 authors = [{ name = "Your Name", email = "you@example.com" }]
 
 dependencies = [
-    "atomic-agents>=2.17",
+    "atomic-agents>=2.18",
     "instructor>=1.18.0,<2",   # OpenAI works as is; other providers add an extra, e.g. instructor[anthropic]
     "pydantic>=2.11.4,<3.0.0",
     "python-dotenv>=1",
