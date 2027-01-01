@@ -115,7 +115,6 @@ class _GeneratedMCPTool(Protocol):
     mcp_endpoint: str | None
     transport_type: MCPTransportType
     output_schema: type[BaseIOSchema]
-    _server_input_schema: dict[str, Any]
 
 
 def _mcp_arguments(params: BaseIOSchema, identifier_name: str) -> dict[str, Any]:
@@ -402,7 +401,8 @@ class MCPFactory:
                     bound_working_directory = getattr(self, "working_directory", None)
 
                     # Get arguments, excluding tool_name
-                    arguments = without_refused_nulls(_mcp_arguments(params, "tool_name"), self._server_input_schema)
+                    server_input_schema = getattr(self, "_server_input_schema", {})
+                    arguments = without_refused_nulls(_mcp_arguments(params, "tool_name"), server_input_schema)
 
                     async def _connect_and_call():
                         stack = AsyncExitStack()

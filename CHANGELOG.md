@@ -29,6 +29,8 @@ Read before upgrading:
 - A system prompt generator copies the dict of context providers you give it, so a provider registered on one agent no longer
   shows up in another. Adding one to your own dict afterwards used to change the prompt. Use
   `agent.register_context_provider` for that. (#575)
+- An MCP tool leaves out a nested `null` that the server's own schema refuses, because models write it for a field they don't
+  use. If your server does take that `null`, let its schema say so, with `"type": ["string", "null"]` for example.
 - The source archive on PyPI holds only the two packages and the files needed to build them. Tests, examples, docs and Forge tools are in the Git repository.
 
 New:
@@ -50,8 +52,7 @@ Fixes:
 - MCP: tuple schemas written the draft-07 way, with `items` as a list, generate a working model. (#527, #577)
 - MCP: the model sees the fields of an object that a tool describes in place, or behind a single `allOf`. It used to hear only
   that it's an object, and behind an `allOf` nothing at all. You still get a dictionary, and the server still checks what's in
-  it. When the model writes `null` for a field that the server only lets you leave out, that field isn't sent. (#340, #551,
-  #558, #578)
+  it. (#340, #551, #558, #578)
 - MCP: backslashes in STDIO commands are kept on Windows. (#562)
 - MCP: the query parameters of a resource template, as in FastMCP's `{?query,limit}`, are separate optional parameters. They used to be one required parameter whose value ended up in the path. (#603)
 - The `atomic` command deletes its temporary clone on Windows. (#553)
