@@ -1,3 +1,4 @@
+import json
 import logging
 
 import pytest
@@ -363,7 +364,7 @@ class TestCreateModelFromSchema:
             model.model_validate(values)
         assert error.value.errors()[0]["loc"] == (invalid_field, "count")
 
-    def test_inline_object_properties_are_validated(self) -> None:
+    def test_inline_object_properties_reach_the_model(self) -> None:
         schema = {
             "type": "object",
             "properties": {
@@ -383,9 +384,10 @@ class TestCreateModelFromSchema:
 
         values = {"tool_name": "run", "options": {"mode": "fast", "retries": 2}, "items": [{"count": 1}]}
         assert model.model_validate(values).model_dump() == values
+        advertised = Draft202012Validator(model.model_json_schema())
+        assert advertised.is_valid(values)
         for invalid in ({"options": {"mode": "other"}}, {"options": {"retries": 2}}, {"items": [{"count": "x"}]}):
-            with pytest.raises(ValidationError):
-                model.model_validate({**values, **invalid})
+            assert not advertised.is_valid({**values, **invalid})
 
     def test_unresolved_reference_warns_and_preserves_value(self, caplog: pytest.LogCaptureFixture) -> None:
         schema = {
@@ -417,7 +419,7 @@ class TestCreateModelFromSchema:
         with pytest.raises(ValidationError):
             model.model_validate({"tool_name": "count_items", "count": "invalid"})
 
-    def test_single_member_allof_resolves_reference(self) -> None:
+    def test_single_member_allof_shows_the_model_what_it_refers_to(self) -> None:
         # Pydantic v1 wraps the $ref of a described or defaulted model field in allOf.
         schema = {
             "type": "object",
@@ -433,9 +435,6 @@ class TestCreateModelFromSchema:
         assert instance.model_dump()["address"] == {"city": "Ghent"}
         assert "city" in model.model_json_schema()["$defs"]["Address"]["properties"]
         assert model.model_fields["address"].description == "Where to ship"
-        with pytest.raises(ValidationError) as error:
-            model.model_validate({"tool_name": "ship", "address": {}})
-        assert error.value.errors()[0]["loc"] == ("address", "city")
 
     def test_single_member_allof_keeps_the_field_type(self) -> None:
         schema = {
@@ -780,13 +779,12 @@ def test_inline_declared_properties_and_extension_policy(policy):
     }
     model = SchemaTransformer.create_model_from_schema({"properties": {"record": nested}}, "Input", "run")
     value = {"_id": 2, "extra": 7}
-    assert model(tool_name="run", record=value).model_dump()["record"] == ({"_id": 2} if policy is False else value)
+    assert model(tool_name="run", record=value).model_dump()["record"] == value
+    advertised = Draft202012Validator(model.model_json_schema())
     for invalid in ({}, {"_id": 0}):
-        with pytest.raises(ValidationError):
-            model(tool_name="run", record=invalid)
+        assert not advertised.is_valid({"tool_name": "run", "record": invalid})
     if policy == {"type": "integer"}:
-        with pytest.raises(ValidationError):
-            model(tool_name="run", record={"_id": 2, "extra": "invalid"})
+        assert not advertised.is_valid({"tool_name": "run", "record": {"_id": 2, "extra": "invalid"}})
 
 
 @pytest.mark.parametrize("referenced", [False, True], ids=["inline", "referenced"])
@@ -798,8 +796,6 @@ def test_object_without_policy_keeps_undeclared_keys_on_both_paths(referenced):
     model = SchemaTransformer.create_model_from_schema(schema, "Input", "run")
     value = {"_id": 5, "extra": 7}
     assert model(tool_name="run", record=value).model_dump()["record"] == value
-    with pytest.raises(ValidationError):
-        model(tool_name="run", record={"extra": 7})
     (definition,) = model.model_json_schema()["$defs"].values()
     assert "_id" in definition["properties"] and "additionalProperties" not in definition
 
@@ -815,21 +811,21 @@ def test_inline_object_cardinality_counts_input_keys():
     assert (emitted["anyOf"][0]["minProperties"], emitted["anyOf"][0]["maxProperties"]) == (1, 1)
 
 
-def test_empty_closed_inline_object_ignores_unadvertised_fields():
+def test_empty_closed_inline_object_keeps_what_the_server_sent():
     schema = {"properties": {"item": {"type": "object", "properties": {}, "additionalProperties": False}}}
     model = SchemaTransformer.create_model_from_schema(schema, "Output", "run", is_output_schema=True)
-    assert model(item={"extra": 7}).model_dump() == {"item": {}}
+    assert model(item={"extra": 7}).model_dump() == {"item": {"extra": 7}}
 
 
-def test_inline_properties_without_explicit_type_keep_named_constraints():
+def test_inline_properties_without_explicit_type_reach_the_model():
     nested = {"properties": {"count": {"type": "integer", "minimum": 1}}, "required": ["count"]}
     model = SchemaTransformer.create_model_from_schema(
         {"properties": {"item": nested}}, "Output", "run", is_output_schema=True
     )
     assert model(item={"count": 2, "extra": 7}).model_dump() == {"item": {"count": 2, "extra": 7}}
+    advertised = Draft202012Validator(model.model_json_schema())
     for invalid in ({}, {"count": 0}):
-        with pytest.raises(ValidationError):
-            model(item=invalid)
+        assert not advertised.is_valid({"item": invalid})
 
 
 ADDRESS = {"type": "object", "properties": {"street": {"type": "string"}}, "required": ["street"]}
@@ -856,3 +852,53 @@ def test_untitled_nested_objects_are_named_after_their_property(prop_name, prop_
         {"properties": {prop_name: prop_schema, "owner": owner}}, "Input", "run"
     )
     assert set(model.model_json_schema()["$defs"]) == {expected_name, "Owner"}
+
+
+PLACE = {"type": "object", "properties": {"city": {"type": "string"}, "floor": {"type": "integer"}}, "required": ["city"]}
+IN_GHENT = {"city": "Ghent", "floor": 2}
+
+
+def place_model(place_schema, **create_options):
+    schema = {"properties": {"place": place_schema}, "required": ["place"], "$defs": {"Place": PLACE}}
+    return SchemaTransformer.create_model_from_schema(schema, "Book", "book", **create_options)
+
+
+@pytest.mark.parametrize(
+    ("place_schema", "value"),
+    [
+        (PLACE, IN_GHENT),
+        ({**PLACE, "additionalProperties": False}, IN_GHENT),
+        ({"properties": PLACE["properties"]}, IN_GHENT),
+        ({**PLACE, "type": ["object", "null"]}, IN_GHENT),
+        ({"anyOf": [PLACE, {"type": "null"}]}, IN_GHENT),
+        ({"allOf": [PLACE]}, IN_GHENT),
+        ({"description": "Where", "allOf": [{"$ref": "#/$defs/Place"}]}, IN_GHENT),
+        ({"type": "array", "items": PLACE}, [IN_GHENT]),
+        ({"type": "object", "additionalProperties": PLACE}, {"home": IN_GHENT}),
+        ({"type": "object", "properties": {"address": PLACE}}, {"address": IN_GHENT}),
+    ],
+    ids=["plain", "closed", "no-type", "type-array", "union", "all-of", "all-of-ref", "list", "mapping", "nested"],
+)
+@pytest.mark.parametrize("is_output_schema", [False, True], ids=["input", "output"])
+def test_object_described_in_place_stays_a_dictionary(place_schema, value, is_output_schema):
+    model = place_model(place_schema, is_output_schema=is_output_schema)
+
+    place = model.model_validate({"tool_name": "book", "place": value}).place
+
+    assert place == value
+    assert "city" in json.dumps(model.model_json_schema())
+
+
+@pytest.mark.parametrize("place_schema", [PLACE, {**PLACE, "additionalProperties": False}], ids=["open", "closed"])
+@pytest.mark.parametrize("value", [{"floor": "second"}, {}, {"city": "Ghent", "door": None}])
+@pytest.mark.filterwarnings("error")
+def test_server_gets_an_inline_object_as_it_was_given(place_schema, value):
+    call = place_model(place_schema)(tool_name="book", place=value)
+
+    assert call.model_dump(exclude_none=True)["place"] == value
+    assert json.loads(call.model_dump_json())["place"] == value
+
+
+def test_inline_object_refuses_a_value_that_is_no_object():
+    with pytest.raises(ValidationError, match="valid dictionary"):
+        place_model(PLACE)(tool_name="book", place="Ghent")

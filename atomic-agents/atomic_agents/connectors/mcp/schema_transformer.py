@@ -5,10 +5,19 @@ from typing import Any, Dict, List, Optional, Type, Tuple, Literal, Union, Annot
 
 from atomic_agents.connectors.mcp.mcp_definition_service import MCPAttributeType
 from jsonschema import Draft202012Validator, validators
-from pydantic import BaseModel, BeforeValidator, Field, TypeAdapter, WithJsonSchema, create_model
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    Field,
+    GetCoreSchemaHandler,
+    GetPydanticSchema,
+    TypeAdapter,
+    WithJsonSchema,
+    create_model,
+)
 from pydantic.alias_generators import to_pascal, to_snake
 from pydantic.fields import FieldInfo
-from pydantic_core import SchemaError
+from pydantic_core import CoreSchema, SchemaError, core_schema
 from referencing import Registry, Resource
 from referencing.exceptions import Unresolvable
 from referencing.jsonschema import DRAFT202012
@@ -87,21 +96,23 @@ def _constrained_value_type(python_type: Type, json_type: str, prop_schema: Dict
             logger.warning("Unsupported JSON Schema pattern %r; skipping local pattern validation", pattern)
         else:
             constraints["pattern"] = pattern
-    if json_type == "object" and constraints and isinstance(python_type, type) and issubclass(python_type, BaseModel):
-        # Object cardinality counts input keys before Pydantic applies defaults or ignores extra keys.
-        bounds = {key: prop_schema[key] for key in _OBJECT_CONSTRAINTS if key in prop_schema}
-        mapping = TypeAdapter(Annotated[Dict[str, Any], Field(**constraints)])
-
-        def check_size(value: Any) -> Any:
-            if not isinstance(value, BaseModel):
-                mapping.validate_python(value)
-            return value
-
-        return Annotated[python_type, BeforeValidator(check_size), Field(json_schema_extra=bounds)]
     if constraints:
         # Recursive callers retain the value type but discard returned Field metadata.
         return Annotated[python_type, Field(**constraints)]
     return python_type
+
+
+def _described_as(value_type: Any, described_type: Any) -> Any:
+    """Validate a value as one type, and describe it to the model with the JSON Schema of another."""
+
+    def describe_then_validate(source_type: Any, handler: GetCoreSchemaHandler) -> CoreSchema:
+        # Pydantic takes the JSON Schema of a chain from its first step, which passes the value on as it is.
+        description = core_schema.no_info_wrap_validator_function(
+            lambda value, _validate_described_type: value, handler.generate_schema(described_type)
+        )
+        return core_schema.chain_schema([description, handler(source_type)])
+
+    return Annotated[value_type, GetPydanticSchema(describe_then_validate)]
 
 
 class SchemaTransformer:
@@ -310,7 +321,7 @@ class SchemaTransformer:
                 else:
                     python_type = Union[tuple(union_types)]
         # A single-member allOf is that member together with the field's other keywords;
-        # Pydantic v1 wraps a described $ref this way.
+        # Pydantic v1 wraps a described $ref this way. Its value keeps the type of those other keywords.
         elif (
             isinstance(prop_schema.get("allOf"), list)
             and len(prop_schema["allOf"]) == 1
@@ -318,9 +329,11 @@ class SchemaTransformer:
         ):
             siblings = {key: value for key, value in prop_schema.items() if key != "allOf"}
             member = {**prop_schema["allOf"][0], **siblings}
-            python_type, _ = SchemaTransformer.json_to_pydantic_field(
-                member, True, root_schema, model_cache, untitled_model_name
+            value_type, described_type = (
+                SchemaTransformer.json_to_pydantic_field(schema, True, root_schema, model_cache, untitled_model_name)[0]
+                for schema in (siblings, member)
             )
+            python_type = _described_as(value_type, described_type)
         # A JSON Schema type array is a union of its listed types.
         elif isinstance(prop_schema.get("type"), list):
             union_types = [
@@ -333,8 +346,6 @@ class SchemaTransformer:
         # Handle regular types
         else:
             json_type = prop_schema.get("type")
-            if "type" not in prop_schema and prop_schema.get("properties"):
-                json_type = "object"
             if json_type in JSON_TYPE_MAP:
                 python_type = JSON_TYPE_MAP[json_type]
 
@@ -394,20 +405,22 @@ class SchemaTransformer:
                         )
                         python_type = List[item_type]
                 elif json_type == "object":
-                    if SchemaTransformer._builds_nested_model(prop_schema):
-                        python_type = SchemaTransformer._create_nested_model(
-                            prop_schema, prop_schema.get("title", untitled_model_name), root_schema, model_cache
+                    python_type = Dict[str, Any]
+                    value_schema = prop_schema.get("additionalProperties", {})
+                    if isinstance(value_schema, dict) and not SchemaTransformer._builds_nested_model(prop_schema):
+                        value_type, _ = SchemaTransformer.json_to_pydantic_field(
+                            value_schema, True, root_schema, model_cache, untitled_model_name
                         )
-                    else:
-                        python_type = Dict[str, Any]
-                        value_schema = prop_schema.get("additionalProperties", {})
-                        if isinstance(value_schema, dict):
-                            value_type, _ = SchemaTransformer.json_to_pydantic_field(
-                                value_schema, True, root_schema, model_cache, untitled_model_name
-                            )
-                            python_type = Dict[str, value_type]
+                        python_type = Dict[str, value_type]
 
                 python_type = _constrained_value_type(python_type, json_type, prop_schema)
+
+            if json_type in ("object", None) and SchemaTransformer._builds_nested_model(prop_schema):
+                nested_model = SchemaTransformer._create_nested_model(
+                    prop_schema, prop_schema.get("title", untitled_model_name), root_schema, model_cache
+                )
+                bounds = {keyword: prop_schema[keyword] for keyword in _OBJECT_CONSTRAINTS if keyword in prop_schema}
+                python_type = _described_as(python_type, Annotated[nested_model, Field(json_schema_extra=bounds)])
 
         field_kwargs = {"description": description}
         if required:

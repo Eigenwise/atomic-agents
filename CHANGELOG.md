@@ -8,10 +8,7 @@ Atomic Forge tools aren't part of the package. You copy them into your project, 
 
 Read before upgrading:
 
-- MCP: an inline object in a tool's schema with declared properties, or with `additionalProperties: false`, becomes a typed model. It used to be a plain dictionary, so code that reads such an argument with `[...]` has to use attributes, and nested values are now validated before the call. (#340)
-- MCP: a `$ref` wrapped in a single-member `allOf`, as Pydantic v1 writes it, is validated as the referenced model. It used to accept anything. (#551)
-- MCP: an untitled nested object is named after its field, where it used to get a long `NestedObject` name built from the module path. (#558)
-- `AtomicToolManager.read_tool_config` and `AtomicToolManager.load_env_file` are gone from `atomic_assembler`. Nothing in the package called them.
+- `AtomicToolManager.read_tool_config` and `AtomicToolManager.load_env_file` are gone from `atomic_assembler`. Nothing in the package called them. `yaml.safe_load` and `dotenv_values` from `python-dotenv` read the same files.
 - `pyyaml` is no longer a direct dependency. LiteLLM still pulls it in today, so if your code imports `yaml`, list `pyyaml` in your own dependencies.
 - `format_tool_message` is deprecated and will be removed in 3.0. Calling it raises a `DeprecationWarning`. Build the tool call dict yourself, with `tool_call.model_dump_json()` as its arguments.
 - The demos at the bottom of `atomic_agent.py` and `chat_history.py` are gone, so running those modules with `python -m` does nothing.
@@ -50,7 +47,8 @@ Fixes:
 - When `max_context_tokens` can't fit the new input, the run still raises `ValueError`, and the history now stays as it was. Older turns used to be deleted first. (#552)
 - Streamed responses and history snapshots keep field names when they're validated again, so serialization aliases don't break them. (#570)
 - MCP: tuple schemas written the draft-07 way, with `items` as a list, generate a working model. (#527, #577)
-- MCP: a field's own keywords win over those of its single `allOf` member. (#578)
+- MCP: the model sees the fields of an object that a tool describes in place, or behind a single `allOf`. It used to hear only
+  that it's an object. You still get a dictionary, and the server still checks what's in it. (#340, #551, #558, #578)
 - MCP: backslashes in STDIO commands are kept on Windows. (#562)
 - MCP: the query parameters of a resource template, as in FastMCP's `{?query,limit}`, are separate optional parameters. They used to be one required parameter whose value ended up in the path. (#603)
 - The `atomic` command deletes its temporary clone on Windows. (#553)
