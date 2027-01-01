@@ -956,6 +956,42 @@ def test_unusable_length_beside_a_recursive_reference_costs_only_the_description
     assert model(tool_name="invite", who={"home": IN_GHENT}).who.home == IN_GHENT
 
 
+def test_tool_too_big_to_describe_goes_without_descriptions(caplog):
+    size = 60
+    steps = {
+        f"Step{number}": {
+            "type": "object",
+            "properties": {
+                "after": {
+                    "type": "object",
+                    "properties": {
+                        "next": {"$ref": f"#/$defs/Step{(number + 1) % size}"},
+                        "other": {"$ref": f"#/$defs/Step{(number * 7 + 3) % size}"},
+                    },
+                }
+            },
+        }
+        for number in range(size)
+    }
+    schema = {"properties": {"start": {"$ref": "#/$defs/Step0"}}, "$defs": steps}
+    after = {"next": {"after": {}}}
+
+    model = SchemaTransformer.create_model_from_schema(schema, "Plan", "plan")
+
+    assert model(tool_name="plan", start={"after": after}).start.after == after
+    assert "Can't describe" in caplog.text
+
+
+def test_unusable_bound_on_a_recursive_list_costs_only_the_descriptions():
+    people = {"type": "array", "items": {"$ref": "#/$defs/Person"}, "minItems": 1.0}
+    person = {"type": "object", "properties": {"family": {"type": "object", "properties": {"kids": people}}}}
+    schema = {"properties": {"who": {"$ref": "#/$defs/Person"}}, "$defs": {"Person": person}}
+
+    model = SchemaTransformer.create_model_from_schema(schema, "Invite", "invite")
+
+    assert model(tool_name="invite", who={"family": {"kids": [{}]}}).who.family == {"kids": [{}]}
+
+
 @pytest.mark.parametrize(
     ("way_back", "value"),
     [

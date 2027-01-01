@@ -1,7 +1,8 @@
 """Module for transforming JSON schemas to Pydantic models."""
 
 import logging
-from typing import Any, Callable, Dict, List, Optional, Type, Tuple, Literal, Union, Annotated, ForwardRef, cast, get_args
+from contextvars import ContextVar
+from typing import Any, Dict, List, Optional, Type, Tuple, Literal, Union, Annotated, ForwardRef, cast, get_args
 
 from atomic_agents.connectors.mcp.mcp_definition_service import MCPAttributeType
 from jsonschema import Draft202012Validator, validators
@@ -25,6 +26,9 @@ from referencing.jsonschema import DRAFT202012
 from atomic_agents.base.base_io_schema import BaseIOSchema
 
 logger = logging.getLogger(__name__)
+
+# Off while a model is made for the second time, because describing its nested values to the model went wrong.
+_describes_nested_values: ContextVar[bool] = ContextVar("describes_nested_values", default=True)
 
 
 def _leave_additional_properties_unstated(json_schema: Dict[str, Any]) -> None:
@@ -98,10 +102,7 @@ def _constrained_value_type(python_type: Type, json_type: str, prop_schema: Dict
             constraints["pattern"] = pattern
     if constraints:
         # Recursive callers retain the value type but discard returned Field metadata.
-        constrained_type = Annotated[python_type, Field(**constraints)]
-        # An unusable constraint has to fail here. In a model that waits for a reference it only fails later on.
-        TypeAdapter(constrained_type)
-        return constrained_type
+        return Annotated[python_type, Field(**constraints)]
     return python_type
 
 
@@ -111,27 +112,13 @@ def _first_that_fits(preferred_type: Any, other_type: Any) -> Any:
     return Annotated[Union[preferred_type, other_type], Field(union_mode="left_to_right")]
 
 
-def _usable_type(build_type: Callable[[], Any]) -> Any:
-    """Build a type that only describes a value to the model, or return None when the server's schema for it can't be used."""
-    try:
-        described_type = build_type()
-        TypeAdapter(described_type)
-    except Exception as error:
-        # The value itself doesn't need this part of the schema, so the tool still works when it makes no sense.
-        logger.warning("Can't describe a nested MCP value to the model: %s", error)
-        return None
-    return described_type
-
-
 def _fill_in_references_later(model: Type[BaseModel], model_cache: Dict[str, Type]) -> None:
     """Cache a model that no $ref names, so its references to unfinished objects are filled in with those of the others."""
     model_cache[f"{model.__name__} {id(model)}"] = model
 
 
 def _described_as(value_type: Any, described_type: Any, model_cache: Dict[str, Type]) -> Any:
-    """Validate a value as one type, and describe it to the model with the JSON Schema of another, if there is one."""
-    if described_type is None:
-        return value_type
+    """Validate a value as one type, and describe it to the model with the JSON Schema of another."""
     # References are only filled in for the fields of a model, and streaming builds the JSON Schema again without them.
     description_holder = create_model("DescriptionHolder", descriptions=(List[described_type], ...))
     _fill_in_references_later(description_holder, model_cache)
@@ -364,16 +351,15 @@ class SchemaTransformer:
             and isinstance(prop_schema["allOf"][0], dict)
         ):
             siblings = {key: value for key, value in prop_schema.items() if key != "allOf"}
-            member = {**prop_schema["allOf"][0], **siblings}
-            value_type, _ = SchemaTransformer.json_to_pydantic_field(
+            python_type, _ = SchemaTransformer.json_to_pydantic_field(
                 siblings, True, root_schema, model_cache, untitled_model_name
             )
-            member_type = _usable_type(
-                lambda: SchemaTransformer.json_to_pydantic_field(member, True, root_schema, model_cache, untitled_model_name)[
-                    0
-                ]
-            )
-            python_type = _described_as(value_type, member_type, model_cache)
+            if _describes_nested_values.get():
+                member = {**prop_schema["allOf"][0], **siblings}
+                described_type, _ = SchemaTransformer.json_to_pydantic_field(
+                    member, True, root_schema, model_cache, untitled_model_name
+                )
+                python_type = _described_as(python_type, described_type, model_cache)
         # A JSON Schema type array is a union of its listed types.
         elif isinstance(prop_schema.get("type"), list):
             union_types = [
@@ -432,19 +418,15 @@ class SchemaTransformer:
                         items_type, _ = SchemaTransformer.json_to_pydantic_field(
                             items_schema, True, root_schema, model_cache, untitled_model_name
                         )
-
-                        def any_position() -> Any:
+                        python_type = List[items_type]
+                        if _describes_nested_values.get():
                             item_types = [
                                 SchemaTransformer.json_to_pydantic_field(
                                     item, True, root_schema, model_cache, untitled_model_name
                                 )[0]
                                 for item in prefix_items
                             ]
-                            return List[Union[tuple([*item_types, items_type])]]
-
-                        python_type = List[items_type]
-                        described_type = _usable_type(any_position)
-                        if described_type is not None:
+                            described_type = List[Union[tuple([*item_types, items_type])]]
                             python_type = _described_as(
                                 _first_that_fits(python_type, described_type), described_type, model_cache
                             )
@@ -467,17 +449,18 @@ class SchemaTransformer:
 
                 python_type = _constrained_value_type(python_type, json_type, prop_schema)
 
-            if json_type in ("object", None) and SchemaTransformer._builds_nested_model(prop_schema):
-
-                def nested_object() -> Any:
-                    nested_model = SchemaTransformer._create_nested_model(
-                        prop_schema, prop_schema.get("title", untitled_model_name), root_schema, model_cache
-                    )
-                    _fill_in_references_later(nested_model, model_cache)
-                    bounds = {keyword: prop_schema[keyword] for keyword in _OBJECT_CONSTRAINTS if keyword in prop_schema}
-                    return Annotated[nested_model, Field(json_schema_extra=bounds)]
-
-                python_type = _described_as(python_type, _usable_type(nested_object), model_cache)
+            if (
+                json_type in ("object", None)
+                and SchemaTransformer._builds_nested_model(prop_schema)
+                and _describes_nested_values.get()
+            ):
+                nested_model = SchemaTransformer._create_nested_model(
+                    prop_schema, prop_schema.get("title", untitled_model_name), root_schema, model_cache
+                )
+                _fill_in_references_later(nested_model, model_cache)
+                bounds = {keyword: prop_schema[keyword] for keyword in _OBJECT_CONSTRAINTS if keyword in prop_schema}
+                described_type = Annotated[nested_model, Field(json_schema_extra=bounds)]
+                python_type = _described_as(python_type, described_type, model_cache)
 
         field_kwargs = {"description": description}
         if required:
@@ -517,6 +500,28 @@ class SchemaTransformer:
         Returns:
             Pydantic model class
         """
+        arguments = (schema, model_name, tool_name_literal, docstring, attribute_type, is_output_schema)
+        try:
+            return SchemaTransformer._create_root_model(*arguments)
+        except Exception as error:
+            # Without the descriptions the tool still works, and its values stay the same.
+            describes_nested_values = _describes_nested_values.set(False)
+            try:
+                model = SchemaTransformer._create_root_model(*arguments)
+            finally:
+                _describes_nested_values.reset(describes_nested_values)
+            logger.warning("Can't describe the nested values of %s to the model: %s", model_name, error)
+            return model
+
+    @staticmethod
+    def _create_root_model(
+        schema: Dict[str, Any],
+        model_name: str,
+        tool_name_literal: str,
+        docstring: Optional[str],
+        attribute_type: str,
+        is_output_schema: bool,
+    ) -> Type[BaseIOSchema]:
         properties = schema.get("properties")
         model_cache: Dict[str, Type] = {}
         fields = SchemaTransformer._model_fields(schema, schema, model_cache)
