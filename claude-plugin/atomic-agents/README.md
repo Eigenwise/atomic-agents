@@ -103,7 +103,7 @@ Read the `framework` skill's `SKILL.md` if you want to see the routing table and
 
 <!-- shared: version floors -->
 - Python 3.12+ (PEP 695 generics).
-- `atomic-agents>=2.17`, `instructor>=1.18.0,<2`, `pydantic>=2.11.4,<3.0.0`.
+- `atomic-agents>=2.18`, `instructor>=1.18.0,<2`, `pydantic>=2.11.4,<3.0.0`.
 - Provider extras of Instructor for anything but OpenAI (`instructor[anthropic]`, `instructor[groq]`, `instructor[google-genai]`).
 <!-- /shared -->
 

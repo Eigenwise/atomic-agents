@@ -30,7 +30,7 @@ State the plan in one short block and wait for a yes. Include:
 - Package: `<project_name>/`
 - Python: `>=3.12` (Atomic Agents uses PEP 695 generics)
 <!-- shared: version floors -->
-- Dependencies: `atomic-agents>=2.17`, `instructor>=1.18.0,<2` (plus the provider's extra, none for OpenAI), `python-dotenv`, `rich`
+- Dependencies: `atomic-agents>=2.18`, `instructor>=1.18.0,<2` (plus the provider's extra, none for OpenAI), `python-dotenv`, `rich`
 <!-- /shared -->
 - Dev dependencies: `pytest`, `pytest-asyncio`, `ruff`
 - First agent: `<agent-type>` — uses `BasicChatInputSchema`/`BasicChatOutputSchema` unless the agent type calls for custom schemas

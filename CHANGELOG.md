@@ -4,7 +4,7 @@ What changed in each released version of `atomic-agents`, newest first. What can
 
 Atomic Forge tools aren't part of the package. You copy them into your project, so a change to one reaches you when you update your copy.
 
-## Unreleased
+## 2.18.0 (2027-01-01)
 
 Read before upgrading:
 

@@ -269,7 +269,7 @@ Instructor brings the OpenAI SDK, which OpenAI, Ollama, OpenRouter and MiniMax u
 # pyproject.toml
 [project]
 dependencies = [
-    "atomic-agents>=2.17",
+    "atomic-agents>=2.18",
     "instructor>=1.18.0,<2",     # or instructor[anthropic], [groq], [google-genai]
 ]
 ```
