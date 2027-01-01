@@ -13,9 +13,13 @@ logger = logging.getLogger(__name__)
 
 Path = List[Any]
 
+# Python's regex engine can hang on a pattern, so a server's patterns may not reach it. The keywords beside `patternProperties`
+# run its patterns as well, and a `$schema` inside the schema makes jsonschema go on with its own class, which runs `pattern`.
+_KEYWORDS_THAT_RUN_PATTERNS = ("patternProperties", "$schema")
+
 
 def _accept_any_pattern(_validator: Any, _pattern: Any, _value: Any, _schema: Any) -> None:
-    """Leave patterns to the server: they say nothing about nulls, and some keep Python's regex engine busy forever."""
+    """Leave the pattern of a text to the server, it says nothing about nulls."""
 
 
 def _null_checker(validator_class: Any) -> Any:
@@ -65,15 +69,17 @@ def without_refused_nulls(arguments: Dict[str, Any], input_schema: Dict[str, Any
 
     The model may write null for any optional field, also where the server only lets you leave the field out.
     """
-    # Python's regex engine can hang on a pattern for keys as well, and the keywords beside `patternProperties` run those too.
-    if not _holds_null(arguments) or "patternProperties" in str(input_schema):
+    if not _holds_null(arguments):
         return arguments
 
     try:
         validator_class = _null_checker(validator_for(input_schema, default=Draft202012Validator))
         validator_class.check_schema(input_schema)
+        schema = {keyword: value for keyword, value in input_schema.items() if keyword != "$schema"}
+        if any(keyword in str(schema) for keyword in _KEYWORDS_THAT_RUN_PATTERNS):
+            return arguments
         # An empty registry never retrieves remote schemas.
-        validator = validator_class(input_schema, registry=Registry())
+        validator = validator_class(schema, registry=Registry())
         refused = [path for error in validator.iter_errors(arguments) for path in _nulls_behind(error) or ()]
         trimmed = _without_keys(arguments, refused)
         return trimmed if validator.is_valid(trimmed) else arguments

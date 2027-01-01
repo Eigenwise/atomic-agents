@@ -3449,6 +3449,7 @@ PLACE_WITH_OPTIONAL_FIELDS = {
     "properties": {"city": {"type": "string"}, "floor": {"type": "integer"}, "note": {"type": ["string", "null"]}},
     "required": ["city"],
 }
+PLACE_BY_PATTERN = {"properties": {"city": {"type": "string", "pattern": "^G"}, "floor": {"type": "integer"}}}
 HOME_OR_SHOP = {
     "anyOf": [
         {"properties": {"kind": {"const": "home"}, "floor": {"type": "integer"}, "door": {"type": "string"}}},
@@ -3474,7 +3475,7 @@ HOME_OR_SHOP = {
         ),
         (HOME_OR_SHOP, {"kind": "shop", "floor": None, "door": None}, {"kind": "shop", "floor": None}),
         (
-            {"properties": {"city": {"type": "string", "pattern": "^G"}, "floor": {"type": "integer"}}},
+            PLACE_BY_PATTERN,
             {"city": "Antwerp", "floor": None},
             {"city": "Antwerp"},
         ),
@@ -3488,6 +3489,11 @@ HOME_OR_SHOP = {
         ({**PLACE_WITH_OPTIONAL_FIELDS, "required": True}, {"floor": None}, {"floor": None}),
         (
             {**PLACE_WITH_OPTIONAL_FIELDS, "patternProperties": {"^x-": {}}},
+            {"city": "A", "floor": None},
+            {"city": "A", "floor": None},
+        ),
+        (
+            {**PLACE_WITH_OPTIONAL_FIELDS, "$schema": "https://json-schema.org/draft/2020-12/schema"},
             {"city": "A", "floor": None},
             {"city": "A", "floor": None},
         ),
@@ -3507,6 +3513,7 @@ HOME_OR_SHOP = {
         "unanswerable",
         "unusable",
         "patterned-keys",
+        "dialect-of-its-own",
     ],
 )
 async def test_null_is_left_out_only_when_that_makes_the_call_fit(mocked_mcp_connection, place_schema, given, sent):
@@ -3518,6 +3525,23 @@ async def test_null_is_left_out_only_when_that_makes_the_call_fit(mocked_mcp_con
     await tool_class().arun(tool_class.input_schema(tool_name=definition.name, place=given))
 
     session.call_tool.assert_awaited_once_with(name=definition.name, arguments={"place": sent})
+
+
+@pytest.mark.asyncio
+async def test_pattern_is_for_the_server_when_the_schema_refers_to_itself_too(mocked_mcp_connection):
+    session, _ = mocked_mcp_connection
+    definition = session.list_tools.return_value.tools[0]
+    definition.inputSchema = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {"place": PLACE_BY_PATTERN, "next": {"$ref": "#"}},
+    }
+    tool_class = (await fetch_mcp_tools_async(client_session=session))[0]
+    next_stop = {"place": {"city": "Antwerp", "floor": None}}
+
+    await tool_class().arun(tool_class.input_schema(tool_name=definition.name, next=next_stop))
+
+    session.call_tool.assert_awaited_once_with(name=definition.name, arguments={"next": {"place": {"city": "Antwerp"}}})
 
 
 @pytest.mark.asyncio
