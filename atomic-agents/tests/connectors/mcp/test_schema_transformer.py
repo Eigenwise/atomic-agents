@@ -2,6 +2,7 @@ import json
 import logging
 
 import pytest
+from instructor.dsl.partial import Partial
 from jsonschema import Draft202012Validator
 from typing import Any, Dict, List, Optional, Union
 
@@ -944,6 +945,42 @@ def test_unusable_definition_leaves_recursive_ones_working():
     model = SchemaTransformer.create_model_from_schema(schema, "Walk", "walk")
 
     assert model(tool_name="walk", node={"next": {"next": {}}}).node.next.next is not None
+
+
+def test_unusable_length_beside_a_recursive_reference_costs_only_the_description():
+    person = {"$ref": "#/$defs/Person"}
+    home = {"type": "object", "properties": {"owner": person, "city": {"type": "string", "minLength": 1.5}}}
+    schema = {"properties": {"who": person}, "$defs": {"Person": {"type": "object", "properties": {"home": home}}}}
+    model = SchemaTransformer.create_model_from_schema(schema, "Invite", "invite")
+
+    assert model(tool_name="invite", who={"home": IN_GHENT}).who.home == IN_GHENT
+
+
+@pytest.mark.parametrize(
+    ("way_back", "value"),
+    [
+        ({"type": "object", "properties": {"person": {"$ref": "#/$defs/Person"}}}, {"person": {"name": "Bo"}}),
+        ({"description": "Who", "allOf": [{"$ref": "#/$defs/Person"}]}, {"name": "Bo"}),
+        ({"type": "array", "prefixItems": [{"$ref": "#/$defs/Person"}]}, [{"name": "Bo"}]),
+        (
+            {
+                "type": "object",
+                "properties": {"since": {"type": "string"}},
+                "additionalProperties": {"$ref": "#/$defs/Person"},
+            },
+            {"sister": {"name": "Bo"}},
+        ),
+    ],
+    ids=["inline-object", "all-of", "open-tuple", "undeclared-keys"],
+)
+def test_recursive_tool_works_while_its_arguments_stream_in(way_back, value):
+    person = {"type": "object", "properties": {"name": {"type": "string"}, "friend": way_back}}
+    schema = {"properties": {"who": {"$ref": "#/$defs/Person"}}, "$defs": {"Person": person}}
+    model = SchemaTransformer.create_model_from_schema(schema, "Invite", "invite")
+
+    streamed = Partial[model].get_partial_model().model_validate({"who": {"friend": value}})
+
+    assert streamed.model_dump(exclude_none=True) == {"who": {"friend": value}}
 
 
 def test_reference_first_met_inside_an_inline_object_works_elsewhere_too():

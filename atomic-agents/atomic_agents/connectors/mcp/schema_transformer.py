@@ -1,7 +1,7 @@
 """Module for transforming JSON schemas to Pydantic models."""
 
 import logging
-from typing import Any, Callable, Dict, List, Optional, Type, Tuple, Literal, Union, Annotated, ForwardRef, cast
+from typing import Any, Callable, Dict, List, Optional, Type, Tuple, Literal, Union, Annotated, ForwardRef, cast, get_args
 
 from atomic_agents.connectors.mcp.mcp_definition_service import MCPAttributeType
 from jsonschema import Draft202012Validator, validators
@@ -123,12 +123,21 @@ def _usable_type(build_type: Callable[[], Any]) -> Any:
     return described_type
 
 
-def _described_as(value_type: Any, described_type: Any) -> Any:
+def _fill_in_references_later(model: Type[BaseModel], model_cache: Dict[str, Type]) -> None:
+    """Cache a model that no $ref names, so its references to unfinished objects are filled in with those of the others."""
+    model_cache[f"{model.__name__} {id(model)}"] = model
+
+
+def _described_as(value_type: Any, described_type: Any, model_cache: Dict[str, Type]) -> Any:
     """Validate a value as one type, and describe it to the model with the JSON Schema of another, if there is one."""
     if described_type is None:
         return value_type
+    # References are only filled in for the fields of a model, and streaming builds the JSON Schema again without them.
+    description_holder = create_model("DescriptionHolder", descriptions=(List[described_type], ...))
+    _fill_in_references_later(description_holder, model_cache)
 
     def describe_then_validate(source_type: Any, handler: GetCoreSchemaHandler) -> CoreSchema:
+        (described_type,) = get_args(description_holder.model_fields["descriptions"].annotation)
         # Pydantic takes the JSON Schema of a chain from its first step, which passes the value on as it is.
         description = core_schema.no_info_wrap_validator_function(
             lambda value, _validate_described_type: value, handler.generate_schema(described_type)
@@ -364,7 +373,7 @@ class SchemaTransformer:
                     0
                 ]
             )
-            python_type = _described_as(value_type, member_type)
+            python_type = _described_as(value_type, member_type, model_cache)
         # A JSON Schema type array is a union of its listed types.
         elif isinstance(prop_schema.get("type"), list):
             union_types = [
@@ -436,7 +445,9 @@ class SchemaTransformer:
                         python_type = List[items_type]
                         described_type = _usable_type(any_position)
                         if described_type is not None:
-                            python_type = _described_as(_first_that_fits(python_type, described_type), described_type)
+                            python_type = _described_as(
+                                _first_that_fits(python_type, described_type), described_type, model_cache
+                            )
                     else:
                         item_type, _ = SchemaTransformer.json_to_pydantic_field(
                             items_schema, True, root_schema, model_cache, untitled_model_name
@@ -462,10 +473,11 @@ class SchemaTransformer:
                     nested_model = SchemaTransformer._create_nested_model(
                         prop_schema, prop_schema.get("title", untitled_model_name), root_schema, model_cache
                     )
+                    _fill_in_references_later(nested_model, model_cache)
                     bounds = {keyword: prop_schema[keyword] for keyword in _OBJECT_CONSTRAINTS if keyword in prop_schema}
                     return Annotated[nested_model, Field(json_schema_extra=bounds)]
 
-                python_type = _described_as(python_type, _usable_type(nested_object))
+                python_type = _described_as(python_type, _usable_type(nested_object), model_cache)
 
         field_kwargs = {"description": description}
         if required:
