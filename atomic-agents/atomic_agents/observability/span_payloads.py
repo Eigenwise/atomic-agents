@@ -1,14 +1,19 @@
 """Payload serialization, redaction, and bounded failures."""
 
+import copy
 import json
 import logging
 import traceback
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 
 from instructor.core.exceptions import InstructorError
 
 from opentelemetry.trace import Span, Status, StatusCode
 from pydantic import BaseModel, ValidationError
+
+from atomic_agents.agents.atomic_agent import AtomicAgent
+from atomic_agents.agents.atomic_decision import AtomicDecision
+from atomic_agents.base._checked_input import checked_input
 
 from . import installation
 from .tracing_config import TracingConfig
@@ -21,7 +26,6 @@ from .span_attributes import (
     ATTR_OUTPUT,
     ATTR_ERROR_TYPE,
 )
-
 
 logger = logging.getLogger("atomic_agents.observability.tracing")
 
@@ -71,6 +75,18 @@ def _payload_keys(primary: str, output: bool, config: TracingConfig) -> tuple[tu
 def _set_input_safely(span: Span, value: object, primary: str = ATTR_INPUT) -> None:
     config = installation._current_installation().config
     _record_payload(span, _payload_keys(primary, False, config), value, config.hide_inputs, config)
+
+
+def _set_run_input_safely(span: Span, runner: AtomicAgent | AtomicDecision, user_input: object) -> None:
+    """Record a dict as its schema shows it: only the schema knows which fields are secret."""
+    if isinstance(user_input, Mapping) and user_input and span.is_recording():
+        try:
+            # A validator of the schema may change the dict, and the run still has to get what the caller gave.
+            user_input = checked_input(copy.deepcopy(dict(user_input)), runner.input_schema)
+        except Exception as error:
+            logger.debug("Left a dict that doesn't fit out of the trace: %s", type(error).__name__)
+            return
+    _set_input_safely(span, user_input)
 
 
 def _set_output_safely(span: Span, value: object, primary: str = ATTR_OUTPUT, *, config: TracingConfig) -> None:

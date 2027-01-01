@@ -195,9 +195,7 @@ class InputSanitizer:
 Guard against prompt injection attacks:
 
 ```python
-from typing import List
-from pydantic import Field
-from atomic_agents import BaseIOSchema
+from atomic_agents import AgentConfig, AtomicAgent, BasicChatOutputSchema
 from atomic_agents.context import SystemPromptGenerator
 
 
@@ -249,7 +247,7 @@ def create_secure_agent(client) -> AtomicAgent:
     return AtomicAgent[SecureInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
-            model="gpt-4o-mini",
+            model="gpt-6-luna",
             system_prompt_generator=PromptInjectionGuard.get_safe_system_prompt()
         )
     )
@@ -370,7 +368,8 @@ class ConstrainedOutputSchema(BaseIOSchema):
 
 ### User-Level Rate Limiting
 
-Prevent abuse with per-user limits:
+Prevent abuse with per-user limits. These are for your own users. When it's the provider that says no, see
+[Handle errors and retries](error-handling.md).
 
 ```python
 import time
@@ -598,7 +597,7 @@ class SecureConfig:
             raise ValueError("rate_limit_rpm must be positive")
 
         # Model whitelist
-        valid_models = {"gpt-4o", "gpt-4o-mini", "gpt-4-turbo"}
+        valid_models = {"gpt-6-luna", "gpt-5.6-terra"}
         for model in self.allowed_models:
             if model not in valid_models:
                 raise ValueError(f"Invalid model: {model}")
@@ -610,7 +609,7 @@ def load_secure_config() -> SecureConfig:
 
     return SecureConfig(
         api_key=os.environ["OPENAI_API_KEY"],
-        allowed_models=os.getenv("ALLOWED_MODELS", "gpt-4o-mini").split(","),
+        allowed_models=os.getenv("ALLOWED_MODELS", "gpt-6-luna").split(","),
         max_tokens=int(os.getenv("MAX_TOKENS", "4096")),
         rate_limit_rpm=int(os.getenv("RATE_LIMIT_RPM", "60"))
     )

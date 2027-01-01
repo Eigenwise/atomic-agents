@@ -38,6 +38,25 @@ def test_system_prompt_generator_default_initialization():
     assert generator.context_providers == {}
 
 
+def test_the_context_by_itself_is_what_the_prompt_ends_with():
+    providers = {
+        "first": MockContextProvider("First", "One"),
+        "silent": MockContextProvider("Silent", ""),
+        "second": MockContextProvider("Second", "Two\n"),
+    }
+    generator = SystemPromptGenerator(context_providers=providers)
+
+    context = generator.generate_context()
+
+    assert context == "# EXTRA INFORMATION AND CONTEXT\n## First\nOne\n\n## Second\nTwo"
+    assert generator.generate_prompt().endswith(f"\n\n{context}")
+
+
+@pytest.mark.parametrize("providers", [{}, {"silent": MockContextProvider("Silent", "")}])
+def test_the_context_by_itself_is_empty_when_no_provider_has_something_to_say(providers):
+    assert SystemPromptGenerator(context_providers=providers).generate_context() == ""
+
+
 def test_system_prompt_generator_custom_initialization():
     background = ["Custom background"]
     steps = ["Step 1", "Step 2"]
@@ -175,3 +194,26 @@ def test_base_system_prompt_generator_with_no_context_providers():
     generator = MockSystemPromptGenerator(system_prompt="Test prompt")
     assert generator.context_providers == {}
     assert repr(generator) == "MockSystemPromptGenerator (providers=[])"
+
+
+def test_provider_registered_on_one_generator_stays_out_of_another():
+    context_providers = {"provider1": MockContextProvider("Provider 1", "Info 1")}
+    generator = SystemPromptGenerator(context_providers=context_providers)
+    other = SystemPromptGenerator(context_providers=context_providers)
+
+    generator.context_providers["provider2"] = MockContextProvider("Provider 2", "Info 2")
+
+    assert list(context_providers) == ["provider1"]
+    assert "Provider 2" not in other.generate_prompt()
+
+
+def test_lines_added_to_the_callers_lists_reach_the_prompt():
+    background, steps = ["Custom background"], ["Step 1"]
+    generator = SystemPromptGenerator(background=background, steps=steps)
+
+    background.append("Background added later")
+    steps.append("Step added later")
+
+    prompt = generator.generate_prompt()
+    assert "Background added later" in prompt
+    assert "Step added later" in prompt

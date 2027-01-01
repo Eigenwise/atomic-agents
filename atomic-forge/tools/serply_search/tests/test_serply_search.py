@@ -15,7 +15,6 @@ from tool.serply_search import (  # noqa: E402
     SerplySearchToolOutputSchema,
 )
 
-
 SEARCH_HIT = {
     "title": "Welcome to Python.org",
     "description": "Python is a programming language that lets you work quickly.",

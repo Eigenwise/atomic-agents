@@ -35,7 +35,7 @@ def native_agent(stage, history=None, fail_first=False):
                 "id": "chatcmpl-offline",
                 "object": "chat.completion",
                 "created": 1,
-                "model": "gpt-4o-mini",
+                "model": "gpt-6-luna",
                 "choices": [
                     {
                         "index": 0,
@@ -64,7 +64,7 @@ def native_agent(stage, history=None, fail_first=False):
         agent = AtomicAgent[stage.MovieReviewInput, stage.MovieGenreOutput](
             AgentConfig(
                 client=client,
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
                 model_api_parameters={"max_retries": 1},
                 system_prompt_generator=stage._create_system_prompt(),
                 history=history,

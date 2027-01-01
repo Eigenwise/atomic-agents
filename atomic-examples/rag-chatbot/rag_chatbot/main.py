@@ -15,7 +15,6 @@ from rag_chatbot.services.factory import create_vector_db_service
 from rag_chatbot.services.base import BaseVectorDBService
 from rag_chatbot.config import CHUNK_SIZE, CHUNK_OVERLAP, NUM_CHUNKS_TO_RETRIEVE, VECTOR_DB_TYPE
 
-
 console = Console()
 
 WELCOME_MESSAGE = """

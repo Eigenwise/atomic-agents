@@ -10,7 +10,7 @@
 
 ## Rules enforced by `BaseIOSchema`
 
-`BaseIOSchema` is a Pydantic `BaseModel` plus a metaclass hook that fails at class-definition time if:
+`BaseIOSchema` is a Pydantic `BaseModel` whose `__pydantic_init_subclass__` hook fails at class-definition time if:
 
 - The class has no docstring, or only whitespace.
 
@@ -23,7 +23,7 @@ from atomic_agents import BaseIOSchema
 class SearchQuery(BaseIOSchema):
     """Parameters for a web search issued by the agent."""
 
-    query: str = Field(..., description="Natural-language search query.")
+    query: str = Field(..., min_length=1, description="Natural-language search query.")
     limit: int = Field(default=10, ge=1, le=100, description="Maximum results to return.")
 ```
 
@@ -81,7 +81,7 @@ class DateRange(BaseIOSchema):
         return self
 ```
 
-Validation errors surface as Instructor retries (up to `max_retries`) and fire the `parse:error` hook. See `agents.md`.
+Validation errors surface as Instructor retries (up to `max_retries`) and fire the `parse:error` hook. See `hooks.md`.
 
 ## Composition, unions, enums
 

@@ -40,11 +40,10 @@ def create_async_chat_agent() -> AtomicAgent[ChatRequest, ChatResponse]:
         ValueError: If OPENAI_API_KEY environment variable is not set
     """
     api_key = get_api_key()
-    client = instructor.from_openai(openai.AsyncOpenAI(api_key=api_key))
+    client = instructor.from_openai(openai.AsyncOpenAI(api_key=api_key), mode=instructor.Mode.JSON_SCHEMA)
     config = AgentConfig(
         client=client,
         model=MODEL_NAME,
-        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=_create_system_prompt(),
     )
     return AtomicAgent[ChatRequest, ChatResponse](config=config)

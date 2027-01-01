@@ -4,7 +4,13 @@ import pytest
 from unittest.mock import ANY, patch, MagicMock
 from datetime import datetime
 
-from youtube_transcript_api import FetchedTranscript, FetchedTranscriptSnippet, NoTranscriptFound, TranscriptsDisabled
+from youtube_transcript_api import (
+    FetchedTranscript,
+    FetchedTranscriptSnippet,
+    Transcript,
+    TranscriptList,
+    TranscriptsDisabled,
+)
 
 # Add the parent directory of 'tests' to the Python path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -106,21 +112,50 @@ def test_youtube_transcript_tool_with_language():
         assert result.transcript == "Never gonna give you up Never gonna let you down"
 
 
+def available_transcripts(manual: list[str], generated: list[str]) -> TranscriptList:
+    def by_language_code(language_codes: list[str], is_generated: bool) -> dict[str, Transcript]:
+        return {
+            code: Transcript(MagicMock(), "9bZkp7q19f0", "https://captions.example", code, code, is_generated, [])
+            for code in language_codes
+        }
+
+    return TranscriptList("9bZkp7q19f0", by_language_code(manual, False), by_language_code(generated, True), [])
+
+
+@pytest.mark.parametrize(
+    ("manual", "generated", "expected"),
+    [
+        ([], ["ko"], ("ko", True)),
+        (["de", "ko"], ["ko"], ("ko", False)),
+        (["de", "ko"], [], ("de", False)),
+        (["de", "en"], ["ko"], ("en", False)),
+        (["ar", "en-GB"], ["ko"], ("en-GB", False)),
+    ],
+)
+def test_omitted_language_falls_back_to_the_spoken_language(manual, generated, expected):
+    def fetch_transcript(transcript: Transcript, preserve_formatting: bool = False) -> tuple[str, bool]:
+        return transcript.language_code, transcript.is_generated
+
+    with (
+        patch(
+            "tool.youtube_transcript_scraper.YouTubeTranscriptApi.list",
+            return_value=available_transcripts(manual, generated),
+        ),
+        patch.object(Transcript, "fetch", fetch_transcript),
+    ):
+        assert YouTubeTranscriptTool._fetch_transcript("9bZkp7q19f0", None) == expected
+
+
 def test_youtube_transcript_tool_no_transcript():
     mock_api_key = "mock_api_key"
-    mock_video_url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    mock_video_url = "https://www.youtube.com/watch?v=9bZkp7q19f0"
 
     with patch(
-        FETCH_TARGET,
-        autospec=True,
-        side_effect=NoTranscriptFound(
-            video_id="dQw4w9WgXcQ",
-            requested_language_codes=["en"],
-            transcript_data=None,
-        ),
+        "tool.youtube_transcript_scraper.YouTubeTranscriptApi.list",
+        return_value=available_transcripts(manual=[], generated=["ko"]),
     ):
         youtube_transcript_tool = YouTubeTranscriptTool(YouTubeTranscriptToolConfig(api_key=mock_api_key))
-        input_schema = YouTubeTranscriptToolInputSchema(video_url=mock_video_url)
+        input_schema = YouTubeTranscriptToolInputSchema(video_url=mock_video_url, language="en")
 
         with pytest.raises(Exception) as excinfo:
             youtube_transcript_tool.run(input_schema)

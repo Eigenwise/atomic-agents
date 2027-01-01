@@ -24,13 +24,13 @@ To run the Web Search Agent:
 
 1. Setting up SearXNG server if you haven't:
 
-Make sure to add these lines to `settings.tml`:
+Make sure to add these lines to `settings.yml`:
 
    ```yaml
    search:
-   formats:
-      - html
-      - json
+     formats:
+       - html
+       - json
    ```
 
 1. Clone the Atomic Agents repository:
@@ -97,7 +97,7 @@ Set the `SEARXNG_BASE_URL` environment variable to `http://localhost:8080/` in y
 
 
 Note: for the agent to communicate with SearxNG, the instance must enable the JSON engine, which is disabled by default.
-Edit `/etc/searxng/settings.yml` and add `- json` in the `search.formats` section, then restart the container.
+Add the `search.formats` lines from step 1 to `my-instance/searxng/settings.yml`, then restart the container.
 
 
 ## Customization

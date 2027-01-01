@@ -1,35 +1,41 @@
 # Hooks
 
 ## Contents
-- The five events
+- The events
 - Registration and management
 - Telemetry pattern
 - Validation-error inspection
-- Retry pattern
+- Errors and retries
 - Production logging
 - Common mistakes
 
-Atomic Agents surfaces Instructor's hook system on every agent. Use hooks for telemetry, validation-error inspection, retries, and logging rather than wrapping `run()` in `try/except`.
+Atomic Agents surfaces Instructor's hook system on every agent. Use hooks for telemetry, validation-error inspection and logging. A hook only watches: `run()` still raises, so catch the failure around it.
 
 Full working example in the repo: `atomic-examples/hooks-example/hooks_example/main.py`.
 
-## The five events
+## The events
 
-| Event | Fires | Handler receives |
-|---|---|---|
-| `completion:kwargs` | Before the model call | Full kwargs dict (model, messages, `response_model`, tools, …) |
-| `completion:response` | After a successful model response | Raw completion object |
-| `completion:error` | On any provider/HTTP error | Exception instance |
-| `parse:error` | When Pydantic validation fails on the parsed response | `ValidationError` instance |
-| `completion:last_attempt` | On the final retry before `run()` raises | Exception instance |
+<!-- shared: docs/guides/hooks.md#Supported Hook Events -->
+| Event | Fires | The handler receives |
+|-------|-------|----------------------|
+| `completion:kwargs` | Before each request | The request as keyword arguments (`messages`, `model`, `tools`, `tool_choice`), so take `**kwargs` |
+| `completion:response` | After each answer, also one that then fails validation | The raw completion |
+| `completion:usage` | After an answer that reports token usage | The usage object |
+| `parse:error` | Each time an answer fails validation | The `ValidationError` |
+| `completion:error` | When the call to the provider fails | The exception |
+| `completion:last_attempt` | When the last attempt fails, before `run()` raises | The exception |
+| `token:counted` | Each time `get_context_token_count()` runs | The `TokenCountResult` |
 
-`parse:error` fires *before* Instructor retries. If Instructor's built-in retry succeeds, `completion:response` fires and `parse:error` does not re-fire for that call.
+`parse:error`, `completion:error` and `completion:last_attempt` also pass `attempt_number`, `max_attempts` and
+`is_last_attempt` as keyword arguments, and `completion:usage` passes `attempt_number`. A handler that doesn't take
+them is called without them.
+<!-- /shared -->
 
 ## Registration and management
 
 ```python
-def on_response(resp): ...
-def on_error(err):     ...
+def on_response(response): ...
+def on_error(error):    ...
 
 agent.register_hook("completion:response", on_response)
 agent.register_hook("completion:error",    on_error)
@@ -58,13 +64,13 @@ Keep handlers cheap. They run synchronously in the request path — a slow logge
 ```python
 import time
 
-metrics = {"requests": 0, "errors": 0, "parse_errors": 0, "total_ms": 0.0}
+metrics = {"attempts": 0, "errors": 0, "parse_errors": 0, "total_ms": 0.0}
 _t0: float | None = None
 
 def on_kwargs(**_):
     global _t0
     _t0 = time.perf_counter()
-    metrics["requests"] += 1
+    metrics["attempts"] += 1
 
 def on_response(_resp, **_):
     metrics["total_ms"] += (time.perf_counter() - _t0) * 1000
@@ -97,43 +103,9 @@ def on_parse_error(error):
 
 Pydantic's `err["type"]` (`"missing"`, `"string_too_short"`, `"literal_error"`, …) identifies what the model got wrong. Use it to sharpen field `description=` text or tighten `Literal` sets.
 
-## Retry pattern
+## Errors and retries
 
-Instructor already retries `parse:error` internally (`max_retries` on the client). For provider-level failures (429, 5xx, timeouts) use hooks + an outer loop:
-
-```python
-import time
-
-class Retrier:
-    def __init__(self, max_attempts=3, base_delay=1.0):
-        self.max_attempts = max_attempts
-        self.base_delay = base_delay
-        self.attempt = 0
-
-    def on_error(self, error):
-        self.attempt += 1
-        msg = str(error).lower()
-        if self.attempt < self.max_attempts and any(
-            t in msg for t in ("rate limit", "timeout", "503", "502", "504")
-        ):
-            time.sleep(self.base_delay * (2 ** (self.attempt - 1)))
-
-    def on_success(self, _resp):
-        self.attempt = 0
-
-def run_with_retry(agent, inp, r: Retrier):
-    r.attempt = 0
-    while True:
-        try:
-            return agent.run(inp)
-        except Exception:
-            if r.attempt >= r.max_attempts:
-                raise
-
-r = Retrier()
-agent.register_hook("completion:error",    r.on_error)
-agent.register_hook("completion:response", r.on_success)
-```
+A hook can't retry a call or keep its error from your code, so don't build a retry loop on hooks. The provider SDK already sends a request again after a rate limit, a 5xx or a timeout, and Instructor asks again when the answer doesn't fit the schema. What still fails comes out of `run()` as `InstructorRetryException`, with the original error as its `__cause__`. [Handle errors and retries](https://eigenwise.github.io/atomic-agents/guides/error-handling.html) shows how to catch it and set the number of tries.
 
 ## Production logging
 
@@ -167,8 +139,8 @@ Don't log full request/response payloads — they can contain user PII and infla
 
 ## Common mistakes
 
-- Raising from inside a hook — hook exceptions propagate and can mask the original error. Log and return.
+- Raising from a hook to stop a call. Instructor catches it and only warns, so `run()` carries on.
 - Doing slow I/O in a hook — blocks every `run()`. Push to a queue if the work is heavy.
-- Assuming `parse:error` fires on every validation failure — Instructor's internal retry may resolve it before the handler sees a definitive failure. Pair with `completion:last_attempt` for final-failure signals.
+- Reading `parse:error` as a failed `run()` — a retry may still succeed. `completion:last_attempt` is the final failure.
 - Using `agent.hooks_enabled()` — it is a read-only **property**, not a method. Drop the parentheses.
 - Registering the same handler twice — duplicates run twice. `unregister_hook` the old one first.

@@ -29,7 +29,6 @@ class MCPConfig:
 
     openai_model: str = "gpt-5.6-terra"
     openai_api_key: str = os.getenv("OPENAI_API_KEY")
-    reasoning_effort: str = "none"
 
     # Command to run the STDIO server.
     # In practice, this could be something like "pipx some-other-persons-server or npx some-other-persons-server
@@ -43,7 +42,7 @@ class MCPConfig:
 
 config = MCPConfig()
 console = Console()
-client = instructor.from_openai(openai.OpenAI(api_key=config.openai_api_key))
+client = instructor.from_openai(openai.OpenAI(api_key=config.openai_api_key), mode=instructor.Mode.JSON_SCHEMA)
 
 
 class FinalResponseSchema(BaseIOSchema):
@@ -178,7 +177,6 @@ def main():
             AgentConfig(
                 client=client,
                 model=config.openai_model,
-                model_api_parameters={"reasoning_effort": config.reasoning_effort},
                 history=history,
                 system_prompt_generator=SystemPromptGenerator(
                     background=[

@@ -63,7 +63,7 @@ To use this tool, you'll need a YouTube API key. Follow these steps to obtain on
   - `https://www.youtube.com/live/dQw4w9WgXcQ`
 
   Extra query parameters and fragments are ignored. Anything else raises `ValueError` before a request is made.
-- `language` (Optional[str]): Language code for the transcript (e.g., `'en'` for English).
+- `language` (Optional[str]): Language code for the transcript (e.g., `'en'` for English). When omitted, English is used if available, otherwise the spoken language or another available one.
 
 ### Output Schema
 - `transcript` (str): Transcript of the YouTube video.

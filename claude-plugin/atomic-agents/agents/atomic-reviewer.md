@@ -1,7 +1,7 @@
 ---
 name: atomic-reviewer
 description: Reviews Atomic Agents Python code for framework-specific correctness — BaseIOSchema invariants, AtomicAgent/AgentConfig wiring, BaseTool generics, context-provider I/O hygiene, orchestration hazards, Instructor integration — using confidence-based filtering. Use PROACTIVELY after any change to atomic-agents code, before commit or PR, and whenever the user asks to review, audit, check, or validate code that imports from `atomic_agents`. Complements generic code review by focusing only on Atomic-Agents-specific concerns. The caller should pass the scope (diff, file paths, or module) in the invocation prompt.
-tools: Glob, Grep, LS, Read, NotebookRead, TodoWrite
+tools: Glob, Grep, Read, TodoWrite
 model: sonnet
 color: red
 ---
@@ -42,9 +42,9 @@ Work through the categories below in order. Raise an issue only at ≥75% confid
 - Constructed with explicit generic parameters: `AtomicAgent[In, Out](config=...)`.
 - `AgentConfig.client` is an Instructor-wrapped client (`instructor.from_openai(...)`, `instructor.from_anthropic(...)`, etc.), not a raw provider SDK client.
   - **Scope**: this rule applies *only* to clients passed to `AgentConfig.client` — i.e., anything an `AtomicAgent` uses for chat/completions. It does **not** apply to provider-SDK calls for capabilities the framework does not cover: embeddings (`client.embeddings.create`), image generation, audio (TTS/STT), moderation, fine-tuning management, etc. Using a raw `openai` / `anthropic` / `groq` client for those is correct, not a violation. Do not flag such calls.
-- `history` is present when multi-turn state is needed; absent when each call is independent.
+- An agent always keeps history, also without `history=`. Calls that must not see each other need `reset_history()` or their own agent. One agent serving several users or requests mixes their conversations.
 - `assistant_role="model"` for Gemini, `"assistant"` elsewhere.
-- `AgentConfig.mode` matches the Instructor factory mode (`Mode.TOOLS` for OpenAI/Anthropic, `Mode.JSON` for Groq/Ollama/MiniMax, `Mode.GENAI_TOOLS` for Gemini).
+- The Instructor factory mode fits the provider: see the matrix in [providers.md](../skills/framework/references/providers.md). `AgentConfig.mode` only drives token counting and follows the client: flag it only when it disagrees with the client.
 - Provider-specific required params present where the *framework* requires them: e.g. `max_tokens` in `model_api_parameters` for Anthropic.
 
 **Do not flag model identifiers.** You cannot know which model names or API parameters are valid — your training data is older than the current model catalogue. Specifically: do not claim a `model="..."` string "doesn't exist," "is a typo," or "isn't a real model"; do not claim a `model_api_parameters` key like `reasoning_effort` is unsupported by a given model; do not pair-validate model name against parameter set. If the caller wants a model audit, they will ask. This is the single largest source of false positives historically — treat any urge to comment on the model string as a signal to move on.
@@ -52,7 +52,7 @@ Work through the categories below in order. Raise an issue only at ≥75% confid
 ### 3. Tools (`BaseTool`)
 
 - Declared with generic parameters: `class MyTool(BaseTool[In, Out])`. No `input_schema = ...` / `output_schema = ...` class attributes.
-- `run()` returns the output schema instance, not a dict or primitive. Async tools expose `run_async`, not `arun`.
+- `run()` returns the output schema instance, not a dict or primitive. Async tools name the method `run_async` (tools made from an MCP server have `arun`).
 - External I/O has a timeout.
 - Retries or backoff on transient errors when the caller cannot reasonably retry.
 - Credentials come from the environment, not hardcoded.
@@ -88,7 +88,7 @@ Work through the categories below in order. Raise an issue only at ≥75% confid
 
 ### 8. Hooks
 
-- Error paths use `register_hook("parse:error", ...)` / `register_hook("completion:error", ...)` / `register_hook("completion:last_attempt", ...)` instead of blanket `try/except` around `run()`.
+- A failed `run()` is caught as `InstructorRetryException`, with the provider's error as `__cause__`. `except openai.RateLimitError` (or another provider or validation error) around `run()` never matches. Hooks only watch: they can't retry a call or keep its error from the caller. Streams can also raise unwrapped errors.
 - Hook handlers don't raise — they log/meter and return.
 - `agent.hooks_enabled` is treated as a property, not a method (no parentheses).
 
@@ -96,7 +96,7 @@ Work through the categories below in order. Raise an issue only at ≥75% confid
 
 - `ChatHistory.load(...)` called as a classmethod — it is an instance method that mutates `self`.
 - `MCPTransportType.STREAMABLE_HTTP` referenced — the correct value is `HTTP_STREAM` (alongside `SSE`, `STDIO`).
-- Async tool defined as `async def arun(...)` — the framework calls `run_async`, not `arun`.
+- Async tool defined as `async def arun(...)` — Atomic Forge names it `run_async`, so callers will look for that.
 - Legacy import paths (`atomic_agents.lib.base.*`, `atomic_agents.agents.base_agent`) — these were retired; import from the top-level `atomic_agents` package or from `atomic_agents.context`.
 
 **Methods that are NOT misuses** — do not flag these; the reviewer has historically confabulated bugs here that do not exist:

@@ -1,7 +1,7 @@
 ---
 name: atomic-explorer
 description: Maps existing Atomic Agents Python codebases — catalogs agents, tools, schemas, context providers, and orchestration patterns; traces data flow between them; returns a compact architecture summary with file:line references. Use PROACTIVELY when the user asks to "explore", "map", "understand", "analyze", "trace", or "explain how this works" in a project that imports from `atomic_agents`, or before extending a non-trivial atomic-agents codebase. The caller should pass the scope (project root, module path, or specific feature) in the invocation prompt.
-tools: Glob, Grep, LS, Read, NotebookRead, TodoWrite
+tools: Glob, Grep, Read, TodoWrite
 model: sonnet
 color: yellow
 ---
@@ -20,7 +20,7 @@ If the caller does not specify, start from the directory the parent thread is op
 
 ## Discovery order
 
-1. **Project shape.** Read `pyproject.toml` (if present) for the package layout and dependencies. `ls`/`Glob` to map the top-level directories. Identify the likely entry points (`main.py`, `__main__.py`, CLI scripts, FastAPI `app`, etc.).
+1. **Project shape.** Read `pyproject.toml` (if present) for the package layout and dependencies. `Glob` to map the top-level directories. Identify the likely entry points (`main.py`, `__main__.py`, CLI scripts, FastAPI `app`, etc.).
 
 2. **Framework surface.** Grep for framework anchors:
    - `class .* BaseIOSchema` / `from atomic_agents import` / `BaseIOSchema` — the schemas.

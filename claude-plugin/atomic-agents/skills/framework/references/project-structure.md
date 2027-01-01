@@ -77,6 +77,7 @@ Split schemas by direction (`inputs.py`, `outputs.py`) only when they start to c
 
 ## `pyproject.toml` template
 
+<!-- shared: version floors -->
 ```toml
 [project]
 name = "my-app"
@@ -88,9 +89,9 @@ license = { text = "MIT" }
 authors = [{ name = "Your Name", email = "you@example.com" }]
 
 dependencies = [
-    "atomic-agents>=2.7",
-    "instructor[openai]>=1.14",   # swap extras per provider
-    "pydantic>=2",
+    "atomic-agents>=2.18",
+    "instructor>=1.18.0,<2",   # OpenAI works as is; other providers add an extra, e.g. instructor[anthropic]
+    "pydantic>=2.11.4,<3.0.0",
     "python-dotenv>=1",
     "rich>=13",
 ]
@@ -109,8 +110,9 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["my_app"]
 ```
+<!-- /shared -->
 
-`instructor[openai]` pulls in the `openai` package. Use `[anthropic]`, `[groq]`, `[google-genai]` for other providers. The monorepo depends on instructor extras specifically to keep provider SDK versions consistent.
+`instructor` brings the `openai` package along. Add `[anthropic]`, `[groq]` or `[google-genai]` for those providers.
 
 ## Configuration pattern
 
@@ -126,9 +128,7 @@ load_dotenv()
 class Config:
     openai_api_key: str
     model: str = "gpt-5.6-terra"
-    reasoning_effort: str = "none"
     max_completion_tokens: int = 2048
-    temperature: float = 0.2
 
     @classmethod
     def from_env(cls) -> "Config":

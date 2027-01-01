@@ -2,93 +2,101 @@ name: Code Quality & Tests
 
 on:
   push:
-    branches: [ main, v2.0 ]
+    branches: [ main ]
   pull_request:
-    branches: [ main, v2.0 ]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   quality:
+    name: Black, Flake8 and Pyright
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: '3.12'
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v4
-        with:
-          version: "latest"
-
-      - name: Cache uv
-        uses: actions/cache@v4
-        id: cache
-        with:
-          path: ~/.cache/uv
-          key: uv-${{ runner.os }}-python-${{ runner.python-version }}-${{ hashFiles('**/uv.lock') }}
-          restore-keys: |
-            uv-${{ runner.os }}-python-${{ runner.python-version }}-
-
       - name: Install Dependencies
-        run: |
-          uv sync
-          uv run pip list  # Verify installation
-
-      - name: Verify Black Installation
-        run: |
-          uv run which black || echo "Black not found"
-          uv run black --version
+        run: uv sync --locked
 
       - name: Run Black Check
-        run: |
-          uv run black --check atomic-agents atomic-assembler atomic-examples atomic-forge
-        if: success()
+        run: uv run black --check atomic-agents atomic-assembler atomic-examples atomic-forge
 
       - name: Run Flake8
         run: uv run flake8 --extend-exclude=.venv atomic-agents atomic-assembler atomic-examples atomic-forge
-        if: success()
 
-      - name: Check AgentConfig constructor typing
-        run: uvx --from pyright==1.1.414 pyright atomic-agents/tests/agents/test_config_defaults_typing.py
+      - name: Check with pyright what a user's editor sees
+        run: uvx --from pyright==1.1.414 pyright atomic-agents/tests/agents/test_config_defaults_typing.py atomic-agents/tests/test_typed_program.py
 
-      - name: Run Tests
-        run: uv run pytest --cov=atomic_agents atomic-agents
-        if: success()
-
-  forge-tools:
-    name: Forge tool tests
-    runs-on: ubuntu-latest
+  tests:
+    name: Tests (Python ${{ matrix.python-version }}, ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ['3.12', '3.13', '3.14']
+        include:
+          - os: windows-latest
+            python-version: '3.14'
+    runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - uses: actions/checkout@v7
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "latest"
+          python-version: ${{ matrix.python-version }}
 
-      - name: Run each tool's tests in its own environment
+      - name: Install Dependencies
+        run: uv sync --locked
+
+      - name: Run framework and assembler tests
+        run: uv run pytest --cov=atomic_agents atomic-agents atomic-assembler/tests
+
+  member-tests:
+    name: ${{ matrix.name }} tests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Forge tool
+            directory: atomic-forge/tools
+          - name: Example
+            directory: atomic-examples
+            uv-arguments: --with pytest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: '3.12'
+          cache-suffix: ${{ matrix.name }}
+
+      - name: Run each project's tests in its own environment
         run: |
           failed=()
-          for tool_dir in atomic-forge/tools/*/; do
-            echo "::group::${tool_dir}"
-            if ! uv run --frozen --isolated --project "$tool_dir" pytest "${tool_dir}tests"; then
-              failed+=("$tool_dir")
+          for tests_directory in ${{ matrix.directory }}/*/tests; do
+            project_directory="${tests_directory%/tests}"
+            echo "::group::${project_directory}"
+            if ! uv run --frozen --isolated --project "$project_directory" ${{ matrix.uv-arguments }} pytest "$tests_directory"; then
+              failed+=("$project_directory")
             fi
             echo "::endgroup::"
           done
           if [ "${#failed[@]}" -gt 0 ]; then
-            echo "::error::Forge tool tests failed in: ${failed[*]}"
+            echo "::error::${{ matrix.name }} tests failed in: ${failed[*]}"
             exit 1
           fi
 
@@ -96,17 +104,12 @@ jobs:
     name: Fresh install imports every subpackage
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - uses: actions/checkout@v7
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "latest"
+          python-version: '3.12'
 
       - name: Build wheel
         run: uv build --wheel --out-dir dist
@@ -116,6 +119,14 @@ jobs:
           uv venv fresh-install-venv
           uv pip install --python fresh-install-venv "atomic-agents[observability] @ $(ls dist/*.whl)"
           uv pip install --python fresh-install-venv opentelemetry-sdk
+
+      - name: Check with mypy that the installed package shares its types
+        run: |
+          uv pip install --python fresh-install-venv mypy==2.5.0 pytest
+          mkdir typed-program
+          cp atomic-agents/tests/test_typed_program.py typed-program/
+          cd typed-program
+          ../fresh-install-venv/bin/python -m mypy --strict --warn-unused-ignores test_typed_program.py
 
       - name: Verify OpenInference is absent
         run: |
@@ -251,17 +262,12 @@ jobs:
     name: Tests on the lowest allowed version of every direct dependency
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - uses: actions/checkout@v7
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "latest"
+          python-version: '3.12'
 
       - name: Resolve runtime dependencies at their declared floors
         run: |

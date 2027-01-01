@@ -5,6 +5,9 @@ import openai
 from pydantic import Field
 from typing import List
 import os
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # API Key setup
 API_KEY = ""
@@ -61,9 +64,8 @@ class NutritionAnalysisOutput(BaseIOSchema):
 # Configure the nutrition analysis system
 nutrition_analyzer = AtomicAgent[NutritionAnalysisInput, NutritionAnalysisOutput](
     config=AgentConfig(
-        client=instructor.from_openai(openai.OpenAI(api_key=API_KEY)),
+        client=instructor.from_openai(openai.OpenAI(api_key=API_KEY), mode=instructor.Mode.JSON_SCHEMA),
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=SystemPromptGenerator(
             background=[
                 "You are a specialized nutrition label analyzer.",

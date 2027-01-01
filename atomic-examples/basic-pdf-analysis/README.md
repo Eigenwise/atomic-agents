@@ -46,7 +46,7 @@ This example demonstrates how to use the Atomic Agents framework to analyze a PD
 
 ### 2. Agent
 A specialized agent configured with:
-- Google generative AI gemini-2.0-flash model
+- Google generative AI gemini-3.5-flash-lite model
 - Custom system prompt
 - Structured data validation
 

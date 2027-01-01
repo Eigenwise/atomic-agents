@@ -105,6 +105,8 @@ _MATH_FUNCTIONS = {
     )
 }
 _MATH_FUNCTIONS.update(abs=sympy.Abs, ln=sympy.log)
+# Given one by one, SymPy takes the third operand for a polynomial generator.
+_MATH_FUNCTIONS.update(gcd=lambda *operands: sympy.gcd(operands), lcm=lambda *operands: sympy.lcm(operands))
 _MATH_CONSTANTS = {
     name: getattr(sympy, name) for name in ("pi", "E", "I", "oo", "nan", "GoldenRatio", "EulerGamma", "Catalan")
 }

@@ -74,9 +74,8 @@ class AnalysisOutput(BaseIOSchema):
 # ---------------------------------------------------------------------------
 agent = AtomicAgent[AnalysisInput, AnalysisOutput](
     config=AgentConfig(
-        client=instructor.from_openai(openai.OpenAI(api_key=API_KEY)),
+        client=instructor.from_openai(openai.OpenAI(api_key=API_KEY), mode=instructor.Mode.JSON_SCHEMA),
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         system_prompt_generator=SystemPromptGenerator(
             background=[
                 "You are an image analysis assistant.",

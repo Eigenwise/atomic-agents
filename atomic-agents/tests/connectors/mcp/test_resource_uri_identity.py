@@ -1,14 +1,15 @@
 """Preserve MCP resource identifiers across catalog discovery and reads."""
 
+from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 from mcp import types
 
+from atomic_agents.connectors.mcp import mcp_factory
 from atomic_agents.connectors.mcp.mcp_definition_service import MCPDefinitionService
 from atomic_agents.connectors.mcp.mcp_factory import fetch_mcp_resources_async
-
 
 ENCODED_URIS = [
     "resource://bucket/key%2Fvalue",
@@ -106,3 +107,39 @@ async def test_adapter_keeps_explicit_template_placeholders(adapter: str) -> Non
 
     assert definition.uri == "resource://bucket/%7Bliteral%7D/{item}"
     assert definition.input_schema["required"] == ["item"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("persistent", [True, False])
+@pytest.mark.parametrize(
+    "arguments, uri",
+    [
+        ({"topic": "ai"}, "notes://ai"),
+        ({"topic": "ai", "limit": "5"}, "notes://ai?limit=5"),
+        ({"topic": "ai", "query": "a & b", "limit": "5"}, "notes://ai?query=a%20%26%20b&limit=5"),
+        ({"topic": "ai", "query": "{topic}"}, "notes://ai?query=%7Btopic%7D"),
+    ],
+)
+async def test_query_parameters_are_separate_and_optional(
+    monkeypatch: pytest.MonkeyPatch, persistent: bool, arguments: dict[str, str], uri: str
+) -> None:
+    session = resource_session("notes://static")
+    session.list_resources.return_value = types.ListResourcesResult(resources=[])
+    session.list_resource_templates.return_value = types.ListResourceTemplatesResult(
+        # FastMCP writes a function's query parameters this way.
+        resourceTemplates=[types.ResourceTemplate(name="notes", uriTemplate="notes://{topic}{?query,limit}")]
+    )
+    definition = (await MCPDefinitionService.fetch_resource_definitions_from_session(session))[0]
+    assert set(definition.input_schema["properties"]) == {"topic", "query", "limit"}
+    assert definition.input_schema["required"] == ["topic"]
+
+    resource_class = (await fetch_mcp_resources_async(client_session=session))[0]
+    if not persistent:
+        monkeypatch.setattr(resource_class, "_client_session", None)
+        monkeypatch.setattr(resource_class, "mcp_endpoint", "http://localhost")
+        monkeypatch.setattr(mcp_factory, "streamablehttp_client", lambda _: nullcontext((None, None, None)))
+        monkeypatch.setattr(mcp_factory, "ClientSession", lambda *_: nullcontext(session))
+    resource = resource_class()
+    await resource.aread(resource.input_schema(resource_name="notes", **arguments))
+
+    session.read_resource.assert_awaited_once_with(uri=uri)

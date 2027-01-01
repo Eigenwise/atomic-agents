@@ -138,6 +138,61 @@ Coordinate multiple agents for complex tasks:
 
 📂 **[View on GitHub](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/orchestration-agent)** - Browse the complete source code and run the examples
 
+## Basic PDF Analysis
+
+Read a PDF with a multimodal model:
+
+- A PDF as part of the input schema
+- Title and page count in a typed answer
+
+📂 **[View on GitHub](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/basic-pdf-analysis)** - Browse the complete source code and run the examples
+
+## Nested Multimodal
+
+Images and PDFs inside nested schemas:
+
+- Media fields inside nested Pydantic models
+- A check of what the history sends to the model
+
+📂 **[View on GitHub](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/nested-multimodal)** - Browse the complete source code and run the examples
+
+## FastAPI with Memory
+
+A conversational API for several users:
+
+- Several chat sessions per user
+- Restored conversation history
+- Plain and streaming responses
+
+📂 **[View on GitHub](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/fastapi-memory)** - Browse the complete source code and run the examples
+
+## Persistent Memory
+
+A conversation that survives a restart:
+
+- A `ChatHistory` subclass that stores to SQLite
+- Only the standard library
+
+📂 **[View on GitHub](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/persistent-memory)** - Browse the complete source code and run the examples
+
+## Progressive Disclosure
+
+Load tool definitions when they're needed:
+
+- Three MCP servers
+- A sub-agent that finds the relevant tools first
+
+📂 **[View on GitHub](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/progressive-disclosure)** - Browse the complete source code and run the examples
+
+## DSPy Integration
+
+Prompt optimization with typed outputs:
+
+- DSPy optimizers around Atomic Agents schemas
+- A comparison of the three stages
+
+📂 **[View on GitHub](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/dspy-integration)** - Browse the complete source code and run the examples
+
 ## MCP Agent
 
 Build intelligent agents using the Model Context Protocol:
@@ -150,3 +205,9 @@ Build intelligent agents using the Model Context Protocol:
 
 [View MCP Agent Documentation](mcp_agent.md)
 📂 **[View on GitHub](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/mcp-agent)** - Browse the complete source code and run the examples
+
+```{toctree}
+:hidden:
+
+mcp_agent
+```

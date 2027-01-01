@@ -34,10 +34,10 @@ history = ChatHistory(max_messages=40)            # FIFO overflow
 # Optional: seed with an assistant intro so the first user turn has something to reply to
 history.add_message("assistant", BasicChatOutputSchema(chat_message="Hi!"))
 
-agent = AtomicAgent[In, Out](config=AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"}, history=history))
+agent = AtomicAgent[In, Out](config=AgentConfig(client=client, model="gpt-5.6-terra", history=history))
 ```
 
-Omit `history` entirely for stateless agents — each `run()` is independent.
+Leaving `history` out doesn't make an agent stateless. It gets its own `ChatHistory` and keeps every turn, so one agent that serves several people mixes their conversations. For calls that must not see each other, call `agent.reset_history()` before each one. In a web service, give every conversation its own agent.
 
 ## Automatic memory management
 
@@ -69,7 +69,7 @@ restored = ChatHistory()
 restored.load(open("session.json").read())
 
 # Clone
-clone = history.copy()   # fully independent copy via dump/load
+clone = history.copy()   # fully independent deep copy
 ```
 
 `load()` re-imports the schema classes by fully qualified name (stored in the dumped payload), so the same module layout must be importable at load time.
@@ -78,20 +78,21 @@ clone = history.copy()   # fully independent copy via dump/load
 
 ```python
 history = ChatHistory(max_messages=20)   # drop oldest when exceeded
+history.add_message("user", MyInput(...))
+turn_id = history.get_current_turn_id()
 
 history.get_message_count()              # -> int
 history.get_history()                    # -> list[dict]  (role + JSON content)
 history.delete_turn_id(turn_id)          # remove one turn; raises if not found
-history.get_current_turn_id()            # -> Optional[str]
 
 agent.reset_history()                    # wipe and restore the initial seed
 ```
 
-For token-aware trimming (rather than message-count), use `agent.get_context_token_count()` to check utilization and either delete old turns or summarize them into a single synthetic message before continuing.
+For a token budget, set `max_context_tokens` on `AgentConfig`: when a request would go over it, the oldest turns are deleted first, and a single turn that doesn't fit raises a `ValueError`. To summarize old turns instead of dropping them, check `agent.get_context_token_count()` yourself.
 
 ## Multimodal content
 
-History handles Instructor's multimodal types (`Image`, `Audio`, `PDF`) transparently. Include them inside a `BaseIOSchema` field:
+History handles Instructor's multimodal types (`Image`, `Audio`, `PDF`) and `VideoURL` from `atomic_agents`. Include them inside a `BaseIOSchema` field:
 
 ```python
 from instructor.processing.multimodal import Image
@@ -133,8 +134,8 @@ Each agent has its own `ChatHistory()`. Outputs are passed via typed schemas at 
 Each agent keeps its own history; the orchestrator manually injects the other agent's output as a `"user"` message and calls `run(None)` to let the recipient continue.
 
 ```python
-writer   = AtomicAgent[WriterIn, WriterOut](config=AgentConfig(..., history=ChatHistory()))
-reviewer = AtomicAgent[ReviewerIn, ReviewerOut](config=AgentConfig(..., history=ChatHistory()))
+writer   = AtomicAgent[WriterIn, WriterOut](config=AgentConfig(client=c, model=m, history=ChatHistory()))
+reviewer = AtomicAgent[ReviewerIn, ReviewerOut](config=AgentConfig(client=c, model=m, history=ChatHistory()))
 
 draft = writer.run(WriterIn(task="draft a product description"))
 for _ in range(3):
@@ -159,5 +160,5 @@ When multiple workers should share a fact (current user, selected dataset, etc.)
 - Calling `ChatHistory.load(saved)` as a classmethod — `load` is an **instance** method; construct first, then `.load(...)`.
 - Treating `dump()` output as a dict — it's a JSON **string**; parse it with `json.loads` before inspection.
 - Storing secrets inside `BaseIOSchema` content — they will be serialized by `dump()` and replayed on every `run()`.
-- Unbounded `ChatHistory` in long-running services — set `max_messages` or monitor `agent.get_context_token_count().utilization`.
+- Unbounded `ChatHistory` in long-running services — set `max_context_tokens` on `AgentConfig` or `max_messages` on the history.
 - Expecting `run(None)` to work without seeded history — it needs existing messages to respond to.

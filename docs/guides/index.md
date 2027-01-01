@@ -7,6 +7,7 @@ This section contains detailed guides for working with Atomic Agents.
 :caption: Guides
 
 quickstart
+models-and-modes
 memory
 tools
 hooks
@@ -62,6 +63,7 @@ Atomic Agents is designed to be provider-agnostic. Here's how to work with diffe
 ### Provider Selection
 
 - Choose any provider supported by Instructor
+- Pick the mode your model takes: [Models and modes](models-and-modes.md)
 - Configure provider-specific settings
 - Handle rate limits and quotas
 - Implement fallback strategies

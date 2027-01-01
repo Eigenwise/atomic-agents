@@ -64,10 +64,6 @@
       {
         "path": "README.md",
         "scope": ["**"]
-      },
-      {
-        "path": "atomic-agents/README.md",
-        "scope": ["atomic-agents/**"]
       }
     ],
     "other": [

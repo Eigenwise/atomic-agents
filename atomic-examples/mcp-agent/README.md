@@ -24,8 +24,6 @@ The client features a universal launcher that supports multiple implementations:
 - **http_stream**: HTTP Stream CLI client
 - **fastapi**: FastAPI HTTP API server
 
-[View Example Client README](example-client/README.md)
-
 ### 2. Example MCP Server (`example-mcp-server/`)
 
 A server that:
@@ -54,10 +52,13 @@ This example shows the flexibility of the MCP architecture with two distinct tra
 - The server runs as a standalone HTTP service
 - The client connects via Server-Sent Events (SSE)
 - Multiple clients can connect to one server
-- Better for production deployments
+- Replaced by HTTP Stream (Streamable HTTP) in the
+  [MCP specification](https://modelcontextprotocol.io/specification/2025-03-26/basic/transports) since protocol version
+  2025-03-26. It's here for servers and clients that still use it
 
 ### HTTP Stream Transport
 
+- Use this one for production deployments. The MCP specification calls it Streamable HTTP
 - The server exposes a single `/mcp` HTTP endpoint for session negotiation, JSON-RPC calls, and termination
 - Supports GET (stream/session ID), POST (JSON-RPC payloads), and DELETE (session cancel)
 - Useful for HTTP clients that prefer a single transport endpoint
@@ -83,8 +84,12 @@ This example shows the flexibility of the MCP architecture with two distinct tra
    cd ../example-client
    uv sync
    ```
+   Create a `.env` file in the `example-client` directory with your OpenAI API key:
+   ```env
+   OPENAI_API_KEY=your_openai_api_key
+   ```
 
-4. Run the example:
+4. Run the example. Each block starts in the `mcp-agent` folder:
 
    **Using STDIO transport (default):**
 

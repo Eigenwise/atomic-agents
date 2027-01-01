@@ -16,7 +16,7 @@ from atomic_agents.agents.atomic_agent import AtomicAgent
 from . import installation, llm_attempt_spans
 from .tracing_config import TracingConfig
 from .span_attributes import ATTR_STREAM_CLOSED_EARLY, _agent_display_name, _agent_start_attributes, _suppressed
-from .span_payloads import _record_failure, _set_input_safely, _set_output_safely
+from .span_payloads import _record_failure, _set_output_safely, _set_run_input_safely
 
 OutputSchema = TypeVar("OutputSchema")
 CallResult = TypeVar("CallResult")
@@ -48,11 +48,11 @@ def _agent_span(
     installed = installation._current_installation()
     with installed.tracer.start_as_current_span(
         f"invoke_agent {_agent_display_name(agent)}",
-        attributes=_agent_start_attributes(agent),
+        attributes=_agent_start_attributes(agent, kwargs.get("history")),
         record_exception=False,
         set_status_on_exception=False,
     ) as span:
-        _set_input_safely(span, _user_input_from_call(args, kwargs))
+        _set_run_input_safely(span, agent, _user_input_from_call(args, kwargs))
         run = llm_attempt_spans.new_run(span, agent)
         try:
             with llm_attempt_spans.active_run(run):
@@ -100,9 +100,9 @@ def _start_agent_span(agent: AtomicAgent, args: tuple[object, ...], kwargs: dict
         return trace_api.INVALID_SPAN
     span = installation._current_installation().tracer.start_span(
         f"invoke_agent {_agent_display_name(agent)}",
-        attributes=_agent_start_attributes(agent),
+        attributes=_agent_start_attributes(agent, kwargs.get("history")),
     )
-    _set_input_safely(span, _user_input_from_call(args, kwargs))
+    _set_run_input_safely(span, agent, _user_input_from_call(args, kwargs))
     return span
 
 

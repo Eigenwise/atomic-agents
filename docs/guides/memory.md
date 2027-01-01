@@ -131,13 +131,12 @@ class ChatOutput(BaseIOSchema):
 
 # Create history and agent
 history = ChatHistory(max_messages=100)
-client = instructor.from_openai(openai.OpenAI())
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 
 agent = AtomicAgent[ChatInput, ChatOutput](
     config=AgentConfig(
         client=client,
         model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
         history=history,
     )
 )
@@ -233,7 +232,6 @@ history = ChatHistory()
 agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=history
 ))
 
@@ -255,7 +253,7 @@ response2 = agent.run(Input(text="What's my name?"))
 # Internally:
 # 1. history.initialize_turn() -> turn_id = "def-456" (NEW turn)
 # 2. history.add_message("user", Input(text="What's..."))
-# 3. LLM called with FULL history (all 4 messages)
+# 3. LLM called with FULL history (all 3 messages)
 # 4. history.add_message("assistant", Output(reply="Your name is Alice!"))
 
 print(f"After run 2: {history.get_message_count()} messages")  # 4 messages
@@ -288,9 +286,45 @@ All execution methods handle memory the same way:
 
 ```python
 # Streaming example - memory works identically
+printed = ""
 async for chunk in agent.run_async_stream(Input(text="Hello")):
-    print(chunk.reply, end="", flush=True)
+    text = chunk.reply or ""  # the whole reply so far
+    print(text[len(printed):], end="", flush=True)
+    printed = text
 # History is updated with complete response after stream finishes
+```
+
+---
+
+## A Run That Stands Alone
+
+An agent remembers: every run sends all the earlier ones along. For work where each item stands alone, such as a pile of documents, give the run a history of its own:
+
+```python
+import instructor
+import openai
+from atomic_agents import AgentConfig, AtomicAgent, BasicChatInputSchema, BasicChatOutputSchema
+from atomic_agents.context import ChatHistory
+
+agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
+    config=AgentConfig(
+        client=instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA), model="gpt-6-luna"
+    )
+)
+
+for document in ["The first contract...", "The second contract..."]:
+    answer = agent.run(BasicChatInputSchema(chat_message=document), history=ChatHistory())
+    print(answer.chat_message)
+```
+
+All four run methods take `history`. It counts for that run only: the agent's own `history`, `messages` and `current_user_input` stay as they were. That also makes it safe to run many at once on one agent, as long as each run gets its own history: see the [performance guide](performance.md#concurrent-request-handling). Context providers still belong to the agent, so every run sees the same ones. Such a run works on a light copy of the agent: when a subclass of yours changes something on `self` in one of the steps, that change is gone afterwards.
+
+The history you give holds the turn afterwards, so you can keep it for a short exchange on the side:
+
+```python
+aside = ChatHistory()
+agent.run(BasicChatInputSchema(chat_message="Summarize this contract: ..."), history=aside)
+agent.run(BasicChatInputSchema(chat_message="Now in one sentence."), history=aside)
 ```
 
 ---
@@ -332,7 +366,6 @@ history.load(serialized)
 agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=history,  # Restored history!
 ))
 
@@ -490,7 +523,7 @@ video through the framework's own `VideoURL` type.
 ### Adding Multimodal Messages
 
 ```python
-from instructor import Image, PDF, Audio
+from instructor.processing.multimodal import Image, PDF, Audio
 from atomic_agents import BaseIOSchema
 from pydantic import Field
 from typing import List
@@ -578,7 +611,7 @@ Context providers inject dynamic information into agent system prompts at runtim
 | Aspect | ChatHistory (Memory) | Context Providers |
 |--------|---------------------|-------------------|
 | **Purpose** | Store conversation turns | Inject dynamic context |
-| **Location** | Message history | System prompt |
+| **Location** | Message history | System prompt, or [with the newest message](#context-that-changes-in-a-long-conversation) |
 | **Persistence** | Saved with history | Regenerated each call |
 | **Use Case** | Conversation continuity | Real-time data (RAG, user info, time) |
 
@@ -650,7 +683,6 @@ system_prompt = SystemPromptGenerator(
 agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     system_prompt_generator=system_prompt,
 ))
 
@@ -738,6 +770,44 @@ class SessionContextProvider(BaseDynamicContextProvider):
         return "\n".join(f"- {k}: {v}" for k, v in self.data.items())
 ```
 
+### Context That Changes in a Long Conversation
+
+Model providers charge a lot less for the part of a request they've seen before, and that part ends at the first difference. Context providers stand in the system prompt, so in front of the whole conversation. With one that changes every turn (a clock, search results, the state of an order) you pay the full price for nearly all of it, every turn.
+
+`context_placement="newest_message"` sends their text along with the newest message instead:
+
+```python
+agent = AtomicAgent[Input, Output](config=AgentConfig(
+    client=client,
+    model="gpt-5.6-terra",
+    system_prompt_generator=system_prompt,
+    context_placement="newest_message",
+))
+```
+
+Your context providers stay the way they are. What changes:
+
+- The system prompt and the earlier conversation are the same every turn, so OpenAI, Azure OpenAI, Claude and Gemini can read them from their cache.
+- The model only sees the context of this moment. It never goes into the history.
+- A small model can miss a change that stands far in front of the question, and answer from earlier in the chat or make something up. Beside the question it reads it better.
+- The framework picks the exact spot, because the providers differ. At OpenAI and Azure OpenAI the context is a system message right behind the newest user message. Everywhere else it goes in front of the question, in the same message. On a Claude client the framework also sets the `cache_control` mark that turns Claude's caching on.
+
+Leave it at `"system_prompt"`, the default, when the context hardly ever changes. OpenAI caches it there with the rest, and beside the newest message you pay the full price for it every turn. On Claude nothing is cached there until you turn its caching on yourself. Something big that never changes, like a database schema, belongs in `background`. Rules the model has to follow belong there too, since outside OpenAI the context becomes part of the user message.
+
+Good to know:
+
+- Caching starts at a minimum length (1,024 tokens at OpenAI, 4,096 at Gemini's newest models), so a short chat costs the same either way.
+- Gemini promises nothing about its cache. Now and then a turn still pays the full price.
+- Claude charges 25% extra for what it writes to its cache, and forgets it after 5 minutes without a message. When people usually take longer than that to answer, you pay more than without caching.
+- Behind LiteLLM, OpenRouter or Instructor's Bedrock client the framework can't tell which model gets the request. The context goes in front of the question there, without a cache mark, and OpenAI's newest models and Claude then reuse little or nothing of the conversation.
+- On a Claude client, set `tool_result_role="user"` when you use `add_tool_result()`. A tool result with the default role ends up in the system prompt, so the turn after each new one pays the full price.
+- With `system_role=None` there's no system prompt, but the context still goes along with the question.
+- A system prompt generator of your own is asked for its prompt without context providers, and for their text with `generate_context()`.
+- With `Mode.MD_JSON` Instructor adds a line behind your question, and OpenAI's newest models then only reuse the system prompt. `Mode.TOOLS` and `Mode.JSON_SCHEMA` don't have that.
+- The `completion:response` hook gives you the provider's own usage numbers, with how much came from the cache. [Tracing](observability.md) records it as `gen_ai.usage.cache_read.input_tokens`.
+
+The rules of each provider: [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching), [Claude](https://platform.claude.com/docs/en/build-with-claude/prompt-caching), [Gemini](https://ai.google.dev/gemini-api/docs/caching).
+
 ---
 
 ## Multi-Agent Memory Patterns
@@ -779,7 +849,6 @@ shared_history = ChatHistory()
 technical_agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=shared_history,  # Same history
     system_prompt_generator=SystemPromptGenerator(
         background=["You are a technical expert."]
@@ -790,7 +859,6 @@ technical_agent = AtomicAgent[Input, Output](config=AgentConfig(
 communication_agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=shared_history,  # Same history!
     system_prompt_generator=SystemPromptGenerator(
         background=["You simplify technical explanations."]
@@ -839,14 +907,12 @@ flowchart TB
 agent_a = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=ChatHistory(),  # Independent
 ))
 
 agent_b = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=ChatHistory(),  # Independent
 ))
 
@@ -915,14 +981,12 @@ class ReviewerOutput(BaseIOSchema):
 writer = AtomicAgent[WriterInput, WriterOutput](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=ChatHistory(),
 ))
 
 reviewer = AtomicAgent[ReviewerInput, ReviewerOutput](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=ChatHistory(),
 ))
 
@@ -1017,7 +1081,6 @@ task_context = TaskContextProvider()
 supervisor = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=ChatHistory(),
 ))
 supervisor.register_context_provider("task", task_context)
@@ -1025,7 +1088,6 @@ supervisor.register_context_provider("task", task_context)
 worker1 = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=ChatHistory(),
 ))
 worker1.register_context_provider("task", task_context)
@@ -1035,7 +1097,7 @@ task_context.set_task("Research and summarize AI trends")
 
 # Worker does subtask
 result1 = worker1.run(Input(text="Research NLP trends"))
-task_context.add_result("NLP Research", result1.response)
+task_context.add_result("NLP Research", result1.reply)
 
 # Supervisor sees worker's result via context provider
 summary = supervisor.run(Input(text="Synthesize the research findings"))
@@ -1082,7 +1144,6 @@ memory_provider = MemoryContextProvider(long_term)
 agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
     model="gpt-5.6-terra",
-    model_api_parameters={"reasoning_effort": "none"},
     history=ChatHistory(max_messages=20),  # Short-term limited
 ))
 agent.register_context_provider("memory", memory_provider)
@@ -1094,7 +1155,7 @@ for topic in topics:
     response = agent.run(Input(text=f"Research {topic} and identify key facts"))
 
     # Extract and store important facts in long-term memory
-    long_term.add_fact(f"{topic}: {response.response[:200]}")
+    long_term.add_fact(f"{topic}: {response.reply[:200]}")
 
     # ChatHistory may overflow, but long-term memory persists
     # Agent always has access via context provider
@@ -1122,8 +1183,6 @@ final = agent.run(Input(text="Synthesize all research into recommendations"))
 ### Managing Context Window Limits
 
 ```python
-from atomic_agents.utils import get_context_token_count
-
 # Monitor token usage
 token_info = agent.get_context_token_count()
 print(f"Total tokens: {token_info.total}")
@@ -1162,7 +1221,7 @@ def test_conversation_continuity(agent_with_history):
     agent_with_history.run(Input(text="My name is Bob"))
     response = agent_with_history.run(Input(text="What's my name?"))
 
-    assert "Bob" in response.response
+    assert "Bob" in response.reply
 
 def test_history_persistence(agent_with_history):
     """Test serialization/deserialization."""
@@ -1258,15 +1317,19 @@ response2 = agent.run(Input(text="Next question"))
 ### "History is too large / context overflow"
 
 ```python
-# Option 1: Limit history size
+# Option 1: Give the agent a token budget. When a request would go over it, the oldest
+# turns are deleted first. A single turn that doesn't fit raises a ValueError.
+config = AgentConfig(client=client, model=model, max_context_tokens=20_000)
+
+# Option 2: Limit the number of messages
 history = ChatHistory(max_messages=30)
 
-# Option 2: Monitor and handle
+# Option 3: Monitor and handle
 if history.get_message_count() > 40:
     # Summarize or archive old messages
     pass
 
-# Option 3: Use context providers for persistent data
+# Option 4: Use context providers for persistent data
 # instead of relying on conversation history
 ```
 

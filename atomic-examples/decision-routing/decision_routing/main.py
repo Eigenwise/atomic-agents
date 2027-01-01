@@ -45,7 +45,7 @@ def main() -> None:
         )
     decision_model = "typesafe/jev-1.14.0" if os.getenv("TYPESAFE_API_KEY") else "openai/gpt-6-luna"
     triage = build_triage(decision_model)
-    agents = build_agents(instructor.from_provider(f"openai/{MODEL}"))
+    agents = build_agents(instructor.from_provider(f"openai/{MODEL}", mode=instructor.Mode.JSON_SCHEMA))
     for message in MESSAGES:
         handle(message, triage, agents)
 

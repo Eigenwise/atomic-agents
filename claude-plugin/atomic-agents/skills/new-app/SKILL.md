@@ -29,7 +29,9 @@ State the plan in one short block and wait for a yes. Include:
 - Directory: `<project-name>/`
 - Package: `<project_name>/`
 - Python: `>=3.12` (Atomic Agents uses PEP 695 generics)
-- Dependencies: `atomic-agents>=2.7`, `instructor[<provider-extra>]>=1.14`, `python-dotenv`, `rich`
+<!-- shared: version floors -->
+- Dependencies: `atomic-agents>=2.18`, `instructor>=1.18.0,<2` (plus the provider's extra, none for OpenAI), `python-dotenv`, `rich`
+<!-- /shared -->
 - Dev dependencies: `pytest`, `pytest-asyncio`, `ruff`
 - First agent: `<agent-type>` — uses `BasicChatInputSchema`/`BasicChatOutputSchema` unless the agent type calls for custom schemas
 - Default model for the chosen provider (see `framework/references/providers.md`)
@@ -56,7 +58,7 @@ Create files in this order. Verify each step before proceeding.
 
 ### `pyproject.toml`
 
-Use the template from `framework/references/project-structure.md`, substituting the chosen provider extra and project name.
+Use the template from `framework/references/project-structure.md` with the project's name, and the provider's extra on `instructor` unless it's OpenAI.
 
 ### `.env.example`
 
@@ -68,9 +70,9 @@ Use the template from `framework/references/project-structure.md`.
 
 ### `<project_name>/main.py`
 
-Produce a runnable REPL. Load `.env`, instantiate the provider client per `framework/references/providers.md`, build an agent, wire a `ChatHistory` with a seed assistant message, loop on `console.input(...)`.
+Produce a runnable REPL. Load `.env`, instantiate the provider client per `framework/references/providers.md`, build an agent, wire a `ChatHistory` with a seed assistant message, loop on `console.input(...)`. Put the loop under `if __name__ == "__main__":`, so importing the module builds the agent and returns.
 
-For the agent itself, follow the workflow from the `atomic-agents:create-atomic-agent` skill — same canonical imports, same per-provider `mode` matrix, same `SystemPromptGenerator` shape.
+For the agent itself, follow the workflow from the `atomic-agents:create-atomic-agent` skill — same canonical imports, same provider wiring, same `SystemPromptGenerator` shape.
 
 When a custom agent type was requested, build custom `InputSchema` / `OutputSchema` subclasses with field `description=` populated, following the `atomic-agents:create-atomic-schema` skill. Otherwise use `BasicChatInputSchema` / `BasicChatOutputSchema`.
 
@@ -85,13 +87,7 @@ from atomic_agents.context import ChatHistory, SystemPromptGenerator
 from instructor import Mode
 ```
 
-Per-provider AgentConfig knobs — match the Instructor factory mode on `AgentConfig.mode`:
-
-- **OpenAI**: omit `mode` (or set `Mode.TOOLS`); include `"reasoning_effort": "none"` in `model_api_parameters`.
-- **Anthropic**: `mode=Mode.TOOLS`; include `max_tokens` in `model_api_parameters`.
-- **Groq / Ollama / MiniMax**: `mode=Mode.JSON` (Instructor factory also uses `Mode.JSON`).
-- **Gemini**: `assistant_role="model"` and `mode=Mode.GENAI_TOOLS` (Instructor factory uses `Mode.GENAI_TOOLS`).
-- **OpenRouter**: `mode=Mode.TOOLS`.
+The mode goes on the Instructor factory. Leave `AgentConfig.mode` out, it follows the client. Which mode, and what else the provider needs, stands in the provider matrix of `framework/references/providers.md`.
 
 ### `README.md`
 
@@ -101,12 +97,11 @@ Short. Include: what the project is, how to install (`uv sync` or `pip install -
 
 Every scaffolded project ships agent instructions so any coding assistant (Cursor, Codex, Copilot, Gemini CLI, ...) knows the framework conventions from the first commit. `CLAUDE.md` contains exactly one line — `@AGENTS.md` — so Claude Code reads the same file without duplication.
 
-`AGENTS.md` template (substitute project specifics):
+For `AGENTS.md`, start from the block below. Put the project's name and a one-line description from the agent-type answer in place of its heading.
 
+<!-- shared: docs/guides/quickstart.md#Set Up Your Project for AI Coding Assistants (markdown) -->
 ```markdown
-# <Project Name>
-
-<One-line description from the agent-type answer.>
+# My Project
 
 Built with [Atomic Agents](https://github.com/eigenwise/atomic-agents) — a schema-driven
 framework on Instructor + Pydantic. Docs for LLMs:
@@ -122,7 +117,13 @@ https://eigenwise.github.io/atomic-agents/llms.txt
 - Every `BaseIOSchema` subclass needs a non-empty docstring and `Field(..., description=...)`
   on each field — both flow into the LLM prompt.
 - Provider knobs (`temperature`, `max_tokens`, ...) go in `AgentConfig.model_api_parameters`.
-- Provider: <chosen provider>. <Provider-specific line from the matrix below, if any.>
+```
+<!-- /shared -->
+
+Then add to it:
+
+```markdown
+- Provider: <chosen provider>. <Provider-specific line.>
 
 ## Commands
 
@@ -131,7 +132,7 @@ https://eigenwise.github.io/atomic-agents/llms.txt
 - Test: `uv run pytest`
 ```
 
-Provider-specific lines for the template: OpenAI → "Requires `"reasoning_effort": "none"` in `model_api_parameters` with `Mode.TOOLS`." Anthropic → "Requires `max_tokens` in `model_api_parameters`; `mode=Mode.TOOLS`." Gemini → "`assistant_role='model'` and `mode=Mode.GENAI_TOOLS`." Groq/Ollama/MiniMax → "`mode=Mode.JSON` on both the Instructor factory and `AgentConfig`." OpenRouter → omit.
+The provider-specific line says which mode `main.py` puts on the Instructor factory, and what else the matrix says the provider needs, such as `max_tokens` in `model_api_parameters` for Anthropic.
 
 ## Phase 4 — Install and smoke-test
 
@@ -140,10 +141,10 @@ Execute the install step:
 - **uv**: `uv sync`
 - **pip**: `python -m venv .venv && .venv/bin/pip install -e ".[dev]"` (Windows: `.venv\Scripts\pip`)
 
-Verify imports without a live API key:
+Verify the import without a live API key. The client reads the key when it's built, so give it a stand-in (use the provider's variable; Ollama needs none):
 
 ```bash
-uv run python -c "from <project_name>.main import agent; print('ok')"
+uv run python -c "import os; os.environ.setdefault('OPENAI_API_KEY', 'not-a-real-key'); from <project_name>.main import agent; print('ok')"
 ```
 
 If that works, the scaffold is sound. Tell the user to drop their key into `.env` and run the REPL.
@@ -160,11 +161,11 @@ After scaffolding, tell the user:
    - Add a tool — use the `atomic-agents:create-atomic-tool` skill.
    - Add a context provider (time, user, RAG, session) — use the `atomic-agents:create-atomic-context-provider` skill.
    - Split into multiple agents — see `framework/references/orchestration.md`.
-4. A pointer to `framework` (auto-triggered) and `review` (auto-triggered before commit).
+4. A pointer to the `framework` skill (auto-triggered) and the `atomic-reviewer` subagent for a review before commit.
 
 ## Constraints
 
 - Never commit `.env`. Only `.env.example`.
 - Never install anything globally. Use the project venv.
-- Never pick an old model. Default to current generation: OpenAI `gpt-5.6-terra`, Anthropic `claude-haiku-4-5`, Groq `llama-3.3-70b-versatile`, Ollama `llama3.1`, Gemini `gemini-2.5-flash`.
+- Never pick an old model. Default to current generation: OpenAI `gpt-5.6-terra`, Anthropic `claude-haiku-5-5`, Groq `openai/gpt-oss-120b`, Ollama `llama3.1`, Gemini `gemini-3.5-flash-lite`.
 - Never hand-roll what `framework/references/project-structure.md` already templates.

@@ -16,7 +16,7 @@ Looks up current conditions and a daily/hourly forecast for any location using t
 ## Input & Output Structure
 
 ### Input Schema
-- `location` (str): city name, `'City, Region'`, or `'lat,lon'`.
+- `location` (str): city name, `'City, Region'`, `'City, Country'`, or `'lat,lon'`. Common spellings that Open-Meteo doesn't match, such as `'London, UK'` or `'Washington, DC'`, are looked up again in a form it knows.
 - `country_code` (str, optional): two-letter ISO 3166-1 country code for city lookup, such as `GB` or `US`. Case-insensitive; omitted by default. Coordinates bypass geocoding, so the filter does not apply to `lat,lon`.
 - `units` (str): `metric` (Celsius / km/h / mm) or `imperial` (Fahrenheit / mph / inches). Default `metric`.
 - `forecast_days` (int): 1–16, default 3.

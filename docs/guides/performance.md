@@ -48,7 +48,7 @@ async_client = instructor.from_openai(AsyncOpenAI())
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=async_client,
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
         history=ChatHistory()
     )
 )
@@ -59,16 +59,21 @@ asyncio.run(stream_response(agent, "Explain quantum computing"))
 
 ## Concurrent Request Handling
 
-Process multiple requests efficiently:
+One agent can handle many requests at once. An agent remembers, so give each run [a history of its own](memory.md#a-run-that-stands-alone) to keep the messages out of each other's conversation.
 
 ```python
 import asyncio
 from typing import List
-from atomic_agents import BasicChatInputSchema
+from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
+from atomic_agents.context import ChatHistory
+
+
+agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
+    config=AgentConfig(client=async_client, model="gpt-6-luna")
+)
 
 
 async def process_batch(
-    agent: AtomicAgent,
     messages: List[str],
     max_concurrent: int = 5
 ) -> List[str]:
@@ -80,7 +85,8 @@ async def process_batch(
     async def process_one(message: str) -> str:
         async with semaphore:
             response = await agent.run_async(
-                BasicChatInputSchema(chat_message=message)
+                BasicChatInputSchema(chat_message=message),
+                history=ChatHistory()
             )
             return response.chat_message
 
@@ -110,7 +116,7 @@ messages = [
     "What is Docker?"
 ]
 
-results = asyncio.run(process_batch(agent, messages, max_concurrent=3))
+results = asyncio.run(process_batch(messages, max_concurrent=3))
 ```
 
 ## Token Optimization
@@ -180,8 +186,8 @@ def create_optimized_agent(client, message: str) -> AtomicAgent:
     return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
-            model="gpt-4o-mini",
-            model_api_parameters={"max_tokens": max_tokens}
+            model="gpt-6-luna",
+            model_api_parameters={"max_completion_tokens": max_tokens}
         )
     )
 ```
@@ -198,12 +204,14 @@ from atomic_agents import BaseIOSchema
 
 # Good: Compact field descriptions
 class EfficientOutput(BaseIOSchema):
+    """Answer with confidence."""
     answer: str = Field(..., description="Answer")
     confidence: float = Field(..., ge=0, le=1, description="0-1")
 
 
 # Avoid: Verbose descriptions
 class VerboseOutput(BaseIOSchema):
+    """The answer to the user's question together with the confidence the model has in that answer."""
     answer: str = Field(
         ...,
         description="The complete and comprehensive answer to the user's question, including all relevant details and explanations"
@@ -215,6 +223,10 @@ class VerboseOutput(BaseIOSchema):
         description="A floating point number between 0.0 and 1.0 representing how confident the model is in its response"
     )
 ```
+
+### Changing Context in a Long Conversation
+
+A context provider whose text changes every turn stops the model provider from reusing the conversation from its cache, so you pay the full price for all of it. Set `context_placement="newest_message"` on the `AgentConfig`: see [Context That Changes in a Long Conversation](memory.md#context-that-changes-in-a-long-conversation).
 
 ## Response Caching
 
@@ -302,7 +314,10 @@ Choose the right model for the task:
 
 ```python
 from enum import Enum
-from typing import Callable
+
+import instructor
+import openai
+from atomic_agents import AgentConfig, AtomicAgent, BasicChatInputSchema, BasicChatOutputSchema
 
 
 class TaskComplexity(Enum):
@@ -315,9 +330,9 @@ class ModelSelector:
     """Selects appropriate model based on task complexity."""
 
     MODEL_MAP = {
-        TaskComplexity.SIMPLE: "gpt-4o-mini",
-        TaskComplexity.MEDIUM: "gpt-4o-mini",
-        TaskComplexity.COMPLEX: "gpt-4o",
+        TaskComplexity.SIMPLE: ("gpt-6-luna", {}),
+        TaskComplexity.MEDIUM: ("gpt-6-luna", {}),
+        TaskComplexity.COMPLEX: ("gpt-5.6-terra", {}),
     }
 
     @classmethod
@@ -338,22 +353,28 @@ class ModelSelector:
             return TaskComplexity.SIMPLE
 
     @classmethod
-    def get_model(cls, message: str) -> str:
-        """Get appropriate model for the message."""
+    def get_model(cls, message: str) -> tuple[str, dict]:
+        """Get the model for the message and the API parameters that model needs."""
         complexity = cls.classify_task(message)
         return cls.MODEL_MAP[complexity]
 
 
 def create_adaptive_agent(client, message: str) -> AtomicAgent:
     """Create agent with model selected for task complexity."""
-    model = ModelSelector.get_model(message)
+    model, model_api_parameters = ModelSelector.get_model(message)
 
     return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
-            model=model
+            model=model,
+            model_api_parameters=model_api_parameters
         )
     )
+
+
+# Usage
+client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
+agent = create_adaptive_agent(client, "Compare these two contracts")
 ```
 
 ## Connection Pooling
@@ -361,9 +382,12 @@ def create_adaptive_agent(client, message: str) -> AtomicAgent:
 Reuse connections for better performance:
 
 ```python
+import os
+
 import httpx
 import instructor
 from openai import AsyncOpenAI
+from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
 
 
 class ConnectionPool:
@@ -396,15 +420,15 @@ class ConnectionPool:
 
 # Usage
 pool = ConnectionPool(max_connections=50)
-openai_client = pool.create_openai_client(api_key)
-client = instructor.from_openai(openai_client)
+openai_client = pool.create_openai_client(os.environ["OPENAI_API_KEY"])
+client = instructor.from_openai(openai_client, mode=instructor.Mode.JSON_SCHEMA)
 
 # Create multiple agents sharing the connection pool
 agent1 = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
-    config=AgentConfig(client=client, model="gpt-4o-mini")
+    config=AgentConfig(client=client, model="gpt-6-luna")
 )
 agent2 = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
-    config=AgentConfig(client=client, model="gpt-4o-mini")
+    config=AgentConfig(client=client, model="gpt-6-luna")
 )
 ```
 
@@ -450,7 +474,7 @@ bounded_history = BoundedHistory(max_messages=10)
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
         history=bounded_history
     )
 )
@@ -477,7 +501,7 @@ class LazyAgentPool:
         return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
             config=AgentConfig(
                 client=self.client,
-                model="gpt-4o-mini"
+                model="gpt-6-luna"
             )
         )
 
@@ -487,7 +511,7 @@ class LazyAgentPool:
         return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
             config=AgentConfig(
                 client=self.client,
-                model="gpt-4o"
+                model="gpt-5.6-terra"
             )
         )
 

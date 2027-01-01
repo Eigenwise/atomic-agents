@@ -7,7 +7,6 @@ from pydantic import Field
 from atomic_agents import BaseIOSchema, VideoURL
 from atomic_agents.context import ChatHistory
 
-
 pytest.importorskip("pydantic", minversion="2.12", reason="Field.exclude_if requires Pydantic 2.12")
 
 

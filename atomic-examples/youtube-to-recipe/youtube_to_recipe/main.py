@@ -19,7 +19,7 @@ console = Console()
 transcript_tool = YouTubeTranscriptTool(config=YouTubeTranscriptToolConfig(api_key=os.getenv("YOUTUBE_API_KEY")))
 
 # Remove the infinite loop and perform a one-time transcript extraction
-video_url = "https://www.youtube.com/watch?v=kUymAc9Oldk"
+video_url = "https://www.youtube.com/watch?v=1-SJGQ2HLp8"
 
 transcript_input = YouTubeTranscriptToolInputSchema(video_url=video_url, language="en")
 try:
