@@ -3465,7 +3465,7 @@ HOME_OR_SHOP = {
         (PLACE_WITH_OPTIONAL_FIELDS, {"city": "Ghent", "floor": None}, {"city": "Ghent"}),
         (PLACE_WITH_OPTIONAL_FIELDS, {"city": "Ghent", "note": None}, {"city": "Ghent", "note": None}),
         (PLACE_WITH_OPTIONAL_FIELDS, {"city": None}, {"city": None}),
-        (PLACE_WITH_OPTIONAL_FIELDS, {"city": 5, "floor": None}, {"city": 5, "floor": None}),
+        (PLACE_WITH_OPTIONAL_FIELDS, {"city": 5, "floor": None}, {"city": 5}),
         ({"type": "array", "items": PLACE_WITH_OPTIONAL_FIELDS}, [{"city": "Ghent", "floor": None}], [{"city": "Ghent"}]),
         ({"anyOf": [PLACE_WITH_OPTIONAL_FIELDS, {"type": "null"}]}, {"city": "Ghent", "floor": None}, {"city": "Ghent"}),
         (
@@ -3488,14 +3488,32 @@ HOME_OR_SHOP = {
         ),
         ({**PLACE_WITH_OPTIONAL_FIELDS, "required": True}, {"floor": None}, {"floor": None}),
         (
-            {**PLACE_WITH_OPTIONAL_FIELDS, "patternProperties": {"^x-": {}}},
-            {"city": "A", "floor": None},
-            {"city": "A", "floor": None},
+            {
+                "type": "object",
+                "patternProperties": {"^x-": {"properties": {"floor": {"type": ["integer", "null"]}}}},
+                "additionalProperties": PLACE_WITH_OPTIONAL_FIELDS,
+            },
+            {"x-home": {"city": "Ghent", "floor": None}},
+            {"x-home": {"city": "Ghent", "floor": None}},
         ),
         (
-            {**PLACE_WITH_OPTIONAL_FIELDS, "$schema": "https://json-schema.org/draft/2020-12/schema"},
-            {"city": "A", "floor": None},
-            {"city": "A", "floor": None},
+            {
+                **{"properties": {"kind": {"type": "string"}, "floor": {"type": ["integer", "null"]}}},
+                **{"if": {"properties": {"kind": {"const": "home"}}}, "then": {"properties": {"floor": {"type": "integer"}}}},
+            },
+            {"kind": "shop", "floor": None},
+            {"kind": "shop", "floor": None},
+        ),
+        ({"properties": {"floor": {"type": "integer", "nullable": True}}}, {"floor": None}, {"floor": None}),
+        (
+            {"anyOf": [{"properties": {"floor": {"type": "integer"}}}, {"properties": {"door": {"type": "string"}}}]},
+            {"floor": None},
+            {"floor": None},
+        ),
+        (
+            {"properties": {"pattern": {"type": "string"}, "floor": {"type": "integer"}}, "additionalProperties": False},
+            {"pattern": None, "floor": 2},
+            {"floor": 2},
         ),
     ],
     ids=[
@@ -3513,10 +3531,13 @@ HOME_OR_SHOP = {
         "unanswerable",
         "unusable",
         "patterned-keys",
-        "dialect-of-its-own",
+        "condition",
+        "nullable-of-openapi",
+        "any-variant-possible",
+        "field-called-pattern",
     ],
 )
-async def test_null_is_left_out_only_when_that_makes_the_call_fit(mocked_mcp_connection, place_schema, given, sent):
+async def test_null_is_left_out_only_where_the_server_refuses_it(mocked_mcp_connection, place_schema, given, sent):
     session, _ = mocked_mcp_connection
     definition = session.list_tools.return_value.tools[0]
     definition.inputSchema = {"type": "object", "properties": {"place": place_schema}, "required": ["place"]}

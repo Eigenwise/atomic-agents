@@ -29,8 +29,9 @@ Read before upgrading:
 - A system prompt generator copies the dict of context providers you give it, so a provider registered on one agent no longer
   shows up in another. Adding one to your own dict afterwards used to change the prompt. Use
   `agent.register_context_provider` for that. (#575)
-- An MCP tool leaves out a nested `null` that the server's own schema refuses, because models write it for a field they don't
-  use. If your server does take that `null`, let its schema say so, with `"type": ["string", "null"]` for example.
+- An MCP tool leaves out a `null` in a nested, optional field when the server's schema doesn't allow one there. Models write
+  it for a field they don't use. If your server does take that `null`, let its schema say so, with
+  `"type": ["string", "null"]` for example.
 - The source archive on PyPI holds only the two packages and the files needed to build them. Tests, examples, docs and Forge tools are in the Git repository.
 
 New:
