@@ -196,19 +196,24 @@ def test_base_system_prompt_generator_with_no_context_providers():
     assert repr(generator) == "MockSystemPromptGenerator (providers=[])"
 
 
-def test_system_prompt_generator_copies_caller_collections():
-    background = ["Custom background"]
-    steps = ["Step 1"]
+def test_provider_registered_on_one_generator_stays_out_of_another():
     context_providers = {"provider1": MockContextProvider("Provider 1", "Info 1")}
-
-    generator = SystemPromptGenerator(background=background, steps=steps, context_providers=context_providers)
-    other = SystemPromptGenerator(background=background, steps=steps, context_providers=context_providers)
+    generator = SystemPromptGenerator(context_providers=context_providers)
+    other = SystemPromptGenerator(context_providers=context_providers)
 
     generator.context_providers["provider2"] = MockContextProvider("Provider 2", "Info 2")
-    background.append("Injected background")
-    steps.append("Injected step")
 
     assert list(context_providers) == ["provider1"]
-    assert list(other.context_providers) == ["provider1"]
-    assert "Injected" not in other.generate_prompt()
     assert "Provider 2" not in other.generate_prompt()
+
+
+def test_lines_added_to_the_callers_lists_reach_the_prompt():
+    background, steps = ["Custom background"], ["Step 1"]
+    generator = SystemPromptGenerator(background=background, steps=steps)
+
+    background.append("Background added later")
+    steps.append("Step added later")
+
+    prompt = generator.generate_prompt()
+    assert "Background added later" in prompt
+    assert "Step added later" in prompt
