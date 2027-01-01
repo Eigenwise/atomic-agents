@@ -65,7 +65,8 @@ def without_refused_nulls(arguments: Dict[str, Any], input_schema: Dict[str, Any
 
     The model may write null for any optional field, also where the server only lets you leave the field out.
     """
-    if not _holds_null(arguments):
+    # Python's regex engine can hang on a pattern for keys as well, and the keywords beside `patternProperties` run those too.
+    if not _holds_null(arguments) or "patternProperties" in str(input_schema):
         return arguments
 
     try:

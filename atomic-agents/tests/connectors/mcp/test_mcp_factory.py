@@ -3486,7 +3486,11 @@ HOME_OR_SHOP = {
             {"size": float("inf"), "floor": None},
         ),
         ({**PLACE_WITH_OPTIONAL_FIELDS, "required": True}, {"floor": None}, {"floor": None}),
-        ({"type": "object", "patternProperties": {"\\p{L}": {}}}, {"floor": None}, {"floor": None}),
+        (
+            {**PLACE_WITH_OPTIONAL_FIELDS, "patternProperties": {"^x-": {}}},
+            {"city": "A", "floor": None},
+            {"city": "A", "floor": None},
+        ),
     ],
     ids=[
         "refused",
@@ -3502,7 +3506,7 @@ HOME_OR_SHOP = {
         "endless-reference",
         "unanswerable",
         "unusable",
-        "foreign-pattern",
+        "patterned-keys",
     ],
 )
 async def test_null_is_left_out_only_when_that_makes_the_call_fit(mocked_mcp_connection, place_schema, given, sent):
