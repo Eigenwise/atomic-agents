@@ -15,6 +15,7 @@ import mcp.types
 
 from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base import BaseTool, BaseResource, BasePrompt
+from atomic_agents.connectors.mcp._refused_nulls import without_refused_nulls
 from atomic_agents.connectors.mcp.schema_transformer import SchemaTransformer
 from atomic_agents.connectors.mcp.mcp_definition_service import (
     _expand_resource_uri,
@@ -114,6 +115,7 @@ class _GeneratedMCPTool(Protocol):
     mcp_endpoint: str | None
     transport_type: MCPTransportType
     output_schema: type[BaseIOSchema]
+    _server_input_schema: dict[str, Any]
 
 
 def _mcp_arguments(params: BaseIOSchema, identifier_name: str) -> dict[str, Any]:
@@ -400,7 +402,7 @@ class MCPFactory:
                     bound_working_directory = getattr(self, "working_directory", None)
 
                     # Get arguments, excluding tool_name
-                    arguments = _mcp_arguments(params, "tool_name")
+                    arguments = without_refused_nulls(_mcp_arguments(params, "tool_name"), self._server_input_schema)
 
                     async def _connect_and_call():
                         stack = AsyncExitStack()
@@ -497,6 +499,7 @@ class MCPFactory:
                     "_event_loop": self.event_loop,
                     "working_directory": self.working_directory,
                     "_has_typed_output_schema": has_typed_output_schema,
+                    "_server_input_schema": input_schema_dict,
                 }
 
                 # Create the class using new_class() for proper generic type support

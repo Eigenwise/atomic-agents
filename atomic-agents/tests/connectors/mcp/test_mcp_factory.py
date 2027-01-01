@@ -3442,3 +3442,53 @@ async def test_inline_reserved_and_extra_keys_survive_tool_round_trip(mocked_mcp
     result = await tool_class().arun(tool_class.input_schema(tool_name=definition.name, **arguments))
     session.call_tool.assert_awaited_once_with(name=definition.name, arguments=arguments)
     assert result.model_dump() == server_result
+
+
+PLACE_WITH_OPTIONAL_FIELDS = {
+    "type": "object",
+    "properties": {"city": {"type": "string"}, "floor": {"type": "integer"}, "note": {"type": ["string", "null"]}},
+    "required": ["city"],
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("place_schema", "given", "sent"),
+    [
+        (PLACE_WITH_OPTIONAL_FIELDS, {"city": "Ghent", "floor": None}, {"city": "Ghent"}),
+        (PLACE_WITH_OPTIONAL_FIELDS, {"city": "Ghent", "note": None}, {"city": "Ghent", "note": None}),
+        (PLACE_WITH_OPTIONAL_FIELDS, {"city": None}, {"city": None}),
+        (PLACE_WITH_OPTIONAL_FIELDS, {"city": 5, "floor": None}, {"city": 5, "floor": None}),
+        ({"type": "array", "items": PLACE_WITH_OPTIONAL_FIELDS}, [{"city": "Ghent", "floor": None}], [{"city": "Ghent"}]),
+        ({"anyOf": [PLACE_WITH_OPTIONAL_FIELDS, {"type": "null"}]}, {"city": "Ghent", "floor": None}, {"city": "Ghent"}),
+        (
+            {"type": "array", "prefixItems": [PLACE_WITH_OPTIONAL_FIELDS], "minItems": 1, "maxItems": 1},
+            [{"city": "Ghent", "floor": None}],
+            ({"city": "Ghent"},),
+        ),
+        ({"$ref": "https://example.com/place.json"}, {"floor": None}, {"floor": None}),
+        ({**PLACE_WITH_OPTIONAL_FIELDS, "required": True}, {"floor": None}, {"floor": None}),
+        ({"type": "object", "patternProperties": {"\\p{L}": {}}}, {"floor": None}, {"floor": None}),
+    ],
+    ids=[
+        "refused",
+        "allowed",
+        "required",
+        "still-wrong",
+        "list",
+        "union",
+        "tuple",
+        "remote-schema",
+        "unusable",
+        "foreign-pattern",
+    ],
+)
+async def test_null_is_left_out_only_when_that_makes_the_call_fit(mocked_mcp_connection, place_schema, given, sent):
+    session, _ = mocked_mcp_connection
+    definition = session.list_tools.return_value.tools[0]
+    definition.inputSchema = {"type": "object", "properties": {"place": place_schema}, "required": ["place"]}
+    tool_class = (await fetch_mcp_tools_async(client_session=session))[0]
+
+    await tool_class().arun(tool_class.input_schema(tool_name=definition.name, place=given))
+
+    session.call_tool.assert_awaited_once_with(name=definition.name, arguments={"place": sent})

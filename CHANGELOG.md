@@ -8,7 +8,7 @@ Atomic Forge tools aren't part of the package. You copy them into your project, 
 
 Read before upgrading:
 
-- `AtomicToolManager.read_tool_config` and `AtomicToolManager.load_env_file` are gone from `atomic_assembler`. Nothing in the package called them. `yaml.safe_load` and `dotenv_values` from `python-dotenv` read the same files.
+- `AtomicToolManager.read_tool_config` and `AtomicToolManager.load_env_file` are gone from `atomic_assembler`. Nothing in the package called them. For your own code there are `yaml.safe_load` and `dotenv_values` from `python-dotenv`.
 - `pyyaml` is no longer a direct dependency. LiteLLM still pulls it in today, so if your code imports `yaml`, list `pyyaml` in your own dependencies.
 - `format_tool_message` is deprecated and will be removed in 3.0. Calling it raises a `DeprecationWarning`. Build the tool call dict yourself, with `tool_call.model_dump_json()` as its arguments.
 - The demos at the bottom of `atomic_agent.py` and `chat_history.py` are gone, so running those modules with `python -m` does nothing.
@@ -49,7 +49,9 @@ Fixes:
 - Streamed responses and history snapshots keep field names when they're validated again, so serialization aliases don't break them. (#570)
 - MCP: tuple schemas written the draft-07 way, with `items` as a list, generate a working model. (#527, #577)
 - MCP: the model sees the fields of an object that a tool describes in place, or behind a single `allOf`. It used to hear only
-  that it's an object. You still get a dictionary, and the server still checks what's in it. (#340, #551, #558, #578)
+  that it's an object, and behind an `allOf` nothing at all. You still get a dictionary, and the server still checks what's in
+  it. When the model writes `null` for a field that the server only lets you leave out, that field isn't sent. (#340, #551,
+  #558, #578)
 - MCP: backslashes in STDIO commands are kept on Windows. (#562)
 - MCP: the query parameters of a resource template, as in FastMCP's `{?query,limit}`, are separate optional parameters. They used to be one required parameter whose value ended up in the path. (#603)
 - The `atomic` command deletes its temporary clone on Windows. (#553)
