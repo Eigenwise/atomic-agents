@@ -59,10 +59,8 @@ class SystemPromptGenerator(BaseSystemPromptGenerator):
         context_providers: Optional[Dict[str, BaseDynamicContextProvider]] = None,
     ):
         super().__init__(context_providers=context_providers)
-        self.background = (
-            list(background) if background else ["This is a conversation with a helpful and friendly AI assistant."]
-        )
-        self.steps = list(steps) if steps else []
+        self.background = background or ["This is a conversation with a helpful and friendly AI assistant."]
+        self.steps = steps or []
         self.output_instructions = list(output_instructions) if output_instructions else []
 
         self.output_instructions.extend(

@@ -26,8 +26,9 @@ Read before upgrading:
 - A `run_async` that is cancelled, by a timeout for example, takes its user message out of the history again, and so does a run
   stopped with Ctrl+C. A retry used to send the same message twice. If you removed that message yourself, drop that code: it
   would now delete the turn before it. (#565)
-- A system prompt generator copies the dict of context providers you give it, and `SystemPromptGenerator` its lists too. Adding
-  to yours afterwards used to change the prompt. Add a provider later with `agent.register_context_provider`. (#575)
+- A system prompt generator copies the dict of context providers you give it, so a provider registered on one agent no longer
+  shows up in another. Adding one to your own dict afterwards used to change the prompt. Use
+  `agent.register_context_provider` for that. (#575)
 - The source archive on PyPI holds only the two packages and the files needed to build them. Tests, examples, docs and Forge tools are in the Git repository.
 
 New:
