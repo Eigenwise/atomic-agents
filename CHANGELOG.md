@@ -4,9 +4,22 @@ What changed in each released version of `atomic-agents`, newest first. What can
 
 Atomic Forge tools aren't part of the package. You copy them into your project, so a change to one reaches you when you update your copy.
 
-## Unreleased
+## 2.18.1 (2027-01-02)
 
-- The README, docs, examples and docstrings name the providers' current models: `gpt-6-luna` and `gpt-6.2-sol` at OpenAI, `gemma4` at Ollama, and `MiniMax-M4` beside `MiniMax-M3.1-Flash`. Your code behaves as before: an agent that leaves `model` out still runs on `gpt-5.6-terra`.
+Read before upgrading:
+
+- A message that doesn't fit `max_context_tokens` leaves the history again after the error, so your next message no longer
+  pushes out the earlier turns. Did your code catch that error, trim the history and go on? Then pass the message again. Did it
+  delete that message itself? Drop that part, it would now delete the turn before it. (#612)
+
+Forge tools:
+
+- `weather`: "America" no longer counts as the United States. "Lima, America" gave the weather of Lima in Ohio, now the tool
+  says it can't find the place. "Boston, America" isn't found any more either, "Boston, USA" is. (#613)
+
+Examples and docs:
+
+- The README, docs, examples and docstrings name the providers' current models: `gpt-6-luna` and `gpt-6.2-sol` at OpenAI, `gemma4` at Ollama, and `MiniMax-M4` beside `MiniMax-M3.1-Flash`. Your code behaves as before: an agent that leaves `model` out still runs on `gpt-5.6-terra`. (#610)
 
 ## 2.18.0 (2027-01-01)
 
