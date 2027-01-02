@@ -144,7 +144,7 @@ history.add_message("assistant", initial_message)
 client = instructor.from_openai(openai.AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY")), mode=instructor.Mode.JSON_SCHEMA)
 
 # Agent setup with specified configuration
-agent = AtomicAgent(
+agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
         model="gpt-6-luna",

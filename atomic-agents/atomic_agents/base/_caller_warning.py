@@ -1,5 +1,6 @@
 """Warn about somebody's code, on their own line."""
 
+import asyncio
 import os
 import warnings
 
@@ -11,8 +12,12 @@ def _folder_of(package_file: str) -> str:
     return os.path.dirname(package_file) + os.sep
 
 
-# Pydantic sits between a user's line and our validators.
-_NOT_THE_CALLERS_CODE = (_folder_of(os.path.dirname(__file__)), _folder_of(pydantic.__file__))
+# Pydantic sits between a user's line and our validators, and asyncio between it and a coroutine it runs.
+_NOT_THE_CALLERS_CODE = (
+    _folder_of(os.path.dirname(__file__)),
+    _folder_of(pydantic.__file__),
+    _folder_of(asyncio.__file__),
+)
 
 
 def warn_caller(message: str) -> None:

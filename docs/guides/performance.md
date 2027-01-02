@@ -121,6 +121,11 @@ results = asyncio.run(process_batch(messages, max_concurrent=3))
 
 ## Token Optimization
 
+### Retries
+
+When an answer doesn't fit your output schema, Instructor sends the model its mistake and asks again, by default up to 3
+more times. Every try is a paid request.
+
 ### Efficient System Prompts
 
 Keep system prompts concise:

@@ -2,13 +2,13 @@ import instructor
 import pytest
 from unittest.mock import Mock
 
-from atomic_agents import AgentConfig, AtomicAgent
+from atomic_agents import AgentConfig, AtomicAgent, BasicChatInputSchema, BasicChatOutputSchema
 
 
 @pytest.mark.parametrize("event", [None, "completion:kwargs"])
 def test_clear_hooks_preserves_foreign_handlers(event):
     client = instructor.Instructor(client=Mock(), create=Mock())
-    agent = AtomicAgent(AgentConfig(client=client, model="gpt-6-luna"))
+    agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](AgentConfig(client=client, model="gpt-6-luna"))
     foreign = Mock()
     owned = Mock()
     other_owned = Mock()
@@ -28,7 +28,7 @@ def test_clear_hooks_preserves_foreign_handlers(event):
 
 def test_instructor_hooks_stop_and_resume_without_duplicates():
     client = instructor.Instructor(client=Mock(), create=Mock())
-    agent = AtomicAgent(AgentConfig(client=client, model="gpt-6-luna"))
+    agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](AgentConfig(client=client, model="gpt-6-luna"))
     foreign = Mock()
     owned = Mock()
     client.on("completion:kwargs", foreign)
@@ -53,7 +53,7 @@ def test_instructor_hooks_stop_and_resume_without_duplicates():
 
 def test_instructor_hooks_registered_while_disabled_wait_for_enable():
     client = instructor.Instructor(client=Mock(), create=Mock())
-    agent = AtomicAgent(AgentConfig(client=client, model="gpt-6-luna"))
+    agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](AgentConfig(client=client, model="gpt-6-luna"))
     handler = Mock()
     agent.disable_hooks()
     agent.register_hook("completion:kwargs", handler)
@@ -69,7 +69,7 @@ def test_instructor_hooks_registered_while_disabled_wait_for_enable():
 @pytest.mark.parametrize("remove", ["unregister", "clear_event", "clear_all"])
 def test_removing_disabled_instructor_hooks_does_not_restore_them(remove):
     client = instructor.Instructor(client=Mock(), create=Mock())
-    agent = AtomicAgent(AgentConfig(client=client, model="gpt-6-luna"))
+    agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](AgentConfig(client=client, model="gpt-6-luna"))
     removed = Mock()
     retained = Mock()
     agent.register_hook("completion:kwargs", removed)
@@ -96,7 +96,7 @@ def token_hook_agent(monkeypatch):
     from atomic_agents.utils.token_counter import TokenCountResult
 
     client = instructor.Instructor(client=Mock(), create=Mock())
-    agent = AtomicAgent(AgentConfig(client=client, model="gpt-6-luna"))
+    agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](AgentConfig(client=client, model="gpt-6-luna"))
     result = TokenCountResult(total=100, system_prompt=30, history=70, tools=0, model="gpt-5-mini")
     counter = Mock()
     counter.count_context.return_value = result
