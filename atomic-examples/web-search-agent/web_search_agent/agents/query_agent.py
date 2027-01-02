@@ -25,7 +25,7 @@ class QueryAgentOutputSchema(BaseIOSchema):
 query_agent = AtomicAgent[QueryAgentInputSchema, QueryAgentOutputSchema](
     AgentConfig(
         client=instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA),
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         system_prompt_generator=SystemPromptGenerator(
             background=[
                 "You are an advanced search query generator.",

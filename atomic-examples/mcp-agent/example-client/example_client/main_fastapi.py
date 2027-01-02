@@ -25,7 +25,7 @@ class MCPConfig:
     """Configuration for the MCP Agent system using HTTP Stream transport."""
 
     mcp_server_url: str = "http://localhost:6969"
-    openai_model: str = "gpt-5.6-terra"
+    openai_model: str = "gpt-6.2-sol"
     openai_api_key: str = os.getenv("OPENAI_API_KEY") or ""
 
     def __post_init__(self):
