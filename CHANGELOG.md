@@ -17,7 +17,7 @@ New:
 
 - Errors say what to do: a client that Instructor hasn't wrapped names the function that wraps it, and a schema without a
   docstring shows the lines to write. A run that the provider refused has a note with the agent and the model, and one whose
-  answer never fit the schema has a note with the fields that were wrong.
+  answer never fit the schema usually has a note with the fields that were wrong.
 
 ## 2.18.1 (2027-01-02)
 
