@@ -75,6 +75,16 @@ def test_a_bare_agent_says_at_its_first_run_which_line_to_write(call, client_cla
     assert file == "test_unnamed_schemas.py"
 
 
+def test_a_warning_turned_into_an_error_leaves_no_message_behind():
+    agent = AtomicAgent(config())
+
+    with warnings.catch_warnings(), pytest.raises(FutureWarning):
+        warnings.simplefilter("error", FutureWarning)
+        agent.run(QUESTION)
+
+    assert agent.history.get_message_count() == 0
+
+
 def test_an_awaited_run_warns_on_the_line_that_awaits_it():
     agent = AtomicAgent(config(OfflineAsyncOpenAI))
 
@@ -127,6 +137,18 @@ def test_a_class_that_sets_one_schema_is_told_that_one():
 
     assert "so it takes BasicChatInputSchema and answers in Question. " in message
     assert "write class AsksQuestions(AtomicAgent[BasicChatInputSchema, Question])," in message
+
+
+@pytest.mark.parametrize("options", [{}, {"history": ChatHistory()}], ids=["its own history", "a history for the run"])
+def test_a_class_can_choose_its_schema_by_what_was_just_asked(options):
+    class AnswersByInput(AtomicAgent):
+        @property
+        def output_schema(self):
+            return Question if self.current_user_input.chat_message == "Hello" else BasicChatOutputSchema
+
+    (message,) = messages_of(lambda: AnswersByInput(config()).run(QUESTION, **options))
+
+    assert "answers in Question. " in message
 
 
 def test_a_class_can_still_choose_its_schema_after_the_agent_is_built():

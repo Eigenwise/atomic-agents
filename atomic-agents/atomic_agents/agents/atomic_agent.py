@@ -806,8 +806,6 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         A run keeps its history, messages and current_user_input on the agent it works on. The copy keeps those of
         runs at the same time apart, also for a subclass that overrides one of the steps.
         """
-        # Not in __init__: Python names the schemas of AtomicAgent[In, Out](config) after it, and a subclass can pick its own.
-        _warn_about_unnamed_schemas(self)
         if history is None:
             return self
         if not isinstance(history, BaseChatHistory):
@@ -817,8 +815,11 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         run_agent.history = history
         return run_agent
 
-    def _notes_on_errors(self) -> AbstractContextManager[None]:
+    def _model_call(self) -> AbstractContextManager[None]:
         """Around what a run asks of Instructor and the provider, and around nothing of the caller's own."""
+        # Only here are the schemas sure. Python names those of AtomicAgent[In, Out](config) after __init__, and a
+        # subclass can pick its own by what was just asked.
+        _warn_about_unnamed_schemas(self)
         return notes_on_errors(self.name, self.model, self.output_schema)
 
     def _start_turn(self, user_input: Union[InputSchema, Dict[str, Any], None]) -> Optional[str]:
@@ -868,7 +869,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         try:
             run_agent._trim_context()
             run_agent._prepare_messages()
-            with run_agent._notes_on_errors():
+            with run_agent._model_call():
                 response = run_agent.client.chat.completions.create(
                     messages=run_agent.messages,
                     model=run_agent.model,
@@ -910,7 +911,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             run_agent._trim_context()
             run_agent._prepare_messages()
 
-            with run_agent._notes_on_errors():
+            with run_agent._model_call():
                 response_stream = run_agent.client.chat.completions.create_partial(
                     model=run_agent.model,
                     messages=run_agent.messages,
@@ -967,7 +968,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             run_agent._trim_context()
             run_agent._prepare_messages()
 
-            with run_agent._notes_on_errors():
+            with run_agent._model_call():
                 response = await run_agent.client.chat.completions.create(
                     model=run_agent.model,
                     messages=run_agent.messages,
@@ -1006,7 +1007,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             run_agent._trim_context()
             run_agent._prepare_messages()
 
-            with run_agent._notes_on_errors():
+            with run_agent._model_call():
                 response_stream = run_agent.client.chat.completions.create_partial(
                     model=run_agent.model,
                     messages=run_agent.messages,
