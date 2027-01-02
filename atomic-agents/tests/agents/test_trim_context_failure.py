@@ -65,7 +65,24 @@ async def test_input_too_large_for_budget_keeps_earlier_turns(mock_get_token_cou
 
     client.chat.completions.create.assert_not_called()
     client.chat.completions.create_partial.assert_not_called()
-    assert _contents(history) == ["first", "ok", "second", "ok", "x" * 40]
+    assert _contents(history) == ["first", "ok", "second", "ok"]
+
+
+@patch("atomic_agents.agents.atomic_agent.get_token_counter")
+def test_shorter_message_after_an_oversized_one_keeps_earlier_turns(mock_get_token_counter):
+    mock_get_token_counter.return_value.count_context.side_effect = _count_context
+    history = _history_with_earlier_turns()
+    client = _client(False)
+    client.chat.completions.create.return_value = BasicChatOutputSchema(chat_message="done")
+    agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
+        AgentConfig(client=client, model="test-model", history=history, max_context_tokens=30)
+    )
+    with pytest.raises(ValueError, match="max_context_tokens"):
+        agent.run(BasicChatInputSchema(chat_message="x" * 40))
+
+    agent.run(BasicChatInputSchema(chat_message="hi"))
+
+    assert _contents(history) == ["first", "ok", "second", "ok", "hi", "done"]
 
 
 @patch("atomic_agents.agents.atomic_agent.get_token_counter")
@@ -146,8 +163,7 @@ def test_failed_trim_keeps_stored_history(mock_get_token_counter):
     with pytest.raises(ValueError, match="max_context_tokens"):
         agent.run(BasicChatInputSchema(chat_message="x" * 40))
 
-    assert history.deleted == []
-    assert _contents(PersistentHistory("session", store)) == ["first", "ok", "second", "ok", "x" * 40]
+    assert _contents(PersistentHistory("session", store)) == ["first", "ok", "second", "ok"]
 
 
 @patch("atomic_agents.agents.atomic_agent.get_token_counter")

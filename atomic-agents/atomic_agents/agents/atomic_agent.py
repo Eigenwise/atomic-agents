@@ -853,8 +853,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         run_agent = self._for_run(history)
         added_turn_id = run_agent._start_turn(user_input)
 
-        run_agent._trim_context()
         try:
+            run_agent._trim_context()
             run_agent._prepare_messages()
             response = run_agent.client.chat.completions.create(
                 messages=run_agent.messages,
@@ -893,8 +893,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         completed = False
         added_turn_id = run_agent._start_turn(user_input)
 
-        run_agent._trim_context()
         try:
+            run_agent._trim_context()
             run_agent._prepare_messages()
 
             response_stream = run_agent.client.chat.completions.create_partial(
@@ -949,8 +949,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         run_agent = self._for_run(history)
         added_turn_id = run_agent._start_turn(user_input)
 
-        run_agent._trim_context()
         try:
+            run_agent._trim_context()
             run_agent._prepare_messages()
 
             response = await run_agent.client.chat.completions.create(
@@ -987,8 +987,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         completed = False
         added_turn_id = run_agent._start_turn(user_input)
 
-        run_agent._trim_context()
         try:
+            run_agent._trim_context()
             run_agent._prepare_messages()
 
             response_stream = run_agent.client.chat.completions.create_partial(
