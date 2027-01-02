@@ -6,7 +6,7 @@ from typing import List, Literal, Optional, Set
 import requests
 from pydantic import Field
 from pypdf import PdfReader
-from pypdf.generic import ArrayObject, DictionaryObject
+from pypdf.generic import ArrayObject, DictionaryObject, NullObject
 
 from atomic_agents import BaseIOSchema, BaseTool, BaseToolConfig
 
@@ -186,8 +186,8 @@ class PdfReaderTool(BaseTool[PdfReaderToolInputSchema, PdfReaderToolOutputSchema
         info = reader.metadata or {}
 
         def _g(key: str) -> Optional[str]:
-            value = info.get(key) if hasattr(info, "get") else None
-            return str(value) if value not in (None, "") else None
+            value = info[key] if key in info else None
+            return None if isinstance(value, NullObject) or value in (None, "") else str(value)
 
         return PdfMetadata(
             title=_g("/Title"),
