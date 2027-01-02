@@ -1,0 +1,46 @@
+name: Propose a tool
+description: A new tool for the Atomic Forge
+title: "Tool: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for thinking of Atomic Agents! Your own company's tool is welcome here too, and it's fine when another tool does the same.
+        [What counts](https://eigenwise.github.io/atomic-agents/contributing.html#proposing-a-tool-for-the-forge) is short. Please wait for a yes before you write the code.
+  - type: input
+    id: what
+    attributes:
+      label: What does it do?
+      description: One sentence, without slogans.
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: What do people use it for?
+    validations:
+      required: true
+  - type: input
+    id: cost
+    attributes:
+      label: What does it cost, and how do I try it without paying?
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: What's your connection to it?
+      options:
+        - I work for the company, or it's mine
+        - I'm paid or sponsored to propose it
+        - I only use it
+    validations:
+      required: true
+  - type: input
+    id: keeper
+    attributes:
+      label: Who keeps it up?
+      description: The GitHub name of somebody who answers here when it breaks.
+    validations:
+      required: true
