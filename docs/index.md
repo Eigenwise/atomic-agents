@@ -131,6 +131,7 @@ Check out our example projects in our [GitHub repository](https://github.com/eig
 - [YouTube Summarizer](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/youtube-summarizer): Extract knowledge from videos
 - [YouTube to Recipe](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/youtube-to-recipe): Convert cooking videos into structured recipes
 - [Decision Routing](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/decision-routing): Route support messages with a decision and its probabilities
+- [Schema Diagram](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/schema-diagram): Draw a Mermaid diagram of agents and tools from their schemas
 - [Orchestration Agent](https://github.com/eigenwise/atomic-agents/tree/main/atomic-examples/orchestration-agent): Coordinate multiple agents for complex tasks
 
 ## Community & Support

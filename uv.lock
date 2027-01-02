@@ -41,6 +41,7 @@ members = [
     "progressive-disclosure",
     "quickstart",
     "rag-chatbot",
+    "schema-diagram",
     "searxng-search",
     "serpapi-search",
     "serply-search",
@@ -5658,6 +5659,25 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/47/f9/03a60ad391a66115dd45ffc4b34195d472db5722918aef9e097714fa05e4/s3transfer-0.19.5.tar.gz", hash = "sha256:7678443a7355e24cf8ccd23626211aa95080518465c5a89e8b2e74e3989e40bb", size = 182808, upload-time = "2026-12-21T20:15:55.779Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/00/a2/a963e6be366a7252a6a503a6871f6e10d0838ac305ae6371b056dfb487a8/s3transfer-0.19.5-py3-none-any.whl", hash = "sha256:0b4f8516a5dda809eba31d0838da0222a267363f9d7666fb7f8e03aeed69790f", size = 97181, upload-time = "2026-12-21T20:15:54.745Z" },
+]
+
+[[package]]
+name = "schema-diagram"
+version = "0.1.0"
+source = { editable = "atomic-examples/schema-diagram" }
+dependencies = [
+    { name = "atomic-agents" },
+    { name = "instructor" },
+    { name = "openai" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "atomic-agents", editable = "." },
+    { name = "instructor", specifier = ">=1.18.0,<2" },
+    { name = "openai", specifier = ">=2.0.0,<3.0.0" },
+    { name = "pydantic", specifier = ">=2.10.3,<3.0.0" },
 ]
 
 [[package]]
