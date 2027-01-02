@@ -32,7 +32,7 @@ State the plan in one short block:
 
 - File: `<project>/agents/<agent_name>.py` (or directly in `main.py` for a tiny project — see `../framework/references/project-structure.md`).
 - Schemas: which pair, where they live.
-- Provider + model + Instructor factory mode. Default models: OpenAI `gpt-5.6-terra`, Anthropic `claude-haiku-5-5`, Groq `openai/gpt-oss-120b`, Ollama `llama3.1`, Gemini `gemini-3.5-flash-lite`.
+- Provider + model + Instructor factory mode. Default models: OpenAI `gpt-6-luna`, Anthropic `claude-haiku-5-5`, Groq `openai/gpt-oss-120b`, Ollama `gemma4`, Gemini `gemini-3.5-flash-lite`.
 - `SystemPromptGenerator` content — three sections: `background`, `steps`, `output_instructions`.
 - History? Hooks? Context providers?
 
@@ -57,7 +57,7 @@ The full per-provider matrix lives in `../framework/references/providers.md`. Qu
 # OpenAI
 import os, instructor, openai
 client = instructor.from_openai(openai.OpenAI(api_key=os.environ["OPENAI_API_KEY"]), mode=Mode.JSON_SCHEMA)
-model = "gpt-5.6-terra"
+model = "gpt-6-luna"
 api_params = {}
 
 # Anthropic: max_tokens REQUIRED in model_api_parameters
@@ -112,7 +112,7 @@ agent = AtomicAgent[MyInput, MyOutput](
 
 - **Anthropic** without `max_tokens` in `model_api_parameters` → API rejects every call.
 - **Gemini** without `assistant_role="model"` → `Unsupported role: assistant` as soon as the history holds an answer.
-- **The mode** goes on the Instructor factory. `AgentConfig.mode` follows the client, leave it out. Without `mode=` the factory asks with a tool call, which the newest OpenAI and Claude models refuse.
+- **The mode** goes on the Instructor factory. `AgentConfig.mode` follows the client, leave it out. Without `mode=` the factory asks with a tool call, which `gpt-6.2-sol` and Claude Opus and Sonnet 5.6 refuse.
 - **OpenAI** takes `max_completion_tokens`, not `max_tokens`. To set how much the model reasons, pass `"reasoning_effort": "low"`.
 
 ## Phase 4 — Run and verify

@@ -17,7 +17,7 @@ from atomic_agents.context import ChatHistory, SystemPromptGenerator
 
 config = AgentConfig(
     client=client,                      # required: instructor-wrapped client
-    model="gpt-5.6-terra",                 # the default when left out
+    model="gpt-6-luna",
     history=ChatHistory(),              # optional: the agent makes its own when you leave it out
     system_prompt_generator=SystemPromptGenerator(
         background=["You are a concise research assistant."],
@@ -27,7 +27,7 @@ config = AgentConfig(
     system_role="system",               # None = no system prompt sent
     assistant_role="assistant",         # "model" for Gemini through instructor.from_genai
     tool_result_role=None,              # auto-detected; override for odd providers
-    model_api_parameters={"reasoning_effort": "none", "temperature": 0.2, "max_completion_tokens": 2048},
+    model_api_parameters={"temperature": 0.2, "max_completion_tokens": 2048},
 )
 ```
 
@@ -43,8 +43,9 @@ Every field:
 | `client` | required | Client for interacting with the language model. |
 | `name` | `None` | Stable name for this agent in logs and traces, for example the role it plays. Defaults to the class name. |
 | `model` | `"gpt-5.6-terra"` | The model to use for generating responses. When left out, an OpenAI client in TOOLS mode also sends reasoning_effort='none', unless model_api_parameters sets it: OpenAI refuses the default model's tool calls on Chat Completions otherwise. |
-| `history` | `None` | History component for storing chat history. |
-| `system_prompt_generator` | `None` | Component for generating system prompts. Defaults to SystemPromptGenerator if no subclass of BaseSystemPromptGenerator is passed. |
+| `history` | `None` | History component for storing chat history. Left out, each agent makes its own. One you give is used as it is, so two agents made from this config share it. |
+| `system_prompt_generator` | `None` | Component for generating system prompts. Left out, each agent makes its own SystemPromptGenerator. One you give is used as it is, so two agents made from this config share it, and the context providers registered on it. |
+| `context_placement` | `"system_prompt"` | Where the context providers' text goes. 'system_prompt' puts it at the end of the system prompt. With 'newest_message' it goes along with the newest user message, so a provider whose text changes doesn't stop the earlier chat from being read from the model provider's cache. |
 | `system_role` | `"system"` | The role of the system in the conversation. None means no system prompt. |
 | `assistant_role` | `"assistant"` | The role of the assistant in the conversation. Use 'model' for Gemini, 'assistant' for OpenAI/Anthropic. |
 | `tool_result_role` | `None` | The role to use for mid-conversation tool results and context injections. Defaults to 'user' when assistant_role is 'model' (Gemini), otherwise 'system'. Set explicitly to override auto-detection. |
@@ -86,7 +87,7 @@ import instructor, openai
 from atomic_agents import AgentConfig, AtomicAgent
 
 async_client = instructor.from_openai(openai.AsyncOpenAI(), mode=instructor.Mode.JSON_SCHEMA)
-async_agent = AtomicAgent[MyInput, MyOutput](config=AgentConfig(client=async_client, model="gpt-5.6-terra"))
+async_agent = AtomicAgent[MyInput, MyOutput](config=AgentConfig(client=async_client, model="gpt-6-luna"))
 
 # Async single-shot
 out = await async_agent.run_async(MyInput(...))

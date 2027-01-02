@@ -89,7 +89,7 @@ def test_qa_agent_calls_llm_with_query():
     client.chat = MagicMock()
     client.chat.completions.create.return_value = Answer(text="42")
 
-    agent = create_qa_agent(client=client, model="gpt-5.6-terra")
+    agent = create_qa_agent(client=client, model="gpt-6-luna")
     out = agent.run(UserQuery(question="meaning of life"))
     assert out.text == "42"
 ```
@@ -112,7 +112,7 @@ def test_agent_answers_real_question():
     ...
 ```
 
-Add `RUN_PROVIDER_TESTS=1` to a nightly or on-demand CI job. Pin a cheap model (`gpt-5.6-terra`, `claude-haiku-5-5`) and a tight token cap (`max_completion_tokens` on OpenAI, `max_tokens` elsewhere).
+Add `RUN_PROVIDER_TESTS=1` to a nightly or on-demand CI job. Pin a cheap model (`gpt-6-luna`, `claude-haiku-5-5`) and a tight token cap (`max_completion_tokens` on OpenAI, `max_tokens` elsewhere).
 
 ## Async and streaming
 

@@ -59,7 +59,14 @@ def test_matched_spelling_is_looked_up_once():
 
 @pytest.mark.parametrize(
     ("location", "country_code"),
-    [("Atlantis", None), ("UK", None), (", UK", None), ("London, UK", "CA"), ("Springfield, Nowhere", None)],
+    [
+        ("Atlantis", None),
+        ("UK", None),
+        (", UK", None),
+        ("London, UK", "CA"),
+        ("Springfield, Nowhere", None),
+        ("Lima, America", None),
+    ],
 )
 def test_other_unknown_places_are_not_looked_up_again(location, country_code):
     tool, lookups = tool_with_places(set())

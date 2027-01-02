@@ -59,19 +59,18 @@ asyncio.run(stream_response(agent, "Explain quantum computing"))
 
 ## Concurrent Request Handling
 
-Process multiple requests efficiently. Every message gets an agent of its own: an agent keeps a history, so a shared one would put the messages in each other's conversation. Creating an agent is cheap, and they all share one client.
+One agent can handle many requests at once. An agent remembers, so give each run [a history of its own](memory.md#a-run-that-stands-alone) to keep the messages out of each other's conversation.
 
 ```python
 import asyncio
 from typing import List
 from atomic_agents import AtomicAgent, AgentConfig, BasicChatInputSchema, BasicChatOutputSchema
+from atomic_agents.context import ChatHistory
 
 
-def create_agent() -> AtomicAgent:
-    """Create an agent with an empty history."""
-    return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
-        config=AgentConfig(client=async_client, model="gpt-6-luna")
-    )
+agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
+    config=AgentConfig(client=async_client, model="gpt-6-luna")
+)
 
 
 async def process_batch(
@@ -85,8 +84,9 @@ async def process_batch(
 
     async def process_one(message: str) -> str:
         async with semaphore:
-            response = await create_agent().run_async(
-                BasicChatInputSchema(chat_message=message)
+            response = await agent.run_async(
+                BasicChatInputSchema(chat_message=message),
+                history=ChatHistory()
             )
             return response.chat_message
 
@@ -224,6 +224,10 @@ class VerboseOutput(BaseIOSchema):
     )
 ```
 
+### Changing Context in a Long Conversation
+
+A context provider whose text changes every turn stops the model provider from reusing the conversation from its cache, so you pay the full price for all of it. Set `context_placement="newest_message"` on the `AgentConfig`: see [Context That Changes in a Long Conversation](memory.md#context-that-changes-in-a-long-conversation).
+
 ## Response Caching
 
 Cache responses for repeated queries:
@@ -328,7 +332,7 @@ class ModelSelector:
     MODEL_MAP = {
         TaskComplexity.SIMPLE: ("gpt-6-luna", {}),
         TaskComplexity.MEDIUM: ("gpt-6-luna", {}),
-        TaskComplexity.COMPLEX: ("gpt-5.6-terra", {}),
+        TaskComplexity.COMPLEX: ("gpt-6.2-sol", {}),
     }
 
     @classmethod
@@ -507,7 +511,7 @@ class LazyAgentPool:
         return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
             config=AgentConfig(
                 client=self.client,
-                model="gpt-5.6-terra"
+                model="gpt-6.2-sol"
             )
         )
 

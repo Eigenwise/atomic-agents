@@ -65,7 +65,7 @@ class NutritionAnalysisOutput(BaseIOSchema):
 nutrition_analyzer = AtomicAgent[NutritionAnalysisInput, NutritionAnalysisOutput](
     config=AgentConfig(
         client=instructor.from_openai(openai.OpenAI(api_key=API_KEY), mode=instructor.Mode.JSON_SCHEMA),
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         system_prompt_generator=SystemPromptGenerator(
             background=[
                 "You are a specialized nutrition label analyzer.",

@@ -167,7 +167,7 @@ def create_agent_with_hooks(schema_type: type, system_prompt: str = None) -> Ato
 
     config = AgentConfig(
         client=client,
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         history=ChatHistory(),
         system_prompt_generator=system_prompt_generator,
     )

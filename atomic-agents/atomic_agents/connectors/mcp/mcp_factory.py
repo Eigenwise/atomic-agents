@@ -11,9 +11,11 @@ import mcp.types
 
 from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base import BaseTool, BaseResource, BasePrompt
+from atomic_agents.connectors.mcp._refused_nulls import without_refused_nulls
 from atomic_agents.connectors.mcp.schema_transformer import SchemaTransformer
 from atomic_agents.connectors.mcp.mcp_connection import MCPConnection, MCPTransportType, connection_to
 from atomic_agents.connectors.mcp.mcp_definition_service import (
+    _expand_resource_uri,
     MCPAttributeType,
     MCPDefinitionService,
     MCPToolDefinition,
@@ -408,7 +410,8 @@ class MCPFactory:
                     bound_tool_name = self.mcp_tool_name
 
                     # Get arguments, excluding tool_name
-                    arguments = _mcp_arguments(params, "tool_name")
+                    server_input_schema = getattr(self, "_server_input_schema", {})
+                    arguments = without_refused_nulls(_mcp_arguments(params, "tool_name"), server_input_schema)
 
                     async def call_tool(session: ClientSession) -> _ToolResult:
                         tool_result = await session.call_tool(name=bound_tool_name, arguments=arguments)
@@ -453,6 +456,7 @@ class MCPFactory:
                     "_event_loop": self.event_loop,
                     "working_directory": self.working_directory,
                     "_has_typed_output_schema": has_typed_output_schema,
+                    "_server_input_schema": input_schema_dict,
                 }
 
                 # Create the class using new_class() for proper generic type support
@@ -629,11 +633,7 @@ class MCPFactory:
                     bound_uri = self.uri
 
                     arguments = _mcp_arguments(params, "resource_name")
-                    # Substitute URI placeholders with provided parameters when available.
-                    try:
-                        concrete_uri = bound_uri.format(**arguments) if arguments else bound_uri
-                    except Exception:
-                        concrete_uri = bound_uri
+                    concrete_uri = _expand_resource_uri(bound_uri, arguments)
 
                     async def read_resource(session: ClientSession) -> mcp.types.ReadResourceResult:
                         return await session.read_resource(uri=concrete_uri)

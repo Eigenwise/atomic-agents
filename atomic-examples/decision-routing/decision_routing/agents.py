@@ -6,7 +6,7 @@ from atomic_agents import AgentConfig, AtomicAgent, BaseIOSchema, BasicChatOutpu
 from atomic_agents.context import SystemPromptGenerator
 from pydantic import Field
 
-MODEL = "gpt-5.6-terra"
+MODEL = "gpt-6-luna"
 
 
 class TeamInput(BaseIOSchema):

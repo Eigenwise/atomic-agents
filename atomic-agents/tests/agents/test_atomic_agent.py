@@ -1406,7 +1406,7 @@ def test_prepare_messages_keeps_system_for_openai(mock_instructor, mock_system_p
 async def test_context_budget_includes_new_input(
     mock_get_token_counter, method, input_size, mock_instructor, mock_instructor_async, mock_system_prompt_generator
 ):
-    """All completion APIs budget the actual request and preserve the latest input."""
+    """All completion APIs budget the actual request and drop an input that can't fit."""
     history = ChatHistory()
     history.add_message("user", BasicChatInputSchema(chat_message="o" * 20))
     client = mock_instructor_async if "async" in method else mock_instructor
@@ -1451,7 +1451,7 @@ async def test_context_budget_includes_new_input(
             await invoke()
         client.chat.completions.create.assert_not_called()
         client.chat.completions.create_partial.assert_not_called()
-        assert history.history[-1].content == user_input
+        assert [message.content.chat_message for message in history.history] == ["o" * 20]
     else:
         await invoke()
         completion = client.chat.completions.create_partial if "stream" in method else client.chat.completions.create

@@ -31,7 +31,7 @@ class QuestionAnsweringAgentOutputSchema(BaseIOSchema):
 question_answering_agent = AtomicAgent[QuestionAnsweringAgentInputSchema, QuestionAnsweringAgentOutputSchema](
     AgentConfig(
         client=instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA),
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         # OpenAI's strict mode refuses the uri format of HttpUrl.
         model_api_parameters={"strict": False},
         system_prompt_generator=SystemPromptGenerator(

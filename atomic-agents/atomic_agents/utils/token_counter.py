@@ -61,7 +61,7 @@ class TokenCounter:
     automatically selects the appropriate tokenizer based on the model.
 
     Works with any model supported by LiteLLM including:
-    - OpenAI (gpt-5.6-terra, gpt-6-luna, etc.)
+    - OpenAI (gpt-6-luna, gpt-6.2-sol, etc.)
     - Anthropic (claude-opus-5-6, claude-sonnet-5-6, etc.)
     - Google (gemini-3.5-flash-lite, etc.)
     - And 100+ other providers
@@ -72,14 +72,14 @@ class TokenCounter:
 
         # Count tokens in messages
         messages = [{"role": "user", "content": "Hello, world!"}]
-        count = counter.count_messages("gpt-5.6-terra", messages)
+        count = counter.count_messages("gpt-6-luna", messages)
 
         # Count tokens with tools (for TOOLS mode)
         tools = [{"type": "function", "function": {...}}]
-        count = counter.count_messages("gpt-5.6-terra", messages, tools=tools)
+        count = counter.count_messages("gpt-6-luna", messages, tools=tools)
 
         # Get max tokens for a model
-        max_tokens = counter.get_max_tokens("gpt-5.6-terra")
+        max_tokens = counter.get_max_tokens("gpt-6-luna")
         ```
     """
 
@@ -93,7 +93,7 @@ class TokenCounter:
         Count the number of tokens in a list of messages and optional tools.
 
         Args:
-            model: The model identifier (e.g., "gpt-5.6-terra", "anthropic/claude-sonnet-5-6").
+            model: The model identifier (e.g., "gpt-6-luna", "anthropic/claude-sonnet-5-6").
             messages: List of message dictionaries with 'role' and 'content' keys.
             tools: Optional list of tool definitions (for TOOLS mode).
 

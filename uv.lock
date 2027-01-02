@@ -397,7 +397,7 @@ wheels = [
 
 [[package]]
 name = "atomic-agents"
-version = "2.17.0"
+version = "2.18.1"
 source = { editable = "." }
 dependencies = [
     { name = "anyio", version = "4.14.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },

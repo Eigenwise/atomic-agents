@@ -160,6 +160,8 @@ generator = MarkdownFileSystemPromptGenerator("path/to/system_prompt.md")
 prompt = generator.generate_prompt()
 ```
 
+An agent with [`context_placement="newest_message"`](/guides/memory.md#context-that-changes-in-a-long-conversation) calls `generate_prompt()` without context providers, and takes their text from `generate_context()`. `BaseSystemPromptGenerator` has one that works for every generator. Override it to give that text a layout of your own.
+
 ### Dynamic Context Providers
 
 Context providers inject dynamic information into prompts:
