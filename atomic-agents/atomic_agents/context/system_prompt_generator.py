@@ -1,15 +1,21 @@
 from abc import ABC, abstractmethod
-from textwrap import shorten
 from typing import Dict, List, Optional, Union
 
 from atomic_agents.base._caller_warning import warn_caller
+
+_QUOTED_CHARACTERS = 60
+
+
+def _start_of(text: str) -> str:
+    on_one_line = " ".join(text.split())
+    return on_one_line if len(on_one_line) <= _QUOTED_CHARACTERS else f"{on_one_line[:_QUOTED_CHARACTERS]}..."
 
 
 def _warn_about_one_text(option: str, value: Optional[List[str]]) -> None:
     if isinstance(value, str) and value:
         warn_caller(
             f"{option} is a list of lines, not one text, so it's used as one line. "
-            f"Write {option}=[{shorten(value, 60)!r}]. This becomes an error in 3.0."
+            f"Write {option}=[{_start_of(value)!r}]. This becomes an error in 3.0."
         )
 
 

@@ -26,10 +26,21 @@ def test_one_text_is_one_line_and_says_the_line_to_write(option):
     assert "- You are nice.\n" in f"{generator.generate_prompt()}\n"
 
 
-def test_a_long_text_is_cut_short_in_the_line_to_write():
-    _, (warning,) = future_warnings_of(background="You are a very patient assistant who explains everything. " * 5)
+@pytest.mark.parametrize(
+    ("text", "start"),
+    [
+        (
+            "\n    You are a very patient\n    assistant who explains everything. " * 5,
+            "You are a very patient assistant who explains everything. Yo",
+        ),
+        ("你是一位非常有耐心的助手。" * 10, ("你是一位非常有耐心的助手。" * 10)[:60]),
+    ],
+    ids=["over lines", "without spaces"],
+)
+def test_a_long_text_is_cut_short_in_the_line_to_write(text, start):
+    _, (warning,) = future_warnings_of(background=text)
 
-    assert "Write background=['You are a very patient assistant who explains [...]']." in str(warning.message)
+    assert f"Write background=['{start}...']." in str(warning.message)
 
 
 @pytest.mark.parametrize("value", [None, "", [], ["You are nice."], ("You are nice.",)])
