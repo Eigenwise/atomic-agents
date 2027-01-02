@@ -4,6 +4,10 @@ What changed in each released version of `atomic-agents`, newest first. What can
 
 Atomic Forge tools aren't part of the package. You copy them into your project, so a change to one reaches you when you update your copy.
 
+## Unreleased
+
+- The README, docs, examples and docstrings name the providers' current models: `gpt-6-luna` and `gpt-6.2-sol` at OpenAI, `gemma4` at Ollama, and `MiniMax-M4` beside `MiniMax-M3.1-Flash`. Your code behaves as before: an agent that leaves `model` out still runs on `gpt-5.6-terra`.
+
 ## 2.18.0 (2027-01-01)
 
 Read before upgrading:

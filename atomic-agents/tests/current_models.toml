@@ -1,0 +1,66 @@
+# The model names people may copy from this repository.
+#
+# A provider has a newer model? Read its page, put the new name here in place of the old one, and change the date.
+# Then run `uv run pytest atomic-agents/tests/test_current_models.py`: it names every line that still has the old one.
+# Look at what stands beside each name too, such as the mode and the settings.
+
+[openai]
+page = "https://developers.openai.com/api/docs/models"
+read_on = 2027-01-01
+everyday = "gpt-6-luna"
+strong = "gpt-6.2-sol"
+also_current = ["gpt-6.1-terra", "gpt-6.3-astra", "text-embedding-3-small"]
+
+[anthropic]
+page = "https://platform.claude.com/docs/en/about-claude/models/overview"
+read_on = 2027-01-01
+everyday = "claude-haiku-5-5"
+strong = "claude-opus-5-6"
+also_current = ["claude-sonnet-5-6", "claude-fable-5-2"]
+
+[gemini]
+page = "https://ai.google.dev/gemini-api/docs/models"
+read_on = 2027-01-01
+everyday = "gemini-3.5-flash-lite"
+strong = "gemini-4-carbon"
+
+[groq]
+page = "https://console.groq.com/docs/models"
+read_on = 2027-01-01
+everyday = "gpt-oss-120b"
+
+[minimax]
+page = "https://platform.minimax.io/docs/faq/models"
+read_on = 2027-01-01
+everyday = "MiniMax-M3.1-Flash"
+strong = "MiniMax-M4"
+
+[mistral]
+page = "https://docs.mistral.ai/getting-started/models/models_overview/"
+read_on = 2027-01-01
+everyday = "ministral-8b-2512"
+
+[ollama]
+page = "https://ollama.com/library"
+read_on = 2027-01-01
+everyday = "gemma4"
+
+# An older name that has to stay, only in these files.
+[[kept]]
+model = "gpt-5.6-terra"
+reason = "AgentConfig takes it when somebody leaves the model out, until 3.0"
+files = [
+    "atomic-agents/atomic_agents/agents/atomic_agent.py",
+    "docs/api/agents.md",
+    "docs/guides/models-and-modes.md",
+    "claude-plugin/atomic-agents/skills/framework/references/agents.md",
+    "claude-plugin/atomic-agents/skills/framework/references/providers.md",
+]
+
+[[kept]]
+model = "GPT-5.4"
+reason = "says since which model OpenAI takes tools only with reasoning off"
+files = [
+    "atomic-agents/atomic_agents/agents/atomic_agent.py",
+    "docs/guides/faq.md",
+]
