@@ -52,7 +52,7 @@ This example demonstrates how to create an Orchestrator Agent that intelligently
 ### Tools
 These tools were installed using the Atomic Assembler CLI (See the main README [here](../../README.md) for more info)
 The agent orchestrates between two tools:
-- **SearXNG Search Tool**: For queries requiring factual information
+- **SearXNG Search Tool**: For queries requiring factual information. The [Atomic Forge](../../atomic-forge/README.md) has search tools for other providers
 - **Calculator Tool**: For mathematical calculations
 
 ### Context Providers

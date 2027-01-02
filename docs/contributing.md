@@ -61,6 +61,18 @@ Review time is the scarce resource here, so a few rules keep the queue workable:
 - **Features and performance changes start with an issue.** A performance pull request needs a measurement that shows
   the problem matters at a realistic size.
 
+## Proposing a tool for the Forge
+
+Open an issue with the **Propose a tool** form and wait for a yes before you write the code.
+
+The Forge has several tools for the same job on purpose, so people can pick their own provider. Small providers are as welcome as big ones, and it can be your own company's. Three things count:
+
+1. **It works.** Run it once for real and put what came back in the pull request.
+2. **Somebody keeps it up.** Name who answers here when it breaks. A broken tool that nobody repairs goes out again.
+3. **You can try it without paying.** A free plan or some free credit is enough. Say so in the README when it needs a card first.
+
+The examples stay lean: one search, and a pointer to the Forge for the others. Please don't add another provider to an example. [Models and modes](guides/models-and-modes.md) shows how to use any provider or router that speaks the OpenAI API.
+
 ## Making a tool for the Forge
 
 The [tools guide](guides/tools.md) shows how to write a tool, and [the folder layout](https://github.com/eigenwise/atomic-agents/blob/main/atomic-forge/guides/tool_structure.md) shows which files it needs. This is the smallest one:
