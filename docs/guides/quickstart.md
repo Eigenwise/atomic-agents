@@ -44,7 +44,7 @@ client = instructor.from_openai(openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY"
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
-        model="gpt-5.6-terra",  # Using the latest model
+        model="gpt-6-luna",  # OpenAI's low-cost model
         history=history,
         model_api_parameters={"max_completion_tokens": 2048}
     )
@@ -147,7 +147,7 @@ client = instructor.from_openai(openai.AsyncOpenAI(api_key=os.getenv("OPENAI_API
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         history=history,
     )
 )
@@ -252,7 +252,7 @@ system_prompt_generator = SystemPromptGenerator(
 agent = AtomicAgent[BasicChatInputSchema, CustomOutputSchema](
     config=AgentConfig(
         client=client,
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         system_prompt_generator=system_prompt_generator,
         history=history,
     )
@@ -287,10 +287,10 @@ The framework supports multiple AI providers:
 
 ```json
 {
-    "openai": "gpt-5.6-terra",
+    "openai": "gpt-6-luna",
     "anthropic": "claude-haiku-5-5",
     "groq": "openai/gpt-oss-120b",
-    "ollama": "llama3",
+    "ollama": "gemma4",
     "gemini": "gemini-3.5-flash-lite",
     "openrouter": "mistralai/ministral-8b-2512"
 }
@@ -327,7 +327,7 @@ def setup_client(provider):
         from openai import OpenAI
         api_key = os.getenv("OPENAI_API_KEY")
         client = instructor.from_openai(OpenAI(api_key=api_key), mode=instructor.Mode.JSON_SCHEMA)
-        model = "gpt-5.6-terra"
+        model = "gpt-6-luna"
         model_api_parameters = {"max_completion_tokens": 2048}
 
     elif provider == "anthropic":
@@ -354,7 +354,7 @@ def setup_client(provider):
             ),
             mode=instructor.Mode.JSON
         )
-        model = "llama3"
+        model = "gemma4"
 
     elif provider == "gemini":
         from openai import OpenAI

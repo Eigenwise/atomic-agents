@@ -8,38 +8,73 @@ Atomic Forge tools aren't part of the package. You copy them into your project, 
 
 Read before upgrading:
 
-- MCP: an inline object in a tool's schema with declared properties, or with `additionalProperties: false`, becomes a typed model. It used to be a plain dictionary, so code that reads such an argument with `[...]` has to use attributes, and nested values are now validated before the call. (#340)
-- MCP: a `$ref` wrapped in a single-member `allOf`, as Pydantic v1 writes it, is validated as the referenced model. It used to accept anything. (#551)
-- MCP: an untitled nested object is named after its field, where it used to get a long `NestedObject` name built from the module path. (#558)
-- `AtomicToolManager.read_tool_config` and `AtomicToolManager.load_env_file` are gone from `atomic_assembler`. Nothing in the package called them.
+- An agent without schemas, `AtomicAgent(config)`, still runs on the chat schemas and warns, with the line to write. It becomes
+  an error in 3.0.
+- One text for `background`, `steps` or `output_instructions` is used as one line, with a warning. It used to be split into
+  its letters. A text becomes an error in 3.0.
+
+New:
+
+- Errors say what to do: a client that Instructor hasn't wrapped names the function that wraps it, a schema without a docstring
+  shows the lines to write, and a failed run has a note with the agent, the model and the fields that didn't fit.
+
+## 2.18.1 (2027-01-02)
+
+Read before upgrading:
+
+- A message that doesn't fit `max_context_tokens` leaves the history again after the error, so your next message no longer
+  pushes out the earlier turns. Did your code catch that error, trim the history and go on? Then pass the message again. Did it
+  delete that message itself? Drop that part, it would now delete the turn before it. (#612)
+
+Forge tools:
+
+- `weather`: "America" no longer counts as the United States. "Lima, America" gave the weather of Lima in Ohio, now the tool
+  says it can't find the place. "Boston, America" isn't found any more either, "Boston, USA" is. (#613)
+
+Examples and docs:
+
+- The README, docs, examples and docstrings name the providers' current models: `gpt-6-luna` and `gpt-6.2-sol` at OpenAI, `gemma4` at Ollama, and `MiniMax-M4` beside `MiniMax-M3.1-Flash`. Your code behaves as before: an agent that leaves `model` out still runs on `gpt-5.6-terra`. (#610)
+
+## 2.18.0 (2027-01-01)
+
+Read before upgrading:
+
+- `AtomicToolManager.read_tool_config` and `AtomicToolManager.load_env_file` are gone from `atomic_assembler`. Nothing in the package called them. For your own code there are `yaml.safe_load` and `dotenv_values` from `python-dotenv`.
 - `pyyaml` is no longer a direct dependency. LiteLLM still pulls it in today, so if your code imports `yaml`, list `pyyaml` in your own dependencies.
 - `format_tool_message` is deprecated and will be removed in 3.0. Calling it raises a `DeprecationWarning`. Build the tool call dict yourself, with `tool_call.model_dump_json()` as its arguments.
 - The demos at the bottom of `atomic_agent.py` and `chat_history.py` are gone, so running those modules with `python -m` does nothing.
-- `run()` and its three siblings check their input before anything is sent. A dict is checked against the input schema: its
-  fields reach the model now, where the model used to get `{}`, and one that doesn't fit raises Pydantic's `ValidationError`.
-  A string or a list raises a `TypeError` that says what to pass. (#594)
-- An instance of another schema than the declared one still runs, and so does something empty like `""` or `{}`, which counts
-  as no input. Both give a `FutureWarning` and become errors in 3.0. (#594)
+- `run()` and its three siblings check their input before anything is sent. A dict that fits the input schema reaches the model
+  whole now, where the model used to get `{}`. A string or a list raises a `TypeError` that says what to pass, it used to be a
+  `ValidationError` about a message. (#594, #605)
+- A dict that doesn't fit the input schema still runs, and the model still gets `{}`. So does an instance of another schema
+  than the declared one, and something empty like `""` or `{}`, which counts as no input. All three give a `FutureWarning` and
+  become errors in 3.0. (#594, #605)
 - The package tells type checkers that it has types (`py.typed`), so mypy reads them and can report mistakes it couldn't see
   before. (#595)
 - A config warns about an option it doesn't know and names the one it looks like. `AgentConfig(modell=...)` used to run the
   default model without a word. `AgentConfig` also warns when no `model` is named. What gets sent stays the same, and both
   become errors in 3.0. (#596)
-- An agent without schemas, `AtomicAgent(config)`, still runs on the chat schemas and warns, with the line to write. It becomes
-  an error in 3.0.
-- One text for `background`, `steps` or `output_instructions` is used as one line, with a warning. It used to be split into
-  its letters. A text becomes an error in 3.0.
+- A `run_async` that is cancelled, by a timeout for example, takes its user message out of the history again, and so does a run
+  stopped with Ctrl+C. A retry used to send the same message twice. If you removed that message yourself, drop that code: it
+  would now delete the turn before it. (#565)
+- A system prompt generator copies the dict of context providers you give it, so a provider registered on one agent no longer
+  shows up in another. Adding one to your own dict afterwards used to change the prompt. Use
+  `agent.register_context_provider` for that. (#575)
+- An MCP tool leaves out a `null` in a nested, optional field when the server's schema doesn't allow one there. Models write
+  it for a field they don't use. If your server does take that `null`, let its schema say so, with
+  `"type": ["string", "null"]` for example.
 - The source archive on PyPI holds only the two packages and the files needed to build them. Tests, examples, docs and Forge tools are in the Git repository.
 
 New:
 
+- `AgentConfig(context_placement="newest_message")` sends the context providers' text with the newest user message instead of
+  in the system prompt. In a long chat with context that changes every turn, OpenAI, Claude and Gemini can then read most of
+  the chat from their cache, which is a lot cheaper. The default stays the system prompt. (#607)
 - A tool, resource, prompt, agent or decision has its `input_schema` and `output_schema` on the class too, so
   `AtomicAgent[Question, SearchTool.input_schema]` works without making the tool first. (#595)
 - Tested on Python 3.14, on Linux and Windows. (#599)
 - `agent.run(..., history=ChatHistory())`, in all four run methods: a run with a history of its own, which leaves the agent's
   as it was. With one each, many runs can go at the same time on one agent. (#597)
-- Errors say what to do: a client that Instructor hasn't wrapped names the function that wraps it, a schema without a docstring
-  shows the lines to write, and a failed run has a note with the agent, the model and the fields that didn't fit.
 
 Fixes:
 
@@ -47,8 +82,11 @@ Fixes:
 - When `max_context_tokens` can't fit the new input, the run still raises `ValueError`, and the history now stays as it was. Older turns used to be deleted first. (#552)
 - Streamed responses and history snapshots keep field names when they're validated again, so serialization aliases don't break them. (#570)
 - MCP: tuple schemas written the draft-07 way, with `items` as a list, generate a working model. (#527, #577)
-- MCP: a field's own keywords win over those of its single `allOf` member. (#578)
+- MCP: the model sees the fields of an object that a tool describes in place, or behind a single `allOf`. It used to hear only
+  that it's an object, and behind an `allOf` nothing at all. You still get a dictionary, and the server still checks what's in
+  it. (#340, #551, #558, #578)
 - MCP: backslashes in STDIO commands are kept on Windows. (#562)
+- MCP: the query parameters of a resource template, as in FastMCP's `{?query,limit}`, are separate optional parameters. They used to be one required parameter whose value ended up in the path. (#603)
 - The `atomic` command deletes its temporary clone on Windows. (#553)
 - The tool list in the `atomic` command takes the keyboard as soon as it has loaded. (#589)
 
@@ -62,6 +100,9 @@ Forge tools:
 - The YouTube tools send the API key in a header, so it no longer shows up in error messages. (#586)
 - `youtube_transcript_scraper`: with no language given, it takes English captions, including regional ones, and otherwise the spoken language. (#567, #579)
 - `weather`: cities written with "UK", "USA" or "Washington, DC" are found. (#569)
+- `webpage_scraper`: a container with less than a quarter of the page's text, such as a menu, a skip link or a table of
+  contents, is no longer taken for the article. A `<main>` with text always is. If nothing fits, you get the whole page. (#543)
+- `calculator`: `gcd` and `lcm` count every number you give them, not only the first two. (#564)
 - The second Tavily tool in `atomic-forge/atomic_tools` is gone. Use `atomic-forge/tools/tavily_search`.
 
 Examples and docs:
@@ -73,6 +114,7 @@ Examples and docs:
 - The streaming examples print each answer once, and no page or example names a model its provider has stopped. (#593)
 - Every example reads its key from a `.env` file in its own folder, so it runs with the command in its README. (#598)
 - The texts for AI assistants (`llms.txt` and its siblings) come out of the docs by themselves, with every page in them. (#601)
+- The observability guide shows how to send traces to LangWatch. (#584)
 - The calculators in the orchestration and Phoenix examples no longer run the model's text as Python. (#581)
 
 ## 2.17.0 (2026-12-22)

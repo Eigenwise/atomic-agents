@@ -171,6 +171,7 @@ The `AgentConfig` class provides configuration options:
 | `model` | `"gpt-5.6-terra"` | The model to use for generating responses. When left out, an OpenAI client in TOOLS mode also sends reasoning_effort='none', unless model_api_parameters sets it: OpenAI refuses the default model's tool calls on Chat Completions otherwise. |
 | `history` | `None` | History component for storing chat history. Left out, each agent makes its own. One you give is used as it is, so two agents made from this config share it. |
 | `system_prompt_generator` | `None` | Component for generating system prompts. Left out, each agent makes its own SystemPromptGenerator. One you give is used as it is, so two agents made from this config share it, and the context providers registered on it. |
+| `context_placement` | `"system_prompt"` | Where the context providers' text goes. 'system_prompt' puts it at the end of the system prompt. With 'newest_message' it goes along with the newest user message, so a provider whose text changes doesn't stop the earlier chat from being read from the model provider's cache. |
 | `system_role` | `"system"` | The role of the system in the conversation. None means no system prompt. |
 | `assistant_role` | `"assistant"` | The role of the assistant in the conversation. Use 'model' for Gemini, 'assistant' for OpenAI/Anthropic. |
 | `tool_result_role` | `None` | The role to use for mid-conversation tool results and context injections. Defaults to 'user' when assistant_role is 'model' (Gemini), otherwise 'system'. Set explicitly to override auto-detection. |
@@ -222,12 +223,13 @@ agent.run(BasicChatInputSchema(chat_message="Where is my parcel?"))
 agent.run({"chat_message": "Where is my parcel?"})
 ```
 
-The dict is checked against the schema first. When it doesn't fit you get Pydantic's `ValidationError` with a note on what to pass, and nothing is sent. A string or anything else raises a `TypeError`.
+The dict is checked against the schema first. One that doesn't fit an `AtomicDecision` raises Pydantic's `ValidationError`, and anything else, like a string, raises a `TypeError`. Nothing is sent then.
 
 Pydantic ignores a key it doesn't know, so a typo in the name of a field with a default goes unnoticed. Set `model_config = ConfigDict(extra="forbid")` on your schema to get an error instead.
 
-Two things still run and give a `FutureWarning`. In 3.0 they become errors:
+Three things still run and give a `FutureWarning`. In 3.0 they become errors:
 
+- A dict that doesn't fit the input schema of an agent. The model gets an empty input, `{}`, so it answers without your text. The warning names the fields that don't fit.
 - An instance of another schema than the declared one.
 - Something empty that isn't a schema, like `""` or `{}`. An agent runs without new input then, so leave the input out instead.
 

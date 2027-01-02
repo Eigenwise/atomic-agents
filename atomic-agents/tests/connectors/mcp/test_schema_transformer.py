@@ -1,6 +1,8 @@
+import json
 import logging
 
 import pytest
+from instructor.dsl.partial import Partial
 from jsonschema import Draft202012Validator
 from typing import Any, Dict, List, Optional, Union
 
@@ -363,7 +365,7 @@ class TestCreateModelFromSchema:
             model.model_validate(values)
         assert error.value.errors()[0]["loc"] == (invalid_field, "count")
 
-    def test_inline_object_properties_are_validated(self) -> None:
+    def test_inline_object_properties_reach_the_model(self) -> None:
         schema = {
             "type": "object",
             "properties": {
@@ -383,9 +385,10 @@ class TestCreateModelFromSchema:
 
         values = {"tool_name": "run", "options": {"mode": "fast", "retries": 2}, "items": [{"count": 1}]}
         assert model.model_validate(values).model_dump() == values
+        advertised = Draft202012Validator(model.model_json_schema())
+        assert advertised.is_valid(values)
         for invalid in ({"options": {"mode": "other"}}, {"options": {"retries": 2}}, {"items": [{"count": "x"}]}):
-            with pytest.raises(ValidationError):
-                model.model_validate({**values, **invalid})
+            assert not advertised.is_valid({**values, **invalid})
 
     def test_unresolved_reference_warns_and_preserves_value(self, caplog: pytest.LogCaptureFixture) -> None:
         schema = {
@@ -417,7 +420,7 @@ class TestCreateModelFromSchema:
         with pytest.raises(ValidationError):
             model.model_validate({"tool_name": "count_items", "count": "invalid"})
 
-    def test_single_member_allof_resolves_reference(self) -> None:
+    def test_single_member_allof_shows_the_model_what_it_refers_to(self) -> None:
         # Pydantic v1 wraps the $ref of a described or defaulted model field in allOf.
         schema = {
             "type": "object",
@@ -433,9 +436,6 @@ class TestCreateModelFromSchema:
         assert instance.model_dump()["address"] == {"city": "Ghent"}
         assert "city" in model.model_json_schema()["$defs"]["Address"]["properties"]
         assert model.model_fields["address"].description == "Where to ship"
-        with pytest.raises(ValidationError) as error:
-            model.model_validate({"tool_name": "ship", "address": {}})
-        assert error.value.errors()[0]["loc"] == ("address", "city")
 
     def test_single_member_allof_keeps_the_field_type(self) -> None:
         schema = {
@@ -780,13 +780,12 @@ def test_inline_declared_properties_and_extension_policy(policy):
     }
     model = SchemaTransformer.create_model_from_schema({"properties": {"record": nested}}, "Input", "run")
     value = {"_id": 2, "extra": 7}
-    assert model(tool_name="run", record=value).model_dump()["record"] == ({"_id": 2} if policy is False else value)
+    assert model(tool_name="run", record=value).model_dump()["record"] == value
+    advertised = Draft202012Validator(model.model_json_schema())
     for invalid in ({}, {"_id": 0}):
-        with pytest.raises(ValidationError):
-            model(tool_name="run", record=invalid)
+        assert not advertised.is_valid({"tool_name": "run", "record": invalid})
     if policy == {"type": "integer"}:
-        with pytest.raises(ValidationError):
-            model(tool_name="run", record={"_id": 2, "extra": "invalid"})
+        assert not advertised.is_valid({"tool_name": "run", "record": {"_id": 2, "extra": "invalid"}})
 
 
 @pytest.mark.parametrize("referenced", [False, True], ids=["inline", "referenced"])
@@ -798,8 +797,6 @@ def test_object_without_policy_keeps_undeclared_keys_on_both_paths(referenced):
     model = SchemaTransformer.create_model_from_schema(schema, "Input", "run")
     value = {"_id": 5, "extra": 7}
     assert model(tool_name="run", record=value).model_dump()["record"] == value
-    with pytest.raises(ValidationError):
-        model(tool_name="run", record={"extra": 7})
     (definition,) = model.model_json_schema()["$defs"].values()
     assert "_id" in definition["properties"] and "additionalProperties" not in definition
 
@@ -815,21 +812,21 @@ def test_inline_object_cardinality_counts_input_keys():
     assert (emitted["anyOf"][0]["minProperties"], emitted["anyOf"][0]["maxProperties"]) == (1, 1)
 
 
-def test_empty_closed_inline_object_ignores_unadvertised_fields():
+def test_empty_closed_inline_object_keeps_what_the_server_sent():
     schema = {"properties": {"item": {"type": "object", "properties": {}, "additionalProperties": False}}}
     model = SchemaTransformer.create_model_from_schema(schema, "Output", "run", is_output_schema=True)
-    assert model(item={"extra": 7}).model_dump() == {"item": {}}
+    assert model(item={"extra": 7}).model_dump() == {"item": {"extra": 7}}
 
 
-def test_inline_properties_without_explicit_type_keep_named_constraints():
+def test_inline_properties_without_explicit_type_reach_the_model():
     nested = {"properties": {"count": {"type": "integer", "minimum": 1}}, "required": ["count"]}
     model = SchemaTransformer.create_model_from_schema(
         {"properties": {"item": nested}}, "Output", "run", is_output_schema=True
     )
     assert model(item={"count": 2, "extra": 7}).model_dump() == {"item": {"count": 2, "extra": 7}}
+    advertised = Draft202012Validator(model.model_json_schema())
     for invalid in ({}, {"count": 0}):
-        with pytest.raises(ValidationError):
-            model(item=invalid)
+        assert not advertised.is_valid({"item": invalid})
 
 
 ADDRESS = {"type": "object", "properties": {"street": {"type": "string"}}, "required": ["street"]}
@@ -856,3 +853,238 @@ def test_untitled_nested_objects_are_named_after_their_property(prop_name, prop_
         {"properties": {prop_name: prop_schema, "owner": owner}}, "Input", "run"
     )
     assert set(model.model_json_schema()["$defs"]) == {expected_name, "Owner"}
+
+
+PLACE = {"type": "object", "properties": {"city": {"type": "string"}, "floor": {"type": "integer"}}, "required": ["city"]}
+IN_GHENT = {"city": "Ghent", "floor": 2}
+
+
+def place_model(place_schema, **create_options):
+    schema = {"properties": {"place": place_schema}, "required": ["place"], "$defs": {"Place": PLACE}}
+    return SchemaTransformer.create_model_from_schema(schema, "Book", "book", **create_options)
+
+
+@pytest.mark.parametrize(
+    ("place_schema", "value"),
+    [
+        (PLACE, IN_GHENT),
+        ({**PLACE, "additionalProperties": False}, IN_GHENT),
+        ({"properties": PLACE["properties"]}, IN_GHENT),
+        ({**PLACE, "type": ["object", "null"]}, IN_GHENT),
+        ({"anyOf": [PLACE, {"type": "null"}]}, IN_GHENT),
+        ({"allOf": [PLACE]}, IN_GHENT),
+        ({"description": "Where", "allOf": [{"$ref": "#/$defs/Place"}]}, IN_GHENT),
+        ({"type": "array", "items": PLACE}, [IN_GHENT]),
+        ({"type": "object", "additionalProperties": PLACE}, {"home": IN_GHENT}),
+        ({"type": "object", "properties": {"address": PLACE}}, {"address": IN_GHENT}),
+    ],
+    ids=["plain", "closed", "no-type", "type-array", "union", "all-of", "all-of-ref", "list", "mapping", "nested"],
+)
+@pytest.mark.parametrize("is_output_schema", [False, True], ids=["input", "output"])
+def test_object_described_in_place_stays_a_dictionary(place_schema, value, is_output_schema):
+    model = place_model(place_schema, is_output_schema=is_output_schema)
+
+    place = model.model_validate({"tool_name": "book", "place": value}).place
+
+    assert place == value
+    assert "city" in json.dumps(model.model_json_schema())
+
+
+@pytest.mark.parametrize("place_schema", [PLACE, {**PLACE, "additionalProperties": False}], ids=["open", "closed"])
+@pytest.mark.parametrize("value", [{"floor": "second"}, {}, {"city": "Ghent", "door": None}])
+@pytest.mark.filterwarnings("error")
+def test_server_gets_an_inline_object_as_it_was_given(place_schema, value):
+    call = place_model(place_schema)(tool_name="book", place=value)
+
+    assert call.model_dump(exclude_none=True)["place"] == value
+    assert json.loads(call.model_dump_json())["place"] == value
+
+
+def test_inline_object_refuses_a_value_that_is_no_object():
+    with pytest.raises(ValidationError, match="valid dictionary"):
+        place_model(PLACE)(tool_name="book", place="Ghent")
+
+
+UNUSABLE_OBJECTS = {
+    "required-true": {"type": "object", "properties": {"city": {"type": "string"}}, "required": True},
+    "enum-of-another-type": {"type": "object", "properties": {"floor": {"type": "integer", "enum": ["1"]}}},
+    "fraction-as-length": {"type": "object", "properties": {"city": {"type": "string", "minLength": 1.5}}},
+    "property-without-schema": {"type": "object", "properties": {"city": None}},
+}
+
+
+@pytest.mark.parametrize("unusable", UNUSABLE_OBJECTS.values(), ids=UNUSABLE_OBJECTS)
+@pytest.mark.parametrize(
+    ("wrap", "value"),
+    [
+        (lambda part: part, IN_GHENT),
+        (lambda part: {"allOf": [part]}, IN_GHENT),
+        (lambda part: {"type": "array", "prefixItems": [part]}, [IN_GHENT]),
+        (lambda part: {"type": "object", "properties": {"address": part}}, {"address": IN_GHENT}),
+    ],
+    ids=["plain", "all-of", "open-tuple", "nested"],
+)
+def test_object_with_an_unusable_schema_goes_without_a_description(unusable, wrap, value, caplog):
+    call = place_model(wrap(unusable))(tool_name="book", place=value)
+
+    assert call.place == value
+    assert "Can't describe" in caplog.text
+
+
+def test_unusable_scalar_behind_allof_goes_without_a_description():
+    assert place_model({"allOf": [{"type": "string", "minLength": 1.5}]})(tool_name="book", place="Ghent").place == "Ghent"
+
+
+def test_unusable_definition_leaves_recursive_ones_working():
+    node = {"type": "object", "properties": {"next": {"$ref": "#/$defs/Node"}}}
+    broken_inside = {"type": "object", "properties": {"broken": {"$ref": "#/$defs/Broken"}}}
+    schema = {
+        "properties": {"place": broken_inside, "node": {"$ref": "#/$defs/Node"}},
+        "$defs": {"Broken": UNUSABLE_OBJECTS["required-true"], "Node": node},
+    }
+    model = SchemaTransformer.create_model_from_schema(schema, "Walk", "walk")
+
+    assert model(tool_name="walk", node={"next": {"next": {}}}).node.next.next is not None
+
+
+def test_unusable_length_beside_a_recursive_reference_costs_only_the_description():
+    person = {"$ref": "#/$defs/Person"}
+    home = {"type": "object", "properties": {"owner": person, "city": {"type": "string", "minLength": 1.5}}}
+    schema = {"properties": {"who": person}, "$defs": {"Person": {"type": "object", "properties": {"home": home}}}}
+    model = SchemaTransformer.create_model_from_schema(schema, "Invite", "invite")
+
+    assert model(tool_name="invite", who={"home": IN_GHENT}).who.home == IN_GHENT
+
+
+def test_big_tool_describes_only_its_upper_levels():
+    size = 60
+    steps = {
+        f"Step{number}": {
+            "type": "object",
+            "properties": {
+                "after": {
+                    "type": "object",
+                    "properties": {
+                        "next": {"$ref": f"#/$defs/Step{(number + 1) % size}"},
+                        "other": {"$ref": f"#/$defs/Step{(number * 7 + 3) % size}"},
+                    },
+                }
+            },
+        }
+        for number in range(size)
+    }
+    schema = {"properties": {"start": {"$ref": "#/$defs/Step0"}}, "$defs": steps}
+    after = {"next": {"after": {}}}
+
+    model = SchemaTransformer.create_model_from_schema(schema, "Plan", "plan")
+
+    assert model(tool_name="plan", start={"after": after}).start.after == after
+    assert "other" in json.dumps(model.model_json_schema())
+
+
+def test_long_line_of_references_can_be_used_from_deep_inside_a_program():
+    length, frames = 35, 250
+    steps = {
+        f"Step{number}": {"type": "object", "properties": {"next": {"allOf": [{"$ref": f"#/$defs/Step{number + 1}"}]}}}
+        for number in range(length)
+    }
+    steps[f"Step{length}"] = PLACE
+    schema = {"properties": {"start": {"$ref": "#/$defs/Step0"}}, "$defs": steps}
+    model = SchemaTransformer.create_model_from_schema(schema, "Plan", "plan")
+
+    def deeper(frames_left):
+        return deeper(frames_left - 1) if frames_left else model.model_json_schema()
+
+    assert "Step5" in deeper(frames)["$defs"]
+
+
+def test_unusable_bound_on_a_recursive_list_costs_only_the_descriptions():
+    people = {"type": "array", "items": {"$ref": "#/$defs/Person"}, "minItems": 1.0}
+    person = {"type": "object", "properties": {"family": {"type": "object", "properties": {"kids": people}}}}
+    schema = {"properties": {"who": {"$ref": "#/$defs/Person"}}, "$defs": {"Person": person}}
+
+    model = SchemaTransformer.create_model_from_schema(schema, "Invite", "invite")
+
+    assert model(tool_name="invite", who={"family": {"kids": [{}]}}).who.family == {"kids": [{}]}
+
+
+@pytest.mark.parametrize(
+    ("way_back", "value"),
+    [
+        ({"type": "object", "properties": {"person": {"$ref": "#/$defs/Person"}}}, {"person": {"name": "Bo"}}),
+        ({"description": "Who", "allOf": [{"$ref": "#/$defs/Person"}]}, {"name": "Bo"}),
+        ({"type": "array", "prefixItems": [{"$ref": "#/$defs/Person"}]}, [{"name": "Bo"}]),
+        (
+            {
+                "type": "object",
+                "properties": {"since": {"type": "string"}},
+                "additionalProperties": {"$ref": "#/$defs/Person"},
+            },
+            {"sister": {"name": "Bo"}},
+        ),
+    ],
+    ids=["inline-object", "all-of", "open-tuple", "undeclared-keys"],
+)
+def test_recursive_tool_works_while_its_arguments_stream_in(way_back, value):
+    person = {"type": "object", "properties": {"name": {"type": "string"}, "friend": way_back}}
+    schema = {"properties": {"who": {"$ref": "#/$defs/Person"}}, "$defs": {"Person": person}}
+    model = SchemaTransformer.create_model_from_schema(schema, "Invite", "invite")
+
+    streamed = Partial[model].get_partial_model().model_validate({"who": {"friend": value}})
+
+    assert streamed.model_dump(exclude_none=True) == {"who": {"friend": value}}
+
+
+def test_reference_first_met_inside_an_inline_object_works_elsewhere_too():
+    family = {"type": "object", "properties": {"children": {"$ref": "#/$defs/People"}}}
+    person = {"type": "object", "properties": {"name": {"type": "string"}, "family": family}, "required": ["name"]}
+    schema = {
+        "properties": {"parent": {"$ref": "#/$defs/Person"}, "guests": {"$ref": "#/$defs/People"}},
+        "$defs": {"Person": person, "People": {"type": "array", "items": {"$ref": "#/$defs/Person"}}},
+    }
+    model = SchemaTransformer.create_model_from_schema(schema, "Invite", "invite")
+    values = {"parent": {"name": "An", "family": {"children": [{"name": "Bo"}]}}, "guests": [{"name": "Cy"}]}
+
+    invitation = model(tool_name="invite", **values)
+
+    assert invitation.guests[0].name == "Cy"
+    assert invitation.model_dump(exclude={"tool_name"}, exclude_none=True) == values
+    assert "children" in json.dumps(model.model_json_schema())
+
+
+@pytest.mark.parametrize("more_items", [{}, {"items": {"type": "object"}}], ids=["any", "objects"])
+def test_objects_in_an_open_tuple_stay_dictionaries(more_items):
+    model = place_model({"type": "array", "prefixItems": [{"$ref": "#/$defs/Place"}], **more_items})
+
+    assert model(tool_name="book", place=[IN_GHENT, {"floor": 5}]).place == [IN_GHENT, {"floor": 5}]
+    assert "city" in json.dumps(model.model_json_schema()["properties"]["place"]) + json.dumps(
+        model.model_json_schema()["$defs"]
+    )
+
+
+def test_undeclared_keys_get_the_type_the_server_states():
+    def place_with(value_schema):
+        return place_model(
+            {"type": "object", "properties": {"city": {"type": "string"}}, "additionalProperties": value_schema}
+        )
+
+    assert place_with({"$ref": "#/$defs/Place"})(tool_name="book", place={"home": IN_GHENT}).place["home"].city == "Ghent"
+    assert isinstance(place_with({"type": "number"})(tool_name="book", place={"floor": 1}).place["floor"], float)
+    assert place_with({"type": "number"})(tool_name="book", place=IN_GHENT).place == IN_GHENT
+
+
+def test_definitions_that_all_refer_to_each_other_make_a_tool():
+    kinds, size = ("Object", "List", "Choice"), 6
+    any_definition = {"anyOf": [{"$ref": f"#/$defs/{kind}{number}"} for kind in kinds for number in range(size)]}
+    definitions = {}
+    for number in range(size):
+        side = {"type": "object", "properties": {"any": any_definition}}
+        definitions[f"Object{number}"] = {"type": "object", "properties": {"name": {"type": "string"}, "side": side}}
+        definitions[f"List{number}"] = {"type": "array", "items": any_definition}
+        definitions[f"Choice{number}"] = any_definition
+    schema = {"properties": {"start": {"$ref": "#/$defs/Object0"}, "rest": {"$ref": "#/$defs/List0"}}, "$defs": definitions}
+
+    model = SchemaTransformer.create_model_from_schema(schema, "Tangle", "tangle")
+
+    assert model(tool_name="tangle", start={"name": "a", "side": {"any": {"name": "b"}}}).start.side == {"any": {"name": "b"}}
+    assert "Side" in model.model_json_schema()["$defs"]

@@ -83,7 +83,7 @@ client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEM
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         history=ChatHistory()
     )
 )
@@ -134,7 +134,7 @@ system_prompt = SystemPromptGenerator(
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         system_prompt_generator=system_prompt
     )
 )
@@ -154,7 +154,7 @@ history = ChatHistory()
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         history=history
     )
 )
@@ -198,7 +198,7 @@ class CustomOutputSchema(BaseIOSchema):
 
 # Use with agent
 agent = AtomicAgent[CustomInputSchema, CustomOutputSchema](
-    config=AgentConfig(client=client, model="gpt-5.6-terra")
+    config=AgentConfig(client=client, model="gpt-6-luna")
 )
 
 response = agent.run(CustomInputSchema(question="What is Python?"))
@@ -352,7 +352,7 @@ async def main():
     agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
-            model="gpt-5.6-terra",
+            model="gpt-6-luna",
             history=ChatHistory()
         )
     )
@@ -438,8 +438,9 @@ client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEM
 With the default mode, an agent that leaves `model` out sends `reasoning_effort: "none"` along with the default model, and
 for `gpt-6-luna` Instructor adds it, so both work as they are.
 
-GPT-6 Astra, GPT-6.1 Sol and GPT-6.2 Sol take tools only on OpenAI's Responses API. [Models and modes](models-and-modes.md)
-has the mode that works without that setting, how to let a model reason, and the other refusals.
+GPT-6.2 Sol and GPT-6.3 Astra don't take `reasoning_effort: "none"`, so their tools only work on OpenAI's Responses API.
+[Models and modes](models-and-modes.md) has the mode that works without a tool, how to let a model reason, and the other
+refusals.
 
 ### How do I handle API rate limits?
 
@@ -522,7 +523,7 @@ from atomic_agents import AtomicAgent, AgentConfig
 # Old
 agent = BaseAgent(BaseAgentConfig(
     client=client,
-    model="gpt-5.6-terra",
+    model="gpt-6-luna",
     input_schema=MyInput,
     output_schema=MyOutput
 ))
@@ -530,7 +531,7 @@ agent = BaseAgent(BaseAgentConfig(
 # New
 client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 agent = AtomicAgent[MyInput, MyOutput](
-    AgentConfig(client=client, model="gpt-5.6-terra")
+    AgentConfig(client=client, model="gpt-6-luna")
 )
 ```
 

@@ -305,14 +305,14 @@ class TestAtomicAgent:
         return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
             config=AgentConfig(
                 client=mock_client,
-                model="gpt-5.6-terra",
+                model="gpt-6-luna",
                 history=ChatHistory()
             )
         )
 
     def test_agent_initialization(self, agent):
         """Test agent initializes correctly."""
-        assert agent.model == "gpt-5.6-terra"
+        assert agent.model == "gpt-6-luna"
         assert agent.history is not None
 
     def test_run_adds_to_history(self, agent, mock_client):
@@ -359,7 +359,7 @@ class TestAgentWithCustomSchema:
         return AtomicAgent[BasicChatInputSchema, CustomOutput](
             config=AgentConfig(
                 client=mock_client,
-                model="gpt-5.6-terra"
+                model="gpt-6-luna"
             )
         )
 
@@ -393,7 +393,7 @@ class TestAgentIntegration:
         agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
             config=AgentConfig(
                 client=mock_client,
-                model="gpt-5.6-terra",
+                model="gpt-6-luna",
                 history=ChatHistory(),
                 system_prompt_generator=system_prompt
             )
@@ -469,7 +469,7 @@ class TestAsyncAgent:
         return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
             config=AgentConfig(
                 client=async_client,
-                model="gpt-5.6-terra",
+                model="gpt-6-luna",
                 history=ChatHistory()
             )
         )

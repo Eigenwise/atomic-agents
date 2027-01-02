@@ -45,7 +45,6 @@ _COUNTRY_SPELLINGS = {
     "us": "US",
     "usa": "US",
     "united states of america": "US",
-    "america": "US",
     "netherlands": "NL",
     "turkey": "TR",
     "czech republic": "CZ",

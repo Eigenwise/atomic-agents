@@ -18,6 +18,9 @@ def _as_lines(content: Union[str, List[str]]) -> List[str]:
     return [content] if isinstance(content, str) else content
 
 
+_CONTEXT_HEADING = "# EXTRA INFORMATION AND CONTEXT"
+
+
 class BaseDynamicContextProvider(ABC):
     def __init__(self, title: str):
         self.title = title
@@ -30,13 +33,35 @@ class BaseDynamicContextProvider(ABC):
         return self.get_info()
 
 
+def _written_out(context_providers: Dict[str, BaseDynamicContextProvider]) -> str:
+    """What the context providers have to say, under one heading, or "" when that's nothing."""
+    parts = []
+    for provider in context_providers.values():
+        info = provider.get_info()
+        if info:
+            parts.extend([f"## {provider.title}", info, ""])
+    return "\n".join([_CONTEXT_HEADING, *parts]).strip() if parts else ""
+
+
 class BaseSystemPromptGenerator(ABC):
     def __init__(self, context_providers: Optional[Dict[str, BaseDynamicContextProvider]] = None):
-        self.context_providers = context_providers or {}
+        # Copy so registering/unregistering providers on one generator does
+        # not mutate the caller's dict or leak into other generators built
+        # from the same dict.
+        self.context_providers = dict(context_providers) if context_providers else {}
 
     @abstractmethod
     def generate_prompt(self) -> str:
         pass
+
+    def generate_context(self) -> str:
+        """
+        The context providers' text by itself, or "" when none has something to say.
+
+        Only an agent with context_placement="newest_message" calls this. It sends the text with the newest user message, and
+        calls generate_prompt() without context providers for the system prompt. Override it to give that text its own layout.
+        """
+        return _written_out(self.context_providers)
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__} (providers={list(self.context_providers)})"
@@ -81,12 +106,6 @@ class SystemPromptGenerator(BaseSystemPromptGenerator):
                 prompt_parts.append("")
 
         if self.context_providers:
-            prompt_parts.append("# EXTRA INFORMATION AND CONTEXT")
-            for provider in self.context_providers.values():
-                info = provider.get_info()
-                if info:
-                    prompt_parts.append(f"## {provider.title}")
-                    prompt_parts.append(info)
-                    prompt_parts.append("")
+            prompt_parts.append(_written_out(self.context_providers) or _CONTEXT_HEADING)
 
         return "\n".join(prompt_parts).strip()

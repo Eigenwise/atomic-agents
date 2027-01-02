@@ -69,7 +69,7 @@ client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEM
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     config=AgentConfig(
         client=client,
-        model="gpt-5.6-terra",  # Use your provider's model
+        model="gpt-6-luna",  # Use your provider's model
         history=history
     )
 )
@@ -165,7 +165,7 @@ Delegate to the `atomic-reviewer` subagent — do not review in the main thread.
 
 <!-- shared: version floors -->
 - Python 3.12+ (PEP 695 generics are used internally).
-- `atomic-agents>=2.17`, `instructor>=1.18.0,<2`, `pydantic>=2.11.4,<3.0.0`.
+- `atomic-agents>=2.18`, `instructor>=1.18.0,<2`, `pydantic>=2.11.4,<3.0.0`.
 - OpenAI works out of the box. Other providers come as Instructor extras (`instructor[anthropic]`, `instructor[groq]`, `instructor[google-genai]`).
 <!-- /shared -->
 - For MCP interop, see `atomic_agents.connectors.mcp` — `fetch_mcp_tools`, `MCPFactory`, `MCPTransportType` are stable.

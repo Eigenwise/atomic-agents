@@ -1,3 +1,4 @@
+from datetime import date
 import pytest
 from pydantic import BaseModel, ValidationError
 from mcp import ClientSession, StdioServerParameters
@@ -3442,3 +3443,177 @@ async def test_inline_reserved_and_extra_keys_survive_tool_round_trip(mocked_mcp
     result = await tool_class().arun(tool_class.input_schema(tool_name=definition.name, **arguments))
     session.call_tool.assert_awaited_once_with(name=definition.name, arguments=arguments)
     assert result.model_dump() == server_result
+
+
+PLACE_WITH_OPTIONAL_FIELDS = {
+    "type": "object",
+    "properties": {"city": {"type": "string"}, "floor": {"type": "integer"}, "note": {"type": ["string", "null"]}},
+    "required": ["city"],
+}
+PLACE_BY_PATTERN = {"properties": {"city": {"type": "string", "pattern": "^G"}, "floor": {"type": "integer"}}}
+HOME_OR_SHOP = {
+    "anyOf": [
+        {"properties": {"kind": {"const": "home"}, "floor": {"type": "integer"}, "door": {"type": "string"}}},
+        {"properties": {"kind": {"const": "shop"}, "floor": {"type": ["integer", "null"]}, "door": {"type": "string"}}},
+    ]
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("place_schema", "given", "sent"),
+    [
+        (PLACE_WITH_OPTIONAL_FIELDS, {"city": "Ghent", "floor": None}, {"city": "Ghent"}),
+        (PLACE_WITH_OPTIONAL_FIELDS, {"city": "Ghent", "note": None}, {"city": "Ghent", "note": None}),
+        (PLACE_WITH_OPTIONAL_FIELDS, {"city": None}, {"city": None}),
+        (PLACE_WITH_OPTIONAL_FIELDS, {"city": 5, "floor": None}, {"city": 5}),
+        ({"type": "array", "items": PLACE_WITH_OPTIONAL_FIELDS}, [{"city": "Ghent", "floor": None}], [{"city": "Ghent"}]),
+        ({"anyOf": [PLACE_WITH_OPTIONAL_FIELDS, {"type": "null"}]}, {"city": "Ghent", "floor": None}, {"city": "Ghent"}),
+        (
+            {"type": "array", "prefixItems": [PLACE_WITH_OPTIONAL_FIELDS], "minItems": 1, "maxItems": 1},
+            [{"city": "Ghent", "floor": None}],
+            ({"city": "Ghent"},),
+        ),
+        (HOME_OR_SHOP, {"kind": "shop", "floor": None, "door": None}, {"kind": "shop", "floor": None}),
+        (
+            PLACE_BY_PATTERN,
+            {"city": "Antwerp", "floor": None},
+            {"city": "Antwerp"},
+        ),
+        ({"$ref": "https://example.com/place.json"}, {"floor": None}, {"floor": None}),
+        ({"$ref": "#/properties/place"}, {"floor": None}, {"floor": None}),
+        (
+            {"properties": {"size": {"multipleOf": 0.1}}},
+            {"size": float("inf"), "floor": None},
+            {"size": float("inf"), "floor": None},
+        ),
+        ({**PLACE_WITH_OPTIONAL_FIELDS, "required": True}, {"floor": None}, {"floor": None}),
+        (
+            {
+                "type": "object",
+                "patternProperties": {"^x-": {"properties": {"floor": {"type": ["integer", "null"]}}}},
+                "additionalProperties": PLACE_WITH_OPTIONAL_FIELDS,
+            },
+            {"x-home": {"city": "Ghent", "floor": None}},
+            {"x-home": {"city": "Ghent", "floor": None}},
+        ),
+        (
+            {
+                **{"properties": {"kind": {"type": "string"}, "floor": {"type": ["integer", "null"]}}},
+                **{"if": {"properties": {"kind": {"const": "home"}}}, "then": {"properties": {"floor": {"type": "integer"}}}},
+            },
+            {"kind": "shop", "floor": None},
+            {"kind": "shop", "floor": None},
+        ),
+        ({"properties": {"floor": {"type": "integer", "nullable": True}}}, {"floor": None}, {"floor": None}),
+        ({"properties": {"floor": {"type": "any"}}}, {"floor": None}, {"floor": None}),
+        (
+            {
+                "anyOf": [
+                    {"properties": {"day": {"const": "2027-01-01"}, "floor": {"type": ["integer", "null"]}}},
+                    {"properties": {"day": {"type": "string"}, "floor": {"type": "integer"}}},
+                ]
+            },
+            {"day": date(2027, 1, 1), "floor": None},
+            {"day": date(2027, 1, 1), "floor": None},
+        ),
+        (
+            {
+                "anyOf": [
+                    {"properties": {"kind": {"const": "home"}}},
+                    {"properties": {"kind": {"type": "string"}, "floor": {"type": "integer"}}},
+                ]
+            },
+            {"kind": None, "floor": None},
+            {"kind": None, "floor": None},
+        ),
+        (
+            {
+                "$id": "https://example.com/place",
+                "type": ["object", "null"],
+                "properties": {"next": {"$ref": "#"}},
+            },
+            {"next": None},
+            {"next": None},
+        ),
+        (
+            {"properties": {"floor": {"type": "integer"}, "door": {"$ref": "https://example.com/door.json"}}},
+            {"floor": None, "door": None},
+            {"door": None},
+        ),
+        (
+            {"anyOf": [{"properties": {"floor": {"type": "integer"}}}, {"properties": {"door": {"type": "string"}}}]},
+            {"floor": None},
+            {"floor": None},
+        ),
+        (
+            {"properties": {"pattern": {"type": "string"}, "floor": {"type": "integer"}}, "additionalProperties": False},
+            {"pattern": None, "floor": 2},
+            {"floor": 2},
+        ),
+    ],
+    ids=[
+        "refused",
+        "allowed",
+        "required",
+        "still-wrong",
+        "list",
+        "union",
+        "tuple",
+        "only-the-fitting-variant",
+        "pattern-is-for-the-server",
+        "remote-schema",
+        "endless-reference",
+        "unanswerable",
+        "unusable",
+        "patterned-keys",
+        "condition",
+        "nullable-of-openapi",
+        "unknown-type",
+        "variant-by-date",
+        "variant-by-null",
+        "address-of-its-own",
+        "one-remote-field",
+        "any-variant-possible",
+        "field-called-pattern",
+    ],
+)
+async def test_null_is_left_out_only_where_the_server_refuses_it(mocked_mcp_connection, place_schema, given, sent):
+    session, _ = mocked_mcp_connection
+    definition = session.list_tools.return_value.tools[0]
+    definition.inputSchema = {"type": "object", "properties": {"place": place_schema}, "required": ["place"]}
+    tool_class = (await fetch_mcp_tools_async(client_session=session))[0]
+
+    await tool_class().arun(tool_class.input_schema(tool_name=definition.name, place=given))
+
+    session.call_tool.assert_awaited_once_with(name=definition.name, arguments={"place": sent})
+
+
+@pytest.mark.asyncio
+async def test_pattern_is_for_the_server_when_the_schema_refers_to_itself_too(mocked_mcp_connection):
+    session, _ = mocked_mcp_connection
+    definition = session.list_tools.return_value.tools[0]
+    definition.inputSchema = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {"place": PLACE_BY_PATTERN, "next": {"$ref": "#"}},
+    }
+    tool_class = (await fetch_mcp_tools_async(client_session=session))[0]
+    next_stop = {"place": {"city": "Antwerp", "floor": None}}
+
+    await tool_class().arun(tool_class.input_schema(tool_name=definition.name, next=next_stop))
+
+    session.call_tool.assert_awaited_once_with(name=definition.name, arguments={"next": {"place": {"city": "Antwerp"}}})
+
+
+@pytest.mark.asyncio
+async def test_null_goes_to_a_server_whose_schema_names_no_known_dialect(mocked_mcp_connection):
+    session, _ = mocked_mcp_connection
+    definition = session.list_tools.return_value.tools[0]
+    definition.inputSchema = {"$schema": ["draft"], "type": "object", "properties": {"place": PLACE_WITH_OPTIONAL_FIELDS}}
+    tool_class = (await fetch_mcp_tools_async(client_session=session))[0]
+    place = {"city": "Ghent", "floor": None}
+
+    await tool_class().arun(tool_class.input_schema(tool_name=definition.name, place=place))
+
+    session.call_tool.assert_awaited_once_with(name=definition.name, arguments={"place": place})

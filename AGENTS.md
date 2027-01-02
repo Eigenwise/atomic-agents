@@ -375,8 +375,7 @@ client = instructor.from_openai(openai.OpenAI(api_key=os.environ["OPENAI_API_KEY
 agent = AtomicAgent[InputSchema, OutputSchema](
     config=AgentConfig(
         client=client,
-        model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
+        model="gpt-6-luna",
         history=ChatHistory(),
         system_prompt_generator=SystemPromptGenerator(
             background=["You are a helpful assistant. Provide accurate answers."],

@@ -44,7 +44,7 @@ def create_basic_chatbot():
     agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
-            model="gpt-5.6-terra",
+            model="gpt-6-luna",
             history=ChatHistory()
         )
     )
@@ -131,7 +131,7 @@ def create_memory_chatbot():
     agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
-            model="gpt-5.6-terra",
+            model="gpt-6-luna",
             history=history,
             system_prompt_generator=system_prompt
         )
@@ -249,7 +249,7 @@ def create_structured_agent():
     agent = AtomicAgent[BasicChatInputSchema, StructuredOutputSchema](
         config=AgentConfig(
             client=client,
-            model="gpt-5.6-terra",
+            model="gpt-6-luna",
             history=ChatHistory(),
             system_prompt_generator=system_prompt
         )
@@ -320,7 +320,7 @@ def get_client(provider: Provider):
     if provider == Provider.OPENAI:
         from openai import OpenAI
         client = instructor.from_openai(OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
-        return client, "gpt-5.6-terra", {}
+        return client, "gpt-6-luna", {}
 
     elif provider == Provider.ANTHROPIC:
         from anthropic import Anthropic
@@ -337,7 +337,7 @@ def get_client(provider: Provider):
             OpenAI(base_url="http://localhost:11434/v1", api_key="ollama"),
             mode=instructor.Mode.JSON
         )
-        return client, "llama3", {}
+        return client, "gemma4", {}
 
     raise ValueError(f"Unknown provider: {provider}")
 
@@ -474,7 +474,7 @@ def create_tool_agent():
     agent = AtomicAgent[BasicChatInputSchema, AgentOutputSchema](
         config=AgentConfig(
             client=client,
-            model="gpt-5.6-terra",
+            model="gpt-6-luna",
             history=ChatHistory(),
             system_prompt_generator=system_prompt
         )
@@ -550,7 +550,7 @@ def create_streaming_agent():
     agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
         config=AgentConfig(
             client=client,
-            model="gpt-5.6-terra",
+            model="gpt-6-luna",
             history=ChatHistory()
         )
     )
@@ -686,7 +686,7 @@ class ResearchAgent:
         self.query_agent = AtomicAgent[ResearchQuerySchema, GeneratedQueriesSchema](
             config=AgentConfig(
                 client=self.client,
-                model="gpt-5.6-terra",
+                model="gpt-6-luna",
                 system_prompt_generator=SystemPromptGenerator(
                     background=["You generate effective search queries for research."],
                     steps=["Analyze the topic.", "Generate diverse, specific queries."],
@@ -699,7 +699,7 @@ class ResearchAgent:
         self.synthesis_agent = AtomicAgent[SynthesisInputSchema, SynthesisOutputSchema](
             config=AgentConfig(
                 client=self.client,
-                model="gpt-5.6-terra",
+                model="gpt-6-luna",
                 system_prompt_generator=SystemPromptGenerator(
                     background=["You synthesize research findings into clear summaries."],
                     steps=["Review the research results.", "Identify key patterns.", "Synthesize findings."],
@@ -846,7 +846,7 @@ class RAGAgent:
         self.agent = AtomicAgent[BasicChatInputSchema, RAGOutputSchema](
             config=AgentConfig(
                 client=self.client,
-                model="gpt-5.6-terra",
+                model="gpt-6-luna",
                 history=ChatHistory(),
                 system_prompt_generator=SystemPromptGenerator(
                     background=[

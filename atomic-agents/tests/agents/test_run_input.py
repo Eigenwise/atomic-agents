@@ -1,14 +1,19 @@
 """What the four run methods do with the input and the client they get."""
 
 import asyncio
+from collections import ChainMap, UserDict
 from collections.abc import AsyncGenerator
+import re
 import subprocess
 import sys
+import traceback
+from types import MappingProxyType
 from unittest.mock import Mock
+import warnings
 
 import instructor
 import pytest
-from pydantic import Field, ValidationError
+from pydantic import ConfigDict, Field, model_validator
 
 from atomic_agents import AgentConfig, AtomicAgent, BaseIOSchema
 
@@ -87,15 +92,105 @@ def test_a_dict_that_fits_reaches_the_model_whole(method: str) -> None:
 
 
 @pytest.mark.parametrize("method", ALL_METHODS)
-@pytest.mark.parametrize("misfit", [{"txt": "Where is my parcel?"}, {"text": 5}])
-def test_a_dict_that_does_not_fit_names_the_field_and_what_the_agent_takes(method: str, misfit: dict) -> None:
+@pytest.mark.parametrize(
+    "misfit, misfitting_field", [({"txt": "Where is my parcel?"}, "text: missing"), ({"text": 5}, "text: string_type")]
+)
+def test_a_dict_that_does_not_fit_still_runs_and_warns_at_the_line_of_the_caller(
+    method: str, misfit: dict, misfitting_field: str
+) -> None:
     agent = agent_for(method)
+    expected = (
+        f"This dict doesn't fit the input schema ({misfitting_field}), so the model gets an empty input. "
+        "Pass a Question, or a dict with its fields: text. This becomes an error in 3.0."
+    )
 
-    with pytest.raises(ValidationError, match="Question\ntext\n") as refusal:
+    with pytest.warns(FutureWarning, match=re.escape(expected)) as caught:
         call(agent, method, misfit)
 
-    assert refusal.value.__notes__ == ["Pass a Question, or a dict with its fields: text."]
+    assert [message["content"] for message in agent.history.get_history()] == ["{}", '{"text":"On its way."}']
+    assert agent.current_user_input == misfit
+    assert [warning.filename for warning in caught if warning.category is FutureWarning] == [__file__]
+
+
+@pytest.mark.parametrize("mapping_type", [UserDict, ChainMap, MappingProxyType])
+def test_every_mapping_is_treated_as_a_dict(mapping_type: type) -> None:
+    agent = agent_for("run")
+
+    agent.run(mapping_type({"text": "Where is my parcel?"}))
+    with pytest.warns(FutureWarning, match="text: missing"):
+        agent.run(mapping_type({"txt": "Where is it now?"}))
+
+    questions = [message["content"] for message in agent.history.get_history() if message["role"] == "user"]
+    assert questions == ['{"text":"Where is my parcel?"}', "{}"]
+
+
+def test_the_warning_turned_into_an_error_does_not_bring_the_value_along() -> None:
+    agent = agent_for("run")
+    misfit = {"text": ["private-marker"]}
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(FutureWarning) as refusal:
+            agent.run(misfit)
+
+    assert "private-marker" not in "".join(traceback.format_exception(refusal.value))
     assert agent.history.get_history() == []
+
+
+def test_a_dict_still_runs_when_a_validator_of_the_schema_breaks_on_it() -> None:
+    class Order(BaseIOSchema):
+        """An order."""
+
+        number: int
+
+        @model_validator(mode="before")
+        @classmethod
+        def take_the_old_name(cls, data: dict[str, int]) -> dict[str, int]:
+            return {"number": data["order_id"]}
+
+    agent = AtomicAgent[Order, Answer](AgentConfig(client=client_for("run"), model="test-model"))
+
+    with pytest.warns(
+        FutureWarning, match=re.escape("This dict doesn't fit the input schema (KeyError), so the model gets an empty")
+    ):
+        agent.run({"nummer": 7})
+
+    assert agent.history.get_history()[0]["content"] == "{}"
+
+
+def test_a_dict_still_runs_when_the_declared_input_names_no_fields() -> None:
+    agent = AtomicAgent[Question | Invoice, Answer](AgentConfig(client=client_for("run"), model="test-model"))
+
+    with pytest.warns(FutureWarning, match="Pass an instance of a schema, the declared input is .*Question"):
+        agent.run({"text": "Where is my parcel?"})
+
+    assert agent.history.get_history()[0]["content"] == "{}"
+
+
+@pytest.mark.parametrize(
+    "misfit, what_it_says",
+    [
+        ({"scores": {}, "password": "private-marker"}, "(password: string_too_long)"),
+        ({"scores": {"private-marker": "many", "other": "few"}, "password": "abc"}, "(scores: int_parsing)"),
+        ({"scores": {}, "password": "abc", "private-marker": 1}, "(another key: extra_forbidden)"),
+        ({"scores": {}, "userPassword": "private-marker"}, "(userPassword: string_too_long)"),
+    ],
+)
+def test_the_warning_about_a_dict_shows_nothing_the_schema_does_not_name(misfit: dict, what_it_says: str) -> None:
+    class SignIn(BaseIOSchema):
+        """Who signs in."""
+
+        model_config = ConfigDict(extra="forbid")
+
+        password: str = Field(max_length=3, alias="userPassword")
+        scores: dict[str, int]
+
+    agent = AtomicAgent[SignIn, Answer](AgentConfig(client=client_for("run"), model="test-model"))
+
+    with pytest.warns(FutureWarning, match=re.escape(what_it_says)) as caught:
+        agent.run(misfit)
+
+    assert "private-marker" not in str(caught[0].message)
 
 
 @pytest.mark.parametrize("method", ALL_METHODS)
@@ -138,14 +233,13 @@ def test_a_schema_that_counts_as_false_is_sent(method: str) -> None:
 
 
 @pytest.mark.parametrize("method", ALL_METHODS)
-@pytest.mark.parametrize("wrong_input", [{"txt": "Where is it now?"}, "Where is it now?"])
-def test_a_refused_input_leaves_the_agent_as_it_was(method: str, wrong_input: object) -> None:
+def test_a_refused_input_leaves_the_agent_as_it_was(method: str) -> None:
     agent = agent_for(method)
     call(agent, method, Question(text="Where is my parcel?"))
     turn, messages = agent.history.get_current_turn_id(), agent.history.get_history()
 
-    with pytest.raises((TypeError, ValidationError)):
-        call(agent, method, wrong_input)
+    with pytest.raises(TypeError):
+        call(agent, method, "Where is it now?")
 
     assert agent.history.get_current_turn_id() == turn
     assert agent.history.get_history() == messages

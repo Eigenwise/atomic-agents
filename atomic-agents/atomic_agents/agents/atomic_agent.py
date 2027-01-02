@@ -7,6 +7,7 @@ from instructor.processing.multimodal import Image, Audio, PDF
 from pydantic import Field
 from typing import Annotated, Optional, Type, Generator, AsyncGenerator, Dict, List, Callable, Self, Union, Any
 import logging
+from atomic_agents.agents._context_placement import ContextPlacement, has_user_message, with_newest_message
 from atomic_agents.agents._wrong_client import WrongClientError
 from atomic_agents.context.chat_history import ChatHistory
 from atomic_agents.context.base_chat_history import BaseChatHistory
@@ -19,7 +20,7 @@ from atomic_agents.agents._error_notes import notes_on_errors
 from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base._caller_warning import warn_caller
 from atomic_agents.base._checked_config import CheckedConfig
-from atomic_agents.base._checked_input import checked_input, counts_as_no_input
+from atomic_agents.base._checked_input import checked_agent_input, counts_as_no_input
 from atomic_agents.base._instructor_client import client_of_type, how_to_wrap_for_an_agent
 from atomic_agents.base._schema_types import resolve_schema_types, schema_property
 from atomic_agents.utils.token_counter import get_token_counter, TokenCountResult
@@ -164,6 +165,14 @@ class AgentConfig(CheckedConfig):
             "made from this config share it, and the context providers registered on it."
         ),
     )
+    context_placement: ContextPlacement = Field(
+        default="system_prompt",
+        description=(
+            "Where the context providers' text goes. 'system_prompt' puts it at the end of the system prompt. With "
+            "'newest_message' it goes along with the newest user message, so a provider whose text changes doesn't stop the "
+            "earlier chat from being read from the model provider's cache."
+        ),
+    )
     system_role: Optional[str] = Field(
         default="system", description="The role of the system in the conversation. None means no system prompt."
     )
@@ -231,6 +240,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         model (str): The model to use for generating responses.
         history (BaseChatHistory): History component for storing chat history.
         system_prompt_generator (BaseSystemPromptGenerator): Component for generating system prompts.
+        context_placement (str): Where the context providers' text goes: "system_prompt" or "newest_message".
         system_role (Optional[str]): The role of the system in the conversation. None means no system prompt.
         assistant_role (str): The role of the assistant in the conversation.
             Use 'model' for Gemini, 'assistant' for OpenAI/Anthropic.
@@ -288,6 +298,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         self._model_was_left_out = "model" not in config.model_fields_set
         self.history = config.history if config.history is not None else ChatHistory()
         self.system_prompt_generator = config.system_prompt_generator or SystemPromptGenerator()
+        self.context_placement = config.context_placement
         self.system_role = config.system_role
         self.assistant_role = config.assistant_role
         self.tool_result_role = (
@@ -503,8 +514,14 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             )
 
     def _prepare_messages(self):
-        self.messages = self._build_system_messages()
-        history = self.history.get_history()
+        if self.context_placement == "newest_message":
+            self.messages = self._messages_with_context_beside_the_newest()
+        else:
+            self.messages = self._build_system_messages() + self._history_to_send()
+
+    def _history_to_send(self) -> List[Dict]:
+        """The chat history, in roles the backend takes."""
+        history = list(self.history.get_history())
         # Remap "system" role messages in history when the backend doesn't support
         # mid-conversation system messages (e.g. Gemini). The initial system prompt
         # is built separately via _build_system_messages() and is unaffected.
@@ -518,7 +535,24 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                         self.tool_result_role,
                     )
                     msg["role"] = self.tool_result_role
-        self.messages += history
+        return history
+
+    def _messages_with_context_beside_the_newest(self) -> List[Dict]:
+        """The system prompt without the context providers, and the chat with their text at its newest user message."""
+        history = self._history_to_send()
+        if not has_user_message(history):
+            return self._build_system_messages() + history
+        context = self.system_prompt_generator.generate_context()
+        if context:
+            history = with_newest_message(history, context, self.client, self.system_role)
+        return self._without_context_providers()._build_system_messages() + history
+
+    def _without_context_providers(self) -> Self:
+        """A light copy of this agent, whose system prompt stays the same when a provider's text changes."""
+        agent = copy.copy(self)
+        agent.system_prompt_generator = copy.copy(self.system_prompt_generator)
+        agent.system_prompt_generator.context_providers = {}
+        return agent
 
     def _get_completion_kwargs(self) -> Dict[str, Any]:
         """
@@ -550,6 +584,11 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             and self._client_mode(self.client) is Mode.TOOLS
             and getattr(self.client, "provider", None) is Provider.OPENAI
         )
+
+    def _context_without_a_system_prompt(self) -> List[Dict]:
+        """The context that goes with the newest message of an agent without a system prompt, as a message to count."""
+        context = self.system_prompt_generator.generate_context() if self.context_placement == "newest_message" else ""
+        return [{"role": "system", "content": context}] if context else []
 
     def _build_tools_definition(self) -> Optional[List[Dict[str, Any]]]:
         """
@@ -726,8 +765,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """
         counter = get_token_counter()
 
-        # Build system messages
-        system_messages = self._build_system_messages()
+        # Counted as part of the system prompt, wherever context_placement sends the context.
+        system_messages = self._build_system_messages() or self._context_without_a_system_prompt()
 
         # Handle schema serialization based on mode
         tools = self._build_tools_definition()
@@ -791,7 +830,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         """Add the input to the history as a new turn and return that turn's id, or None when there is no input."""
         if counts_as_no_input(user_input):
             return None
-        checked = checked_input(user_input, self.input_schema)
+        checked = checked_agent_input(user_input, self.input_schema)
         self.history.initialize_turn()
         self.current_user_input = checked
         self.history.add_message("user", checked)
@@ -831,8 +870,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         run_agent = self._for_run(history)
         added_turn_id = run_agent._start_turn(user_input)
 
-        run_agent._trim_context()
         try:
+            run_agent._trim_context()
             run_agent._prepare_messages()
             with run_agent._notes_on_errors():
                 response = run_agent.client.chat.completions.create(
@@ -841,7 +880,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                     response_model=run_agent.output_schema,
                     **run_agent._get_completion_kwargs(),
                 )
-        except Exception:
+        except BaseException:  # Cancelling and Ctrl+C aren't an Exception.
             run_agent._discard_turn(added_turn_id)
             raise
         run_agent.history.add_message(run_agent.assistant_role, response)
@@ -872,8 +911,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         completed = False
         added_turn_id = run_agent._start_turn(user_input)
 
-        run_agent._trim_context()
         try:
+            run_agent._trim_context()
             run_agent._prepare_messages()
 
             with run_agent._notes_on_errors():
@@ -929,8 +968,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         run_agent = self._for_run(history)
         added_turn_id = run_agent._start_turn(user_input)
 
-        run_agent._trim_context()
         try:
+            run_agent._trim_context()
             run_agent._prepare_messages()
 
             with run_agent._notes_on_errors():
@@ -940,7 +979,7 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
                     response_model=run_agent.output_schema,
                     **run_agent._get_completion_kwargs(),
                 )
-        except Exception:
+        except BaseException:  # Cancelling and Ctrl+C aren't an Exception.
             run_agent._discard_turn(added_turn_id)
             raise
 
@@ -968,8 +1007,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         completed = False
         added_turn_id = run_agent._start_turn(user_input)
 
-        run_agent._trim_context()
         try:
+            run_agent._trim_context()
             run_agent._prepare_messages()
 
             with run_agent._notes_on_errors():

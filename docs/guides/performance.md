@@ -229,6 +229,10 @@ class VerboseOutput(BaseIOSchema):
     )
 ```
 
+### Changing Context in a Long Conversation
+
+A context provider whose text changes every turn stops the model provider from reusing the conversation from its cache, so you pay the full price for all of it. Set `context_placement="newest_message"` on the `AgentConfig`: see [Context That Changes in a Long Conversation](memory.md#context-that-changes-in-a-long-conversation).
+
 ## Response Caching
 
 Cache responses for repeated queries:
@@ -333,7 +337,7 @@ class ModelSelector:
     MODEL_MAP = {
         TaskComplexity.SIMPLE: ("gpt-6-luna", {}),
         TaskComplexity.MEDIUM: ("gpt-6-luna", {}),
-        TaskComplexity.COMPLEX: ("gpt-5.6-terra", {}),
+        TaskComplexity.COMPLEX: ("gpt-6.2-sol", {}),
     }
 
     @classmethod
@@ -512,7 +516,7 @@ class LazyAgentPool:
         return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
             config=AgentConfig(
                 client=self.client,
-                model="gpt-5.6-terra"
+                model="gpt-6.2-sol"
             )
         )
 

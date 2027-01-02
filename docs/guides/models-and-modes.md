@@ -25,14 +25,15 @@ Without `mode=`, `from_openai` and `from_anthropic` ask with a tool call (`Mode.
 | Provider and model | Mode | How the client is made | What else it needs | Checked |
 |---|---|---|---|---|
 | OpenAI `gpt-6-luna` | the default, or `JSON_SCHEMA` | `from_openai(OpenAI())` | nothing | live, December 2026 |
-| OpenAI `gpt-5.6-terra`, `gpt-6.1-terra`, `gpt-6.2-sol` | `JSON_SCHEMA` | `from_openai(OpenAI(), mode=Mode.JSON_SCHEMA)` | nothing | live, December 2026 |
-| Claude `claude-opus-5-6`, `claude-sonnet-5-6` | `JSON_SCHEMA` | `from_anthropic(Anthropic(), mode=Mode.JSON_SCHEMA)` | `max_tokens`. No `temperature`, no thinking budget | docs, December 2026 |
-| Claude `claude-haiku-5-5` | `JSON_SCHEMA` or the default | `from_anthropic(Anthropic(), mode=Mode.JSON_SCHEMA)` | `max_tokens` | docs, December 2026 |
-| Gemini, Google's SDK | `JSON` or `TOOLS` | `from_genai(genai.Client(), mode=Mode.JSON)` | `AgentConfig(assistant_role="model")` | docs, December 2026 |
+| OpenAI `gpt-6.2-sol`, `gpt-6.1-terra` | `JSON_SCHEMA` | `from_openai(OpenAI(), mode=Mode.JSON_SCHEMA)` | nothing | live, December 2026 |
+| Claude `claude-opus-5-6`, `claude-sonnet-5-6` | `JSON_SCHEMA` | `from_anthropic(Anthropic(), mode=Mode.JSON_SCHEMA)` | `max_tokens`. No `temperature`, no thinking budget | live, January 2027 |
+| Claude `claude-haiku-5-5` | `JSON_SCHEMA` or the default | `from_anthropic(Anthropic(), mode=Mode.JSON_SCHEMA)` | `max_tokens` | live, January 2027 |
+| Gemini, Google's SDK | `JSON` or `TOOLS` | `from_genai(genai.Client(), mode=Mode.JSON)` | `AgentConfig(assistant_role="model")` | live, January 2027 |
 | Gemini, OpenAI-compatible address | `JSON` or `JSON_SCHEMA` | `from_openai(OpenAI(base_url=..., api_key=...), mode=Mode.JSON)` | nothing | docs, December 2026 |
 | Groq `openai/gpt-oss-120b` | `JSON` | `from_groq(Groq(), mode=Mode.JSON)` | nothing | docs, December 2026 |
 | Ollama, on your computer | `JSON_SCHEMA` or `JSON` | `from_openai(OpenAI(base_url=..., api_key="ollama"), mode=Mode.JSON_SCHEMA)` | nothing | docs, December 2026 |
 | OpenRouter | `JSON_SCHEMA` | `from_openai(OpenAI(base_url=..., api_key=...), mode=Mode.JSON_SCHEMA)` | support differs per host behind a model | docs, December 2026 |
+| OpenAI `gpt-5.6-terra`, an older model | `JSON_SCHEMA` | `from_openai(OpenAI(), mode=Mode.JSON_SCHEMA)` | nothing | live, December 2026 |
 
 The addresses for `base_url`:
 
@@ -79,18 +80,21 @@ works in `Mode.JSON`.
 ### URL fields
 
 OpenAI's strict mode refuses a `HttpUrl` field, because it doesn't take the `uri` format. Set
-`model_api_parameters={"strict": False}` (tried on `gpt-5.6-terra` and `gpt-6.2-sol`, December 2026), or type the field as
+`model_api_parameters={"strict": False}` (tried on `gpt-6.2-sol` and `gpt-5.6-terra`, December 2026), or type the field as
 `str`.
 
 ### `max_tokens` and `max_completion_tokens`
 
-Claude requires `max_tokens`. `gpt-5.6-terra` and `gpt-6.2-sol` refuse it on Chat Completions and want
+Claude requires `max_tokens`. `gpt-6-luna` and `gpt-6.2-sol` refuse it on Chat Completions and want
 `max_completion_tokens`. Both go in `AgentConfig(model_api_parameters=...)`.
 
 ### `temperature`
 
-`gpt-5.6-terra` only takes a `temperature` together with `"reasoning_effort": "none"`, in `JSON_SCHEMA` too (tried December
-2026).
+`gpt-6-luna` takes a `temperature`, in the default mode and in `JSON_SCHEMA` (tried January 2027). `gpt-6.2-sol` only takes
+1, so leave it out there.
+
+On the older `gpt-5.6-terra`, a `temperature` only goes together with `"reasoning_effort": "none"`, in `JSON_SCHEMA` too,
+and `max_tokens` is refused as well (tried December 2026).
 
 ### Streaming at Groq
 
@@ -112,6 +116,13 @@ from atomic_agents import AgentConfig
 client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.RESPONSES_TOOLS)
 config = AgentConfig(client=client, model="gpt-6.2-sol", model_api_parameters={"reasoning": {"effort": "low"}})
 ```
+
+### A field for the model's reasoning
+
+`gpt-6.2-sol` doesn't show how it thinks. Told to explain its decision-making process in a `reasoning` field, it often fills
+in `[Private reasoning omitted]` (tried January 2027). Ask for what the user should read, and you get a normal sentence: "In
+the 'reasoning' field, tell the user in one or two sentences why you chose this action." `gpt-6-luna` fills the field
+either way.
 
 ### Token counts
 
