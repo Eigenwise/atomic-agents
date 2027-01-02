@@ -12,6 +12,8 @@ Read before upgrading:
   server over HTTP stream used to raise an `ExceptionGroup`, so an `except*` no longer catches it. The MCP package's own
   error isn't attached any more, because it can hold your key. Calling a tool still raises a `RuntimeError`, with the new
   error as its cause.
+- Do your own tests replace `ClientSession` or a transport inside `mcp_factory` or `mcp_definition_service`? Replace them in
+  `mcp_session`, every connection opens there now.
 - The lowest `mcp` goes from 1.8 to 1.11. `httpx` and `anyio`, which came along with it, are direct dependencies now.
 
 New:

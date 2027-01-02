@@ -10,7 +10,7 @@ from atomic_agents.connectors.mcp import fetch_mcp_tools
 tools = fetch_mcp_tools("http://localhost:6969")
 ```
 
-A server that wants a key gets an `MCPConnection` in place of the address. `MCPConnection` is newer than 2.17.0. On 2.17.0 or older, open the session yourself, as the last part of this page shows.
+A server that wants a key gets an `MCPConnection` in place of the address. `MCPConnection` is newer than 2.18.1. On 2.18.1 or older, open the session yourself, as the last part of this page shows.
 
 ## A server on the web that wants a key
 
@@ -105,7 +105,7 @@ Put the key in a header and not in the address, even when the server allows both
 
 ## Open the session yourself
 
-Do this to keep one connection open for many calls, or on version 2.17.0 and older. You open the session with the key in its headers, and hand it over as `client_session`:
+Do this to keep one connection open for many calls, or on version 2.18.1 and older. You open the session with the key in its headers, and hand it over as `client_session`:
 
 ```python
 import asyncio
