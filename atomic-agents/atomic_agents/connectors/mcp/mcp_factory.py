@@ -117,9 +117,40 @@ class _GeneratedMCPTool(Protocol):
     output_schema: type[BaseIOSchema]
 
 
+def _omit_optional_nulls(value: Any, dumped: Any) -> None:
+    """Omit optional model fields, preserving required nulls, mapping values and array positions."""
+    if isinstance(value, BaseModel) and isinstance(dumped, dict):
+        by_alias = type(value).model_config.get("serialize_by_alias")
+        for name, field in type(value).model_fields.items():
+            key = field.serialization_alias if by_alias and field.serialization_alias is not None else name
+            if key not in dumped or name not in vars(value):
+                continue
+            item = vars(value)[name]
+            if item is None and not field.is_required():
+                del dumped[key]
+            else:
+                _omit_optional_nulls(item, dumped[key])
+        # An extra key can match the internal name of an aliased field.
+        for key, item in (value.model_extra or {}).items():
+            if item is None:
+                dumped.pop(key, None)
+            elif key in dumped:
+                _omit_optional_nulls(item, dumped[key])
+    elif isinstance(value, dict) and isinstance(dumped, dict):
+        for key, item in value.items():
+            if key in dumped:
+                _omit_optional_nulls(item, dumped[key])
+    elif isinstance(value, (list, tuple)) and isinstance(dumped, (list, tuple)):
+        for item, serialized in zip(value, dumped):
+            _omit_optional_nulls(item, serialized)
+
+
 def _mcp_arguments(params: BaseIOSchema, identifier_name: str) -> dict[str, Any]:
     """Remove routing metadata and restore any conflicting server argument names."""
-    arguments = params.model_dump(exclude={identifier_name}, exclude_none=True)
+    is_tool = identifier_name == "tool_name"
+    arguments = params.model_dump(exclude={identifier_name}, exclude_none=not is_tool)
+    if is_tool:
+        _omit_optional_nulls(params, arguments)
     argument_names = getattr(type(params), "__mcp_argument_names__", {})
     return {argument_names.get(name, name): value for name, value in arguments.items()}
 
