@@ -15,11 +15,18 @@ Read before upgrading:
 - Do your own tests replace `ClientSession` or a transport inside `mcp_factory` or `mcp_definition_service`? Replace them in
   `mcp_session`, every connection opens there now.
 - The lowest `mcp` goes from 1.8 to 1.11. `httpx` and `anyio`, which came along with it, are direct dependencies now.
+- An agent without schemas, `AtomicAgent(config)`, still runs on the chat schemas and warns, with the line to write. It becomes
+  an error in 3.0.
+- One text for `background`, `steps` or `output_instructions` is used as one line, with a warning. It used to be split into
+  its letters. A text becomes an error in 3.0.
 
 New:
 
 - `MCPConnection`: the address or the command of an MCP server together with its headers, environment and time limit, for a
   server that wants a key. Pass it to `fetch_mcp_tools` and its siblings in place of the address.
+- Errors say what to do: a client that Instructor hasn't wrapped names the function that wraps it, and a schema without a
+  docstring shows the lines to write. A run that the provider refused has a note with the agent and the model, and one whose
+  answer never fit the schema usually has a note with the fields that were wrong.
 
 ## 2.18.1 (2027-01-02)
 

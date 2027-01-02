@@ -1,5 +1,28 @@
 from abc import ABC, abstractmethod
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Union
+
+from atomic_agents.base._caller_warning import warn_caller
+
+_QUOTED_CHARACTERS = 60
+
+
+def _start_of(text: str) -> str:
+    on_one_line = " ".join(text.split())
+    return on_one_line if len(on_one_line) <= _QUOTED_CHARACTERS else f"{on_one_line[:_QUOTED_CHARACTERS]}..."
+
+
+def _warn_about_one_text(option: str, value: Optional[List[str]]) -> None:
+    if isinstance(value, str) and value:
+        warn_caller(
+            f"{option} is a list of lines, not one text, so it's used as one line. "
+            f"Write {option}=[{_start_of(value)!r}]. This becomes an error in 3.0."
+        )
+
+
+def _as_lines(content: Union[str, List[str]]) -> List[str]:
+    """Take one text given for a list of lines as that list, which would otherwise be split into its letters."""
+    return [content] if isinstance(content, str) else content
+
 
 _CONTEXT_HEADING = "# EXTRA INFORMATION AND CONTEXT"
 
@@ -59,9 +82,12 @@ class SystemPromptGenerator(BaseSystemPromptGenerator):
         context_providers: Optional[Dict[str, BaseDynamicContextProvider]] = None,
     ):
         super().__init__(context_providers=context_providers)
+        _warn_about_one_text("background", background)
+        _warn_about_one_text("steps", steps)
+        _warn_about_one_text("output_instructions", output_instructions)
         self.background = background or ["This is a conversation with a helpful and friendly AI assistant."]
         self.steps = steps or []
-        self.output_instructions = list(output_instructions) if output_instructions else []
+        self.output_instructions = list(_as_lines(output_instructions)) if output_instructions else []
 
         self.output_instructions.extend(
             [
@@ -82,7 +108,7 @@ class SystemPromptGenerator(BaseSystemPromptGenerator):
         for title, content in sections:
             if content:
                 prompt_parts.append(f"# {title}")
-                prompt_parts.extend(f"- {item}" for item in content)
+                prompt_parts.extend(f"- {line}" for line in _as_lines(content))
                 prompt_parts.append("")
 
         if self.context_providers:

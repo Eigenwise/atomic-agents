@@ -1,9 +1,11 @@
+from contextlib import AbstractContextManager
 import copy
+import inspect
 import instructor
 from instructor import Mode, Provider
 from instructor.processing.multimodal import Image, Audio, PDF
 from pydantic import Field
-from typing import Optional, Type, Generator, AsyncGenerator, Dict, List, Callable, Self, Union, Any
+from typing import Annotated, Optional, Type, Generator, AsyncGenerator, Dict, List, Callable, Self, Union, Any
 import logging
 from atomic_agents.agents._context_placement import ContextPlacement, has_user_message, with_newest_message
 from atomic_agents.agents._wrong_client import WrongClientError
@@ -14,10 +16,12 @@ from atomic_agents.context.system_prompt_generator import (
     SystemPromptGenerator,
     BaseSystemPromptGenerator,
 )
+from atomic_agents.agents._error_notes import notes_on_errors
 from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base._caller_warning import warn_caller
 from atomic_agents.base._checked_config import CheckedConfig
 from atomic_agents.base._checked_input import checked_agent_input, counts_as_no_input
+from atomic_agents.base._instructor_client import client_of_type, how_to_wrap_for_an_agent
 from atomic_agents.base._schema_types import resolve_schema_types, schema_property
 from atomic_agents.utils.token_counter import get_token_counter, TokenCountResult
 import json
@@ -129,7 +133,9 @@ class BasicChatOutputSchema(BaseIOSchema):
 class AgentConfig(CheckedConfig):
     _provider_settings_option = "model_api_parameters"
 
-    client: _InstructorClient = Field(..., description="Client for interacting with the language model.")
+    client: Annotated[_InstructorClient, client_of_type(instructor.Instructor, or_else=how_to_wrap_for_an_agent)] = Field(
+        ..., description="Client for interacting with the language model."
+    )
     name: Optional[str] = Field(
         default=None,
         description=(
@@ -809,6 +815,13 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         run_agent.history = history
         return run_agent
 
+    def _model_call(self) -> AbstractContextManager[None]:
+        """Around what a run asks of Instructor and the provider, and around nothing of the caller's own."""
+        # Only here are the schemas sure. Python names those of AtomicAgent[In, Out](config) after __init__, and a
+        # subclass can pick its own by what was just asked.
+        _warn_about_unnamed_schemas(self)
+        return notes_on_errors(self.name, self.model, self.output_schema)
+
     def _start_turn(self, user_input: Union[InputSchema, Dict[str, Any], None]) -> Optional[str]:
         """Add the input to the history as a new turn and return that turn's id, or None when there is no input."""
         if counts_as_no_input(user_input):
@@ -856,12 +869,13 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         try:
             run_agent._trim_context()
             run_agent._prepare_messages()
-            response = run_agent.client.chat.completions.create(
-                messages=run_agent.messages,
-                model=run_agent.model,
-                response_model=run_agent.output_schema,
-                **run_agent._get_completion_kwargs(),
-            )
+            with run_agent._model_call():
+                response = run_agent.client.chat.completions.create(
+                    messages=run_agent.messages,
+                    model=run_agent.model,
+                    response_model=run_agent.output_schema,
+                    **run_agent._get_completion_kwargs(),
+                )
         except BaseException:  # Cancelling and Ctrl+C aren't an Exception.
             run_agent._discard_turn(added_turn_id)
             raise
@@ -897,28 +911,29 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             run_agent._trim_context()
             run_agent._prepare_messages()
 
-            response_stream = run_agent.client.chat.completions.create_partial(
-                model=run_agent.model,
-                messages=run_agent.messages,
-                response_model=run_agent.output_schema,
-                **run_agent._get_completion_kwargs(),
-                stream=True,
-            )
-
-            last_response = None
-            for partial_response in response_stream:
-                last_response = partial_response
-                yield partial_response
-
-            if last_response:
-                # Keep non-idempotent values such as Json[T] valid for revalidation,
-                # and omit computed fields that are outputs rather than inputs.
-                # Serialization aliases need not be valid input keys.
-                full_response_content = run_agent.output_schema.model_validate(
-                    last_response.model_dump(round_trip=True, by_alias=False), by_name=True
+            with run_agent._model_call():
+                response_stream = run_agent.client.chat.completions.create_partial(
+                    model=run_agent.model,
+                    messages=run_agent.messages,
+                    response_model=run_agent.output_schema,
+                    **run_agent._get_completion_kwargs(),
+                    stream=True,
                 )
-                run_agent.history.add_message(run_agent.assistant_role, full_response_content)
-                completed = True
+
+                last_response = None
+                for partial_response in response_stream:
+                    last_response = partial_response
+                    yield partial_response
+
+                if last_response:
+                    # Keep non-idempotent values such as Json[T] valid for revalidation,
+                    # and omit computed fields that are outputs rather than inputs.
+                    # Serialization aliases need not be valid input keys.
+                    full_response_content = run_agent.output_schema.model_validate(
+                        last_response.model_dump(round_trip=True, by_alias=False), by_name=True
+                    )
+                    run_agent.history.add_message(run_agent.assistant_role, full_response_content)
+                    completed = True
         finally:
             if not completed:
                 run_agent._discard_turn(added_turn_id)
@@ -953,12 +968,13 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             run_agent._trim_context()
             run_agent._prepare_messages()
 
-            response = await run_agent.client.chat.completions.create(
-                model=run_agent.model,
-                messages=run_agent.messages,
-                response_model=run_agent.output_schema,
-                **run_agent._get_completion_kwargs(),
-            )
+            with run_agent._model_call():
+                response = await run_agent.client.chat.completions.create(
+                    model=run_agent.model,
+                    messages=run_agent.messages,
+                    response_model=run_agent.output_schema,
+                    **run_agent._get_completion_kwargs(),
+                )
         except BaseException:  # Cancelling and Ctrl+C aren't an Exception.
             run_agent._discard_turn(added_turn_id)
             raise
@@ -991,26 +1007,27 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
             run_agent._trim_context()
             run_agent._prepare_messages()
 
-            response_stream = run_agent.client.chat.completions.create_partial(
-                model=run_agent.model,
-                messages=run_agent.messages,
-                response_model=run_agent.output_schema,
-                **run_agent._get_completion_kwargs(),
-                stream=True,
-            )
-
-            last_response = None
-            async for partial_response in response_stream:
-                last_response = partial_response
-                yield partial_response
-
-            if last_response:
-                # See run_stream(): preserve validation input types and field names.
-                full_response_content = run_agent.output_schema.model_validate(
-                    last_response.model_dump(round_trip=True, by_alias=False), by_name=True
+            with run_agent._model_call():
+                response_stream = run_agent.client.chat.completions.create_partial(
+                    model=run_agent.model,
+                    messages=run_agent.messages,
+                    response_model=run_agent.output_schema,
+                    **run_agent._get_completion_kwargs(),
+                    stream=True,
                 )
-                run_agent.history.add_message(run_agent.assistant_role, full_response_content)
-                completed = True
+
+                last_response = None
+                async for partial_response in response_stream:
+                    last_response = partial_response
+                    yield partial_response
+
+                if last_response:
+                    # See run_stream(): preserve validation input types and field names.
+                    full_response_content = run_agent.output_schema.model_validate(
+                        last_response.model_dump(round_trip=True, by_alias=False), by_name=True
+                    )
+                    run_agent.history.add_message(run_agent.assistant_role, full_response_content)
+                    completed = True
         finally:
             if not completed:
                 run_agent._discard_turn(added_turn_id)
@@ -1157,3 +1174,24 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
 
 def _agent_schemas(agent: object) -> tuple[Type[Any], Type[Any]]:
     return resolve_schema_types(agent, AtomicAgent) or (BasicChatInputSchema, BasicChatOutputSchema)
+
+
+def _warn_about_unnamed_schemas(agent: AtomicAgent) -> None:
+    """Warn when an agent falls back to the chat schemas because nobody named any."""
+    agent_class = type(agent)
+    overrides_both = all(
+        inspect.getattr_static(agent_class, name) is not vars(AtomicAgent)[name] for name in ("input_schema", "output_schema")
+    )
+    if overrides_both or resolve_schema_types(agent, AtomicAgent) is not None:
+        return
+    takes, answers_in = (getattr(schema, "__name__", str(schema)) for schema in (agent.input_schema, agent.output_schema))
+    named_agent = f"AtomicAgent[{takes}, {answers_in}]"
+    if agent_class is AtomicAgent:
+        subject, line_to_write = "This agent", f"{named_agent}(config)"
+    else:
+        declared = next(parent for parent in agent_class.__mro__ if AtomicAgent in parent.__bases__)
+        subject, line_to_write = agent_class.__name__, f"class {declared.__name__}({named_agent})"
+    warn_caller(
+        f"{subject} doesn't name its schemas, so it takes {takes} and answers in {answers_in}. "
+        f"For that write {line_to_write}, or put your own schemas in the square brackets. This becomes an error in 3.0."
+    )
