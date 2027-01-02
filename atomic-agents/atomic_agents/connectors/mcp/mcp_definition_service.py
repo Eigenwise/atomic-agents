@@ -2,19 +2,15 @@
 
 import logging
 import re
-import shlex
-import sys
-from contextlib import AsyncExitStack
 from typing import List, NamedTuple, Optional, Dict, Any, Callable, Awaitable, TypeVar, Union
-from enum import Enum
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.sse import sse_client
-from mcp.client.stdio import stdio_client
-from mcp.client.streamable_http import streamablehttp_client
+from mcp import ClientSession
 from mcp.shared.exceptions import McpError
 import mcp.types as types
-from urllib.parse import quote, urlencode, urlsplit, urlunsplit
+from urllib.parse import quote, urlencode
+
+from atomic_agents.connectors.mcp.mcp_connection import MCPConnection, MCPTransportType, connection_to
+from atomic_agents.connectors.mcp.mcp_session import MCPConnectionError, run_in_mcp_session
 
 logger = logging.getLogger(__name__)
 
@@ -49,17 +45,6 @@ async def _fetch_all_pages(
     return items
 
 
-def _transport_endpoint(endpoint: Optional[str], suffix: str) -> str:
-    """Resolve a base URL while preserving an explicit transport endpoint."""
-    if endpoint is None:
-        raise ValueError("Endpoint is required")
-    parts = urlsplit(endpoint)
-    if parts.path.rstrip("/").endswith(suffix.rstrip("/")):
-        return endpoint
-    path = parts.path.rstrip("/") + suffix
-    return urlunsplit((parts.scheme, parts.netloc, path, parts.query, parts.fragment))
-
-
 _URI_EXPRESSION = re.compile(r"\{([^}]+)\}")
 
 
@@ -83,26 +68,6 @@ def _expand_resource_uri(uri_template: str, arguments: Dict[str, Any]) -> str:
         return uri.format(**arguments) if arguments else uri
     except Exception:
         return uri
-
-
-# Text in quotes, escaped characters, and any other backslash.
-_STDIO_BACKSLASHES = re.compile(r"""("(?:\\.|[^"\\])*"|'[^']*'|\\[\\\s"'])|\\""", re.DOTALL)
-
-
-def _split_stdio_command(command: str) -> List[str]:
-    """Split a STDIO command string into the program and its arguments, keeping unquoted Windows paths intact."""
-    if sys.platform == "win32":
-        # shlex would drop these backslashes, turning C:\tools\server.exe into C:toolsserver.exe.
-        command = _STDIO_BACKSLASHES.sub(lambda match: match[1] or r"\\", command)
-    return shlex.split(command)
-
-
-class MCPTransportType(Enum):
-    """Enum for MCP transport types."""
-
-    SSE = "sse"
-    HTTP_STREAM = "http_stream"
-    STDIO = "stdio"
 
 
 class MCPAttributeType:
@@ -141,12 +106,15 @@ class MCPPromptDefinition(NamedTuple):
     # required: List[str]  # A list of required argument names
 
 
+DefinitionType = TypeVar("DefinitionType", MCPToolDefinition, MCPResourceDefinition, MCPPromptDefinition)
+
+
 class MCPDefinitionService:
     """Service for fetching tool definitions from MCP endpoints."""
 
     def __init__(
         self,
-        endpoint: Optional[str] = None,
+        endpoint: Union[str, MCPConnection, None] = None,
         transport_type: MCPTransportType = MCPTransportType.HTTP_STREAM,
         working_directory: Optional[str] = None,
     ):
@@ -156,12 +124,28 @@ class MCPDefinitionService:
         Args:
             endpoint: MCP server base URL or explicit /mcp or /sse endpoint (for SSE/HTTP stream),
                 or command string (for STDIO). Query parameters are preserved.
-            transport_type: Type of transport to use (SSE, HTTP_STREAM, or STDIO)
+                Or an MCPConnection, which also holds headers, environment variables and a time limit.
+            transport_type: Type of transport to use (SSE, HTTP_STREAM, or STDIO). An MCPConnection has its own.
             working_directory: Optional working directory to use when running STDIO commands
         """
         self.endpoint = endpoint
         self.transport_type = transport_type
         self.working_directory = working_directory
+
+    async def _fetch(
+        self, fetch_from_session: Callable[[ClientSession], Awaitable[List[DefinitionType]]], subject: str, action: str
+    ) -> List[DefinitionType]:
+        if not self.endpoint:
+            raise ValueError("Endpoint is required")
+        try:
+            connection = connection_to(self.endpoint, self.transport_type, self.working_directory)
+            return await run_in_mcp_session(connection, fetch_from_session)
+        except (ConnectionError, MCPConnectionError) as error:
+            logger.error(f"Error fetching MCP {subject}: {error}", exc_info=True)
+            raise
+        except Exception as error:
+            logger.error(f"Unexpected error fetching MCP {subject}: {error}", exc_info=True)
+            raise RuntimeError(f"Unexpected error during {action}: {error}") from error
 
     async def fetch_tool_definitions(self) -> List[MCPToolDefinition]:
         """
@@ -171,57 +155,11 @@ class MCPDefinitionService:
             List of tool definitions
 
         Raises:
-            ConnectionError: If connection to the MCP server fails
-            ValueError: If the STDIO command string is empty
+            MCPConnectionError: If the server isn't there, refuses the login, stops or doesn't answer in time
+            ValueError: If there is no endpoint
             RuntimeError: For other unexpected errors
         """
-        if not self.endpoint:
-            raise ValueError("Endpoint is required")
-
-        definitions = []
-        stack = AsyncExitStack()
-        try:
-            if self.transport_type == MCPTransportType.STDIO:
-                # STDIO transport
-                command_parts = _split_stdio_command(self.endpoint)
-                if not command_parts:
-                    raise ValueError("STDIO command string cannot be empty.")
-                command = command_parts[0]
-                args = command_parts[1:]
-                logger.info(f"Attempting STDIO connection with command='{command}', args={args}")
-                server_params = StdioServerParameters(command=command, args=args, env=None, cwd=self.working_directory)
-                stdio_transport = await stack.enter_async_context(stdio_client(server_params))
-                read_stream, write_stream = stdio_transport
-            elif self.transport_type == MCPTransportType.HTTP_STREAM:
-                # HTTP Stream transport - use trailing slash to avoid redirect
-                # See: https://github.com/modelcontextprotocol/python-sdk/issues/732
-                transport_endpoint = _transport_endpoint(self.endpoint, "/mcp/")
-                logger.info(f"Attempting HTTP Stream connection to {transport_endpoint}")
-                transport = await stack.enter_async_context(streamablehttp_client(transport_endpoint))
-                read_stream, write_stream, _ = transport
-            elif self.transport_type == MCPTransportType.SSE:
-                # SSE transport (deprecated)
-                transport_endpoint = _transport_endpoint(self.endpoint, "/sse")
-                logger.info(f"Attempting SSE connection to {transport_endpoint}")
-                transport = await stack.enter_async_context(sse_client(transport_endpoint))
-                read_stream, write_stream = transport
-            else:
-                available_types = [t.value for t in MCPTransportType]
-                raise ValueError(f"Unknown transport type: {self.transport_type}. Available types: {available_types}")
-
-            session = await stack.enter_async_context(ClientSession(read_stream, write_stream))
-            definitions = await self.fetch_tool_definitions_from_session(session)
-
-        except ConnectionError as e:
-            logger.error(f"Error fetching MCP tool definitions from {self.endpoint}: {e}", exc_info=True)
-            raise
-        except Exception as e:
-            logger.error(f"Unexpected error fetching MCP tool definitions from {self.endpoint}: {e}", exc_info=True)
-            raise RuntimeError(f"Unexpected error during tool definition fetching: {e}") from e
-        finally:
-            await stack.aclose()
-
-        return definitions
+        return await self._fetch(self.fetch_tool_definitions_from_session, "tool definitions", "tool definition fetching")
 
     @staticmethod
     async def fetch_tool_definitions_from_session(session: ClientSession) -> List[MCPToolDefinition]:
@@ -262,8 +200,8 @@ class MCPDefinitionService:
             if not definitions:
                 logger.warning("No tool definitions found on MCP server")
 
-        except Exception as e:
-            logger.error("Failed to list tools via MCP session: %s", e, exc_info=True)
+        except Exception as error:
+            logger.error("Failed to list tools via MCP session (%s)", type(error).__name__)
             raise
 
         return definitions
@@ -275,46 +213,7 @@ class MCPDefinitionService:
         Returns:
             List of resource definitions
         """
-        if not self.endpoint:
-            raise ValueError("Endpoint is required")
-
-        resources: List[MCPResourceDefinition] = []
-        stack = AsyncExitStack()
-        try:
-            if self.transport_type == MCPTransportType.STDIO:
-                command_parts = _split_stdio_command(self.endpoint)
-                if not command_parts:
-                    raise ValueError("STDIO command string cannot be empty.")
-                command = command_parts[0]
-                args = command_parts[1:]
-                server_params = StdioServerParameters(command=command, args=args, env=None, cwd=self.working_directory)
-                stdio_transport = await stack.enter_async_context(stdio_client(server_params))
-                read_stream, write_stream = stdio_transport
-            elif self.transport_type == MCPTransportType.HTTP_STREAM:
-                transport_endpoint = _transport_endpoint(self.endpoint, "/mcp/")
-                transport = await stack.enter_async_context(streamablehttp_client(transport_endpoint))
-                read_stream, write_stream, _ = transport
-            elif self.transport_type == MCPTransportType.SSE:
-                transport_endpoint = _transport_endpoint(self.endpoint, "/sse")
-                transport = await stack.enter_async_context(sse_client(transport_endpoint))
-                read_stream, write_stream = transport
-            else:
-                available_types = [t.value for t in MCPTransportType]
-                raise ValueError(f"Unknown transport type: {self.transport_type}. Available types: {available_types}")
-
-            session = await stack.enter_async_context(ClientSession(read_stream, write_stream))
-            resources = await self.fetch_resource_definitions_from_session(session)
-
-        except ConnectionError as e:
-            logger.error(f"Error fetching MCP resources from {self.endpoint}: {e}", exc_info=True)
-            raise
-        except Exception as e:
-            logger.error(f"Unexpected error fetching MCP resources from {self.endpoint}: {e}", exc_info=True)
-            raise RuntimeError(f"Unexpected error during resource fetching: {e}") from e
-        finally:
-            await stack.aclose()
-
-        return resources
+        return await self._fetch(self.fetch_resource_definitions_from_session, "resources", "resource fetching")
 
     @staticmethod
     async def fetch_resource_definitions_from_session(session: ClientSession) -> List[MCPResourceDefinition]:
@@ -398,8 +297,8 @@ class MCPDefinitionService:
             if not resources:
                 logger.warning("No resources found on MCP server")
 
-        except Exception as e:
-            logger.error("Failed to list resources via MCP session: %s", e, exc_info=True)
+        except Exception as error:
+            logger.error("Failed to list resources via MCP session (%s)", type(error).__name__)
             raise
 
         return resources
@@ -411,46 +310,7 @@ class MCPDefinitionService:
         Returns:
             List of prompt definitions
         """
-        if not self.endpoint:
-            raise ValueError("Endpoint is required")
-
-        prompts: List[MCPPromptDefinition] = []
-        stack = AsyncExitStack()
-        try:
-            if self.transport_type == MCPTransportType.STDIO:
-                command_parts = _split_stdio_command(self.endpoint)
-                if not command_parts:
-                    raise ValueError("STDIO command string cannot be empty.")
-                command = command_parts[0]
-                args = command_parts[1:]
-                server_params = StdioServerParameters(command=command, args=args, env=None, cwd=self.working_directory)
-                stdio_transport = await stack.enter_async_context(stdio_client(server_params))
-                read_stream, write_stream = stdio_transport
-            elif self.transport_type == MCPTransportType.HTTP_STREAM:
-                transport_endpoint = _transport_endpoint(self.endpoint, "/mcp/")
-                transport = await stack.enter_async_context(streamablehttp_client(transport_endpoint))
-                read_stream, write_stream, _ = transport
-            elif self.transport_type == MCPTransportType.SSE:
-                transport_endpoint = _transport_endpoint(self.endpoint, "/sse")
-                transport = await stack.enter_async_context(sse_client(transport_endpoint))
-                read_stream, write_stream = transport
-            else:
-                available_types = [t.value for t in MCPTransportType]
-                raise ValueError(f"Unknown transport type: {self.transport_type}. Available types: {available_types}")
-
-            session = await stack.enter_async_context(ClientSession(read_stream, write_stream))
-            prompts = await self.fetch_prompt_definitions_from_session(session)
-
-        except ConnectionError as e:
-            logger.error(f"Error fetching MCP prompts from {self.endpoint}: {e}", exc_info=True)
-            raise
-        except Exception as e:
-            logger.error(f"Unexpected error fetching MCP prompts from {self.endpoint}: {e}", exc_info=True)
-            raise RuntimeError(f"Unexpected error during prompt fetching: {e}") from e
-        finally:
-            await stack.aclose()
-
-        return prompts
+        return await self._fetch(self.fetch_prompt_definitions_from_session, "prompts", "prompt fetching")
 
     @staticmethod
     async def fetch_prompt_definitions_from_session(session: ClientSession) -> List[MCPPromptDefinition]:
@@ -489,8 +349,8 @@ class MCPDefinitionService:
             if not prompts:
                 logger.warning("No prompts found on MCP server")
 
-        except Exception as e:
-            logger.error("Failed to list prompts via MCP session: %s", e, exc_info=True)
+        except Exception as error:
+            logger.error("Failed to list prompts via MCP session (%s)", type(error).__name__)
             raise
 
         return prompts

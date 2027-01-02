@@ -134,7 +134,7 @@ async def test_extra_arguments_and_output_cross_real_mcp_transport(structured):
         received.append(arguments)
         output = {**arguments, "returned": 11}
         if structured:
-            return types.CallToolResult(content=[], structuredContent=output)
+            return [], output
         return [types.TextContent(type="text", text=json.dumps(output))]
 
     async with create_connected_server_and_client_session(server) as session:
@@ -167,7 +167,7 @@ async def test_undeclared_fields_of_a_referenced_object_cross_real_mcp_transport
     async def call_tool(name, arguments):
         received.append(arguments)
         record = {**arguments["record"], "returned": 11}
-        return types.CallToolResult(content=[], structuredContent={"record": record})
+        return [], {"record": record}
 
     async with create_connected_server_and_client_session(server) as session:
         factory = MCPFactory(client_session=session, event_loop=asyncio.get_running_loop())

@@ -52,8 +52,8 @@ def error_test_tool(request, monkeypatch):
     session.__aenter__.return_value = session
     transport = AsyncMock()
     transport.__aenter__.return_value = (None, None, None)
-    monkeypatch.setattr("atomic_agents.connectors.mcp.mcp_factory.ClientSession", MagicMock(return_value=session))
-    monkeypatch.setattr("atomic_agents.connectors.mcp.mcp_factory.streamablehttp_client", MagicMock(return_value=transport))
+    monkeypatch.setattr("atomic_agents.connectors.mcp.mcp_session.ClientSession", MagicMock(return_value=session))
+    monkeypatch.setattr("atomic_agents.connectors.mcp.mcp_session.streamablehttp_client", MagicMock(return_value=transport))
     return tool, session, transport, request.param
 
 
@@ -385,10 +385,10 @@ async def test_typed_output_schema_with_structured_content_dict(monkeypatch):
     tool_instance = tool_cls()
     mock_result = MockStructuredContentResult(structuredContent={"results": ["a", "b"], "count": 2})
 
-    import atomic_agents.connectors.mcp.mcp_factory as factory_module
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class MockClientSession:
-        def __init__(self, *args):
+        def __init__(self, *args, **kwargs):
             pass
 
         async def __aenter__(self):
@@ -410,8 +410,8 @@ async def test_typed_output_schema_with_structured_content_dict(monkeypatch):
         async def __aexit__(self, *args):
             pass
 
-    monkeypatch.setattr(factory_module, "ClientSession", MockClientSession)
-    monkeypatch.setattr(factory_module, "streamablehttp_client", lambda *args, **kwargs: MockHttpClient())
+    monkeypatch.setattr(session_module, "ClientSession", MockClientSession)
+    monkeypatch.setattr(session_module, "streamablehttp_client", lambda *args, **kwargs: MockHttpClient())
 
     InputSchema = tool_cls.input_schema
     params = InputSchema(tool_name="SearchTool", query="test")
@@ -442,10 +442,10 @@ async def test_typed_output_schema_with_json_text_content(monkeypatch):
     mock_content_item = MockContentItem(text='{"data": "hello"}')
     mock_result = MockContentResult(content=[mock_content_item])
 
-    import atomic_agents.connectors.mcp.mcp_factory as factory_module
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class MockClientSession:
-        def __init__(self, *args):
+        def __init__(self, *args, **kwargs):
             pass
 
         async def __aenter__(self):
@@ -467,8 +467,8 @@ async def test_typed_output_schema_with_json_text_content(monkeypatch):
         async def __aexit__(self, *args):
             pass
 
-    monkeypatch.setattr(factory_module, "ClientSession", MockClientSession)
-    monkeypatch.setattr(factory_module, "streamablehttp_client", lambda *args, **kwargs: MockHttpClient())
+    monkeypatch.setattr(session_module, "ClientSession", MockClientSession)
+    monkeypatch.setattr(session_module, "streamablehttp_client", lambda *args, **kwargs: MockHttpClient())
 
     InputSchema = tool_cls.input_schema
     params = InputSchema(tool_name="JsonTool")
@@ -498,10 +498,10 @@ async def test_typed_output_schema_with_content_data_dict(monkeypatch):
     mock_content_item = MockContentItemWithData(data={"value": 42})
     mock_result = MockContentResult(content=[mock_content_item])
 
-    import atomic_agents.connectors.mcp.mcp_factory as factory_module
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class MockClientSession:
-        def __init__(self, *args):
+        def __init__(self, *args, **kwargs):
             pass
 
         async def __aenter__(self):
@@ -523,8 +523,8 @@ async def test_typed_output_schema_with_content_data_dict(monkeypatch):
         async def __aexit__(self, *args):
             pass
 
-    monkeypatch.setattr(factory_module, "ClientSession", MockClientSession)
-    monkeypatch.setattr(factory_module, "streamablehttp_client", lambda *args, **kwargs: MockHttpClient())
+    monkeypatch.setattr(session_module, "ClientSession", MockClientSession)
+    monkeypatch.setattr(session_module, "streamablehttp_client", lambda *args, **kwargs: MockHttpClient())
 
     InputSchema = tool_cls.input_schema
     params = InputSchema(tool_name="DataTool")
@@ -553,10 +553,10 @@ async def test_typed_output_schema_with_raw_dict(monkeypatch):
     tool_instance = tool_cls()
     mock_result = {"name": "test_value"}
 
-    import atomic_agents.connectors.mcp.mcp_factory as factory_module
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class MockClientSession:
-        def __init__(self, *args):
+        def __init__(self, *args, **kwargs):
             pass
 
         async def __aenter__(self):
@@ -578,8 +578,8 @@ async def test_typed_output_schema_with_raw_dict(monkeypatch):
         async def __aexit__(self, *args):
             pass
 
-    monkeypatch.setattr(factory_module, "ClientSession", MockClientSession)
-    monkeypatch.setattr(factory_module, "streamablehttp_client", lambda *args, **kwargs: MockHttpClient())
+    monkeypatch.setattr(session_module, "ClientSession", MockClientSession)
+    monkeypatch.setattr(session_module, "streamablehttp_client", lambda *args, **kwargs: MockHttpClient())
 
     InputSchema = tool_cls.input_schema
     params = InputSchema(tool_name="DictTool")
@@ -611,10 +611,10 @@ async def test_typed_output_schema_raises_on_unparseable_result(monkeypatch):
     # Return a string which can't be parsed as structured content
     mock_result = "just a string, not structured"
 
-    import atomic_agents.connectors.mcp.mcp_factory as factory_module
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class MockClientSession:
-        def __init__(self, *args):
+        def __init__(self, *args, **kwargs):
             pass
 
         async def __aenter__(self):
@@ -636,8 +636,8 @@ async def test_typed_output_schema_raises_on_unparseable_result(monkeypatch):
         async def __aexit__(self, *args):
             pass
 
-    monkeypatch.setattr(factory_module, "ClientSession", MockClientSession)
-    monkeypatch.setattr(factory_module, "streamablehttp_client", lambda *args, **kwargs: MockHttpClient())
+    monkeypatch.setattr(session_module, "ClientSession", MockClientSession)
+    monkeypatch.setattr(session_module, "streamablehttp_client", lambda *args, **kwargs: MockHttpClient())
 
     InputSchema = tool_cls.input_schema
     params = InputSchema(tool_name="FailingTool")
@@ -671,10 +671,10 @@ async def test_typed_output_schema_handles_empty_content_array(monkeypatch):
     # Empty content array - should fall through and raise error
     mock_result = MockContentResult(content=[])
 
-    import atomic_agents.connectors.mcp.mcp_factory as factory_module
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class MockClientSession:
-        def __init__(self, *args):
+        def __init__(self, *args, **kwargs):
             pass
 
         async def __aenter__(self):
@@ -696,8 +696,8 @@ async def test_typed_output_schema_handles_empty_content_array(monkeypatch):
         async def __aexit__(self, *args):
             pass
 
-    monkeypatch.setattr(factory_module, "ClientSession", MockClientSession)
-    monkeypatch.setattr(factory_module, "streamablehttp_client", lambda *args, **kwargs: MockHttpClient())
+    monkeypatch.setattr(session_module, "ClientSession", MockClientSession)
+    monkeypatch.setattr(session_module, "streamablehttp_client", lambda *args, **kwargs: MockHttpClient())
 
     InputSchema = tool_cls.input_schema
     params = InputSchema(tool_name="EmptyContentTool")
@@ -876,7 +876,7 @@ def test_fetch_mcp_prompts_with_stdio_and_working_directory(monkeypatch):
 @pytest.mark.parametrize("transport_type", [MCPTransportType.HTTP_STREAM, MCPTransportType.STDIO])
 def test_run_tool(monkeypatch, transport_type):
     # Setup dummy transports and session
-    import atomic_agents.connectors.mcp.mcp_factory as mtf
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class DummyTransportCM:
         def __init__(self, ret):
@@ -895,7 +895,7 @@ def test_run_tool(monkeypatch, transport_type):
         return DummyTransportCM((None, None))
 
     class DummySessionCM:
-        def __init__(self, rs=None, ws=None):
+        def __init__(self, rs=None, ws=None, **kwargs):
             pass
 
         async def initialize(self):
@@ -910,9 +910,9 @@ def test_run_tool(monkeypatch, transport_type):
         async def __aexit__(self, exc_type, exc, tb):
             pass
 
-    monkeypatch.setattr(mtf, "sse_client", dummy_sse_client)
-    monkeypatch.setattr(mtf, "stdio_client", dummy_stdio_client)
-    monkeypatch.setattr(mtf, "ClientSession", DummySessionCM)
+    monkeypatch.setattr(session_module, "sse_client", dummy_sse_client)
+    monkeypatch.setattr(session_module, "stdio_client", dummy_stdio_client)
+    monkeypatch.setattr(session_module, "ClientSession", DummySessionCM)
 
     # Prepare definitions
     input_schema = {"type": "object", "properties": {}, "required": []}
@@ -934,7 +934,7 @@ def test_run_tool(monkeypatch, transport_type):
 @pytest.mark.parametrize("transport_type", [MCPTransportType.HTTP_STREAM, MCPTransportType.STDIO])
 def test_read_resource(monkeypatch, transport_type):
     # Setup dummy transports and session
-    import atomic_agents.connectors.mcp.mcp_factory as mtf
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class DummyTransportCM:
         def __init__(self, ret):
@@ -953,7 +953,7 @@ def test_read_resource(monkeypatch, transport_type):
         return DummyTransportCM((None, None))
 
     class DummySessionCM:
-        def __init__(self, rs=None, ws=None):
+        def __init__(self, rs=None, ws=None, **kwargs):
             pass
 
         async def initialize(self):
@@ -968,9 +968,9 @@ def test_read_resource(monkeypatch, transport_type):
         async def __aexit__(self, exc_type, exc, tb):
             pass
 
-    monkeypatch.setattr(mtf, "sse_client", dummy_sse_client)
-    monkeypatch.setattr(mtf, "stdio_client", dummy_stdio_client)
-    monkeypatch.setattr(mtf, "ClientSession", DummySessionCM)
+    monkeypatch.setattr(session_module, "sse_client", dummy_sse_client)
+    monkeypatch.setattr(session_module, "stdio_client", dummy_stdio_client)
+    monkeypatch.setattr(session_module, "ClientSession", DummySessionCM)
 
     # Prepare definitions
     input_schema = {"type": "object", "properties": {}, "required": []}
@@ -994,7 +994,7 @@ def test_read_resource(monkeypatch, transport_type):
 @pytest.mark.parametrize("transport_type", [MCPTransportType.HTTP_STREAM, MCPTransportType.STDIO])
 def test_generate_prompt(monkeypatch, transport_type):
     # Setup dummy transports and session
-    import atomic_agents.connectors.mcp.mcp_factory as mtf
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class DummyTransportCM:
         def __init__(self, ret):
@@ -1013,7 +1013,7 @@ def test_generate_prompt(monkeypatch, transport_type):
         return DummyTransportCM((None, None))
 
     class DummySessionCM:
-        def __init__(self, rs=None, ws=None):
+        def __init__(self, rs=None, ws=None, **kwargs):
             pass
 
         async def initialize(self):
@@ -1031,9 +1031,9 @@ def test_generate_prompt(monkeypatch, transport_type):
         async def __aexit__(self, exc_type, exc, tb):
             pass
 
-    monkeypatch.setattr(mtf, "sse_client", dummy_sse_client)
-    monkeypatch.setattr(mtf, "stdio_client", dummy_stdio_client)
-    monkeypatch.setattr(mtf, "ClientSession", DummySessionCM)
+    monkeypatch.setattr(session_module, "sse_client", dummy_sse_client)
+    monkeypatch.setattr(session_module, "stdio_client", dummy_stdio_client)
+    monkeypatch.setattr(session_module, "ClientSession", DummySessionCM)
 
     # Prepare definitions
     input_schema = {"type": "object", "properties": {}, "required": []}
@@ -1242,7 +1242,7 @@ def test_fetch_prompt_definitions_propagates_error(monkeypatch):
 
 
 def test_run_tool_handles_special_result_types(monkeypatch):
-    import atomic_agents.connectors.mcp.mcp_factory as mtf
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class DummyTransportCM:
         def __init__(self, ret):
@@ -1279,14 +1279,14 @@ def test_run_tool_handles_special_result_types(monkeypatch):
         async def __aexit__(self, exc_type, exc, tb):
             pass
 
-    monkeypatch.setattr(mtf, "sse_client", dummy_sse_client)
-    monkeypatch.setattr(mtf, "stdio_client", dummy_stdio_client)
-    monkeypatch.setattr(mtf, "ClientSession", DynamicSession)
+    monkeypatch.setattr(session_module, "sse_client", dummy_sse_client)
+    monkeypatch.setattr(session_module, "stdio_client", dummy_stdio_client)
+    monkeypatch.setattr(session_module, "ClientSession", DynamicSession)
     definitions = [
         MCPToolDefinition(name="T", description=None, input_schema={"type": "object", "properties": {}, "required": []})
     ]
     monkeypatch.setattr(MCPFactory, "_fetch_tool_definitions", lambda self: definitions)
-    tool_cls = fetch_mcp_tools("e", MCPTransportType.HTTP_STREAM)[0]
+    tool_cls = fetch_mcp_tools("http://e", MCPTransportType.HTTP_STREAM)[0]
     result = tool_cls().run(tool_cls.input_schema(tool_name="T"))
     assert result.result == "hello"
 
@@ -1295,13 +1295,13 @@ def test_run_tool_handles_special_result_types(monkeypatch):
         async def call_tool(self, name, arguments):
             return 123
 
-    monkeypatch.setattr(mtf, "ClientSession", PlainSession)
-    result2 = fetch_mcp_tools("e", MCPTransportType.HTTP_STREAM)[0]().run(tool_cls.input_schema(tool_name="T"))
+    monkeypatch.setattr(session_module, "ClientSession", PlainSession)
+    result2 = fetch_mcp_tools("http://e", MCPTransportType.HTTP_STREAM)[0]().run(tool_cls.input_schema(tool_name="T"))
     assert result2.result == 123
 
 
 def test_run_resource_handles_special_result_types(monkeypatch):
-    import atomic_agents.connectors.mcp.mcp_factory as mtf
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class DummyTransportCM:
         def __init__(self, ret):
@@ -1338,16 +1338,16 @@ def test_run_resource_handles_special_result_types(monkeypatch):
         async def __aexit__(self, exc_type, exc, tb):
             pass
 
-    monkeypatch.setattr(mtf, "sse_client", dummy_sse_client)
-    monkeypatch.setattr(mtf, "stdio_client", dummy_stdio_client)
-    monkeypatch.setattr(mtf, "ClientSession", DynamicSession)
+    monkeypatch.setattr(session_module, "sse_client", dummy_sse_client)
+    monkeypatch.setattr(session_module, "stdio_client", dummy_stdio_client)
+    monkeypatch.setattr(session_module, "ClientSession", DynamicSession)
     definitions = [
         MCPResourceDefinition(
             name="R", description=None, uri="resource://R", input_schema={"type": "object", "properties": {}, "required": []}
         )
     ]
     monkeypatch.setattr(MCPFactory, "_fetch_resource_definitions", lambda self: definitions)
-    resource_cls = fetch_mcp_resources("e", MCPTransportType.HTTP_STREAM)[0]
+    resource_cls = fetch_mcp_resources("http://e", MCPTransportType.HTTP_STREAM)[0]
     result = resource_cls().read(resource_cls.input_schema(resource_name="R"))
 
     # resource output schema uses 'content' as the field name; the inner value
@@ -1368,13 +1368,15 @@ def test_run_resource_handles_special_result_types(monkeypatch):
         async def read_resource(self, *, uri):
             return 456
 
-    monkeypatch.setattr(mtf, "ClientSession", PlainSession)
-    result2 = fetch_mcp_resources("e", MCPTransportType.HTTP_STREAM)[0]().read(resource_cls.input_schema(resource_name="R"))
+    monkeypatch.setattr(session_module, "ClientSession", PlainSession)
+    result2 = fetch_mcp_resources("http://e", MCPTransportType.HTTP_STREAM)[0]().read(
+        resource_cls.input_schema(resource_name="R")
+    )
     assert _unwrap_output(result2) == 456
 
 
 def test_run_prompt_handles_special_result_types(monkeypatch):
-    import atomic_agents.connectors.mcp.mcp_factory as mtf
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class DummyTransportCM:
         def __init__(self, ret):
@@ -1411,14 +1413,14 @@ def test_run_prompt_handles_special_result_types(monkeypatch):
         async def __aexit__(self, exc_type, exc, tb):
             pass
 
-    monkeypatch.setattr(mtf, "sse_client", dummy_sse_client)
-    monkeypatch.setattr(mtf, "stdio_client", dummy_stdio_client)
-    monkeypatch.setattr(mtf, "ClientSession", DynamicSession)
+    monkeypatch.setattr(session_module, "sse_client", dummy_sse_client)
+    monkeypatch.setattr(session_module, "stdio_client", dummy_stdio_client)
+    monkeypatch.setattr(session_module, "ClientSession", DynamicSession)
     definitions = [
         MCPPromptDefinition(name="P", description=None, input_schema={"type": "object", "properties": {}, "required": []})
     ]
     monkeypatch.setattr(MCPFactory, "_fetch_prompt_definitions", lambda self: definitions)
-    prompt_cls = fetch_mcp_prompts("e", MCPTransportType.HTTP_STREAM)[0]
+    prompt_cls = fetch_mcp_prompts("http://e", MCPTransportType.HTTP_STREAM)[0]
     result = prompt_cls().generate(prompt_cls.input_schema(prompt_name="P"))
     assert result.content == "prompt-hello"
 
@@ -1427,13 +1429,15 @@ def test_run_prompt_handles_special_result_types(monkeypatch):
         async def get_prompt(self, *, name, arguments):
             return {"messages": ["plain-hello"]}
 
-    monkeypatch.setattr(mtf, "ClientSession", PlainSession)
-    result2 = fetch_mcp_prompts("e", MCPTransportType.HTTP_STREAM)[0]().generate(prompt_cls.input_schema(prompt_name="P"))
+    monkeypatch.setattr(session_module, "ClientSession", PlainSession)
+    result2 = fetch_mcp_prompts("http://e", MCPTransportType.HTTP_STREAM)[0]().generate(
+        prompt_cls.input_schema(prompt_name="P")
+    )
     assert result2.content == "plain-hello"
 
 
 def test_run_invalid_stdio_command_raises(monkeypatch):
-    import atomic_agents.connectors.mcp.mcp_factory as mtf
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class DummyTransportCM:
         def __init__(self, ret):
@@ -1451,8 +1455,8 @@ def test_run_invalid_stdio_command_raises(monkeypatch):
     def dummy_stdio_client(params):
         return DummyTransportCM((None, None))
 
-    monkeypatch.setattr(mtf, "sse_client", dummy_sse_client)
-    monkeypatch.setattr(mtf, "stdio_client", dummy_stdio_client)
+    monkeypatch.setattr(session_module, "sse_client", dummy_sse_client)
+    monkeypatch.setattr(session_module, "stdio_client", dummy_stdio_client)
     monkeypatch.setattr(
         MCPFactory,
         "_fetch_tool_definitions",
@@ -1566,8 +1570,7 @@ def test_create_prompt_classes_skips_invalid(monkeypatch):
 
 @pytest.fixture
 def mocked_mcp_connection(monkeypatch: pytest.MonkeyPatch) -> tuple[AsyncMock, dict[str, MagicMock]]:
-    import atomic_agents.connectors.mcp.mcp_factory as factory_module
-    import atomic_agents.connectors.mcp.mcp_definition_service as definition_module
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     session = AsyncMock(spec=ClientSession)
     session.__aenter__.return_value = session
@@ -1585,8 +1588,7 @@ def mocked_mcp_connection(monkeypatch: pytest.MonkeyPatch) -> tuple[AsyncMock, d
         ]
     )
     session.call_tool.return_value = CallToolResult(content=[TextContent(type="text", text="echo result")])
-    monkeypatch.setattr(factory_module, "ClientSession", MagicMock(return_value=session))
-    monkeypatch.setattr(definition_module, "ClientSession", MagicMock(return_value=session))
+    monkeypatch.setattr(session_module, "ClientSession", MagicMock(return_value=session))
 
     clients = {}
     for client_name, streams in (
@@ -1599,8 +1601,7 @@ def mocked_mcp_connection(monkeypatch: pytest.MonkeyPatch) -> tuple[AsyncMock, d
         transport.__aexit__.return_value = None
         client = MagicMock(return_value=transport)
         clients[client_name] = client
-        monkeypatch.setattr(factory_module, client_name, client)
-        monkeypatch.setattr(definition_module, client_name, client)
+        monkeypatch.setattr(session_module, client_name, client)
     return session, clients
 
 
@@ -1640,9 +1641,9 @@ def test_generated_tool_discovers_and_calls_sdk_tool_through_transport(
     session.call_tool.assert_awaited_once_with(name="EchoTool", arguments={"query": "hello"})
     assert session.initialize.await_count == 2
     assert clients[client_name].call_args_list == [call(expected_connection), call(expected_connection)]
-    session.__aexit__.assert_has_awaits([call(session, None, None, None), call(session, None, None, None)])
+    session.__aexit__.assert_has_awaits([call(None, None, None), call(None, None, None)])
     transport = clients[client_name].return_value
-    transport.__aexit__.assert_has_awaits([call(transport, None, None, None), call(transport, None, None, None)])
+    transport.__aexit__.assert_has_awaits([call(None, None, None), call(None, None, None)])
 
 
 @pytest.mark.asyncio
@@ -2767,7 +2768,7 @@ def test_arun_attribute_exists_on_generated_prompts(monkeypatch):
 @pytest.mark.asyncio
 async def test_arun_tool_async_execution(monkeypatch):
     """Test that arun method executes tool asynchronously."""
-    import atomic_agents.connectors.mcp.mcp_factory as mtf
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class DummyTransportCM:
         def __init__(self, ret):
@@ -2783,7 +2784,7 @@ async def test_arun_tool_async_execution(monkeypatch):
         return DummyTransportCM((None, None, None))
 
     class DummySessionCM:
-        def __init__(self, rs=None, ws=None, *args):
+        def __init__(self, rs=None, ws=None, *args, **kwargs):
             pass
 
         async def initialize(self):
@@ -2798,8 +2799,8 @@ async def test_arun_tool_async_execution(monkeypatch):
         async def __aexit__(self, exc_type, exc, tb):
             pass
 
-    monkeypatch.setattr(mtf, "streamablehttp_client", dummy_http_client)
-    monkeypatch.setattr(mtf, "ClientSession", DummySessionCM)
+    monkeypatch.setattr(session_module, "streamablehttp_client", dummy_http_client)
+    monkeypatch.setattr(session_module, "ClientSession", DummySessionCM)
 
     # Prepare definitions
     input_schema = {"type": "object", "properties": {}, "required": []}
@@ -2821,7 +2822,7 @@ async def test_arun_tool_async_execution(monkeypatch):
 @pytest.mark.asyncio
 async def test_aread_resource_async_execution(monkeypatch):
     """Test that aread method executes resource asynchronously."""
-    import atomic_agents.connectors.mcp.mcp_factory as mtf
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class DummyTransportCM:
         def __init__(self, ret):
@@ -2837,7 +2838,7 @@ async def test_aread_resource_async_execution(monkeypatch):
         return DummyTransportCM((None, None, None))
 
     class DummySessionCM:
-        def __init__(self, rs=None, ws=None, *args):
+        def __init__(self, rs=None, ws=None, *args, **kwargs):
             pass
 
         async def initialize(self):
@@ -2854,8 +2855,8 @@ async def test_aread_resource_async_execution(monkeypatch):
         async def __aexit__(self, exc_type, exc, tb):
             pass
 
-    monkeypatch.setattr(mtf, "streamablehttp_client", dummy_http_client)
-    monkeypatch.setattr(mtf, "ClientSession", DummySessionCM)
+    monkeypatch.setattr(session_module, "streamablehttp_client", dummy_http_client)
+    monkeypatch.setattr(session_module, "ClientSession", DummySessionCM)
 
     # Prepare definitions
     input_schema = {"type": "object", "properties": {}, "required": []}
@@ -2879,7 +2880,7 @@ async def test_aread_resource_async_execution(monkeypatch):
 @pytest.mark.asyncio
 async def test_agenerate_prompt_async_execution(monkeypatch):
     """Test that agenerate method executes prompt asynchronously."""
-    import atomic_agents.connectors.mcp.mcp_factory as mtf
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class DummyTransportCM:
         def __init__(self, ret):
@@ -2895,7 +2896,7 @@ async def test_agenerate_prompt_async_execution(monkeypatch):
         return DummyTransportCM((None, None, None))
 
     class DummySessionCM:
-        def __init__(self, rs=None, ws=None, *args):
+        def __init__(self, rs=None, ws=None, *args, **kwargs):
             pass
 
         async def initialize(self):
@@ -2913,8 +2914,8 @@ async def test_agenerate_prompt_async_execution(monkeypatch):
         async def __aexit__(self, exc_type, exc, tb):
             pass
 
-    monkeypatch.setattr(mtf, "streamablehttp_client", dummy_http_client)
-    monkeypatch.setattr(mtf, "ClientSession", DummySessionCM)
+    monkeypatch.setattr(session_module, "streamablehttp_client", dummy_http_client)
+    monkeypatch.setattr(session_module, "ClientSession", DummySessionCM)
 
     # Prepare definitions
     input_schema = {"type": "object", "properties": {}, "required": []}
@@ -2936,7 +2937,7 @@ async def test_agenerate_prompt_async_execution(monkeypatch):
 @pytest.mark.asyncio
 async def test_arun_error_handling(monkeypatch):
     """Test that arun properly handles and wraps errors."""
-    import atomic_agents.connectors.mcp.mcp_factory as mtf
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class DummyTransportCM:
         def __init__(self, ret):
@@ -2952,7 +2953,7 @@ async def test_arun_error_handling(monkeypatch):
         return DummyTransportCM((None, None, None))
 
     class ErrorSessionCM:
-        def __init__(self, rs=None, ws=None, *args):
+        def __init__(self, rs=None, ws=None, *args, **kwargs):
             pass
 
         async def initialize(self):
@@ -2967,8 +2968,8 @@ async def test_arun_error_handling(monkeypatch):
         async def __aexit__(self, exc_type, exc, tb):
             pass
 
-    monkeypatch.setattr(mtf, "streamablehttp_client", dummy_http_client)
-    monkeypatch.setattr(mtf, "ClientSession", ErrorSessionCM)
+    monkeypatch.setattr(session_module, "streamablehttp_client", dummy_http_client)
+    monkeypatch.setattr(session_module, "ClientSession", ErrorSessionCM)
 
     # Prepare definitions
     input_schema = {"type": "object", "properties": {}, "required": []}
@@ -2991,7 +2992,7 @@ async def test_arun_error_handling(monkeypatch):
 @pytest.mark.asyncio
 async def test_resource_aread_error_handling(monkeypatch):
     """Test that aread properly handles and wraps errors."""
-    import atomic_agents.connectors.mcp.mcp_factory as mtf
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class DummyTransportCM:
         def __init__(self, ret):
@@ -3007,7 +3008,7 @@ async def test_resource_aread_error_handling(monkeypatch):
         return DummyTransportCM((None, None, None))
 
     class ErrorSessionCM:
-        def __init__(self, rs=None, ws=None, *args):
+        def __init__(self, rs=None, ws=None, *args, **kwargs):
             pass
 
         async def initialize(self):
@@ -3022,8 +3023,8 @@ async def test_resource_aread_error_handling(monkeypatch):
         async def __aexit__(self, exc_type, exc, tb):
             pass
 
-    monkeypatch.setattr(mtf, "streamablehttp_client", dummy_http_client)
-    monkeypatch.setattr(mtf, "ClientSession", ErrorSessionCM)
+    monkeypatch.setattr(session_module, "streamablehttp_client", dummy_http_client)
+    monkeypatch.setattr(session_module, "ClientSession", ErrorSessionCM)
 
     # Prepare definitions
     input_schema = {"type": "object", "properties": {}, "required": []}
@@ -3048,7 +3049,7 @@ async def test_resource_aread_error_handling(monkeypatch):
 @pytest.mark.asyncio
 async def test_prompt_agenerate_error_handling(monkeypatch):
     """Test that agenerate properly handles and wraps errors."""
-    import atomic_agents.connectors.mcp.mcp_factory as mtf
+    import atomic_agents.connectors.mcp.mcp_session as session_module
 
     class DummyTransportCM:
         def __init__(self, ret):
@@ -3064,7 +3065,7 @@ async def test_prompt_agenerate_error_handling(monkeypatch):
         return DummyTransportCM((None, None, None))
 
     class ErrorSessionCM:
-        def __init__(self, rs=None, ws=None, *args):
+        def __init__(self, rs=None, ws=None, *args, **kwargs):
             pass
 
         async def initialize(self):
@@ -3079,8 +3080,8 @@ async def test_prompt_agenerate_error_handling(monkeypatch):
         async def __aexit__(self, exc_type, exc, tb):
             pass
 
-    monkeypatch.setattr(mtf, "streamablehttp_client", dummy_http_client)
-    monkeypatch.setattr(mtf, "ClientSession", ErrorSessionCM)
+    monkeypatch.setattr(session_module, "streamablehttp_client", dummy_http_client)
+    monkeypatch.setattr(session_module, "ClientSession", ErrorSessionCM)
 
     # Prepare definitions
     input_schema = {"type": "object", "properties": {}, "required": []}
@@ -3249,9 +3250,9 @@ def test_generated_resource_sse_closes_contexts(
     session.read_resource.assert_awaited_once_with(uri="resource://items/entry")
     clients["sse_client"].assert_called_once_with("http://example.test/sse")
     session.initialize.assert_awaited_once_with()
-    session.__aexit__.assert_awaited_once_with(session, None, None, None)
+    session.__aexit__.assert_awaited_once_with(None, None, None)
     transport = clients["sse_client"].return_value
-    transport.__aexit__.assert_awaited_once_with(transport, None, None, None)
+    transport.__aexit__.assert_awaited_once_with(None, None, None)
 
 
 @pytest.mark.parametrize(
@@ -3293,9 +3294,9 @@ def test_generated_prompt_sse_preserves_sdk_message_order_and_closes_contexts(
     session.get_prompt.assert_awaited_once_with(name="DescribeItem", arguments={"item": "entry"})
     clients["sse_client"].assert_called_once_with("http://example.test/sse")
     session.initialize.assert_awaited_once_with()
-    session.__aexit__.assert_awaited_once_with(session, None, None, None)
+    session.__aexit__.assert_awaited_once_with(None, None, None)
     transport = clients["sse_client"].return_value
-    transport.__aexit__.assert_awaited_once_with(transport, None, None, None)
+    transport.__aexit__.assert_awaited_once_with(None, None, None)
 
 
 @pytest.mark.parametrize(
@@ -3334,9 +3335,9 @@ def test_generated_prompt_rejects_missing_messages_and_closes_contexts(
     assert type(failure.value.__cause__) is Exception
     assert str(failure.value.__cause__) == "Prompt response has no messages."
     session.get_prompt.assert_awaited_once_with(name="DescribeItem", arguments={"item": "entry"})
-    session.__aexit__.assert_awaited_once_with(session, None, None, None)
+    session.__aexit__.assert_awaited_once_with(None, None, None)
     transport = clients["sse_client"].return_value
-    transport.__aexit__.assert_awaited_once_with(transport, None, None, None)
+    transport.__aexit__.assert_awaited_once_with(None, None, None)
 
 
 @pytest.mark.parametrize(

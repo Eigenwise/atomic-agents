@@ -1,4 +1,3 @@
-from contextlib import AsyncExitStack
 from unittest.mock import DEFAULT, AsyncMock, MagicMock, patch
 
 import pytest
@@ -83,8 +82,8 @@ def mock_client_session():
 
 class TestToolDefinitionService:
     @pytest.mark.asyncio
-    @patch("atomic_agents.connectors.mcp.mcp_definition_service.sse_client")
-    @patch("atomic_agents.connectors.mcp.mcp_definition_service.ClientSession")
+    @patch("atomic_agents.connectors.mcp.mcp_session.sse_client")
+    @patch("atomic_agents.connectors.mcp.mcp_session.ClientSession")
     async def test_fetch_via_sse(self, mock_client_session_cls, mock_sse_client, mock_client_session):
         # Setup
         mock_transport = MockAsyncContextManager(return_value=(AsyncMock(), AsyncMock()))
@@ -157,8 +156,8 @@ class TestToolDefinitionService:
         service.fetch_prompt_definitions_from_session = original_method_prompts
 
     @pytest.mark.asyncio
-    @patch("atomic_agents.connectors.mcp.mcp_definition_service.streamablehttp_client")
-    @patch("atomic_agents.connectors.mcp.mcp_definition_service.ClientSession")
+    @patch("atomic_agents.connectors.mcp.mcp_session.streamablehttp_client")
+    @patch("atomic_agents.connectors.mcp.mcp_session.ClientSession")
     async def test_fetch_via_http_stream(self, mock_client_session_cls, mock_http_client, mock_client_session):
         # Setup
         mock_transport = MockAsyncContextManager(return_value=(AsyncMock(), AsyncMock(), AsyncMock()))
@@ -270,11 +269,11 @@ class TestToolDefinitionService:
         )
 
         # Patch the stdio_client to avoid actual subprocess execution
-        with patch("atomic_agents.connectors.mcp.mcp_definition_service.stdio_client") as mock_stdio:
+        with patch("atomic_agents.connectors.mcp.mcp_session.stdio_client") as mock_stdio:
             mock_transport = MockAsyncContextManager(return_value=(AsyncMock(), AsyncMock()))
             mock_stdio.return_value = mock_transport
 
-            with patch("atomic_agents.connectors.mcp.mcp_definition_service.ClientSession") as mock_session_cls:
+            with patch("atomic_agents.connectors.mcp.mcp_session.ClientSession") as mock_session_cls:
                 mock_session = MockAsyncContextManager(return_value=AsyncMock())
                 mock_session_cls.return_value = mock_session
 
@@ -315,41 +314,27 @@ class TestToolDefinitionService:
             ("fetch_prompt_definitions", "prompt fetching"),
         ],
     )
-    async def test_unsupported_transport_rejects_before_connecting_and_closes_stack(
-        self, fetch_method: str, error_action: str, mock_client_session: AsyncMock, monkeypatch: pytest.MonkeyPatch
+    async def test_unsupported_transport_rejects_before_connecting(
+        self, fetch_method: str, error_action: str, monkeypatch: pytest.MonkeyPatch
     ):
         service = MCPDefinitionService("http://test-endpoint")
         monkeypatch.setattr(service, "transport_type", "unsupported")
-        stack = AsyncExitStack()
-        with (
-            patch.multiple(
-                "atomic_agents.connectors.mcp.mcp_definition_service",
-                stdio_client=DEFAULT,
-                streamablehttp_client=DEFAULT,
-                sse_client=DEFAULT,
-                ClientSession=DEFAULT,
-                AsyncExitStack=DEFAULT,
-            ) as connection_factories,
-            patch.object(stack, "aclose", wraps=stack.aclose) as close_stack,
-            patch.object(stack, "enter_async_context", wraps=stack.enter_async_context) as enter_context,
-        ):
-            connection_factories["AsyncExitStack"].return_value = stack
-            connection_factories["ClientSession"].return_value = MockAsyncContextManager(mock_client_session)
-
+        with patch.multiple(
+            "atomic_agents.connectors.mcp.mcp_session",
+            stdio_client=DEFAULT,
+            streamablehttp_client=DEFAULT,
+            sse_client=DEFAULT,
+            ClientSession=DEFAULT,
+        ) as connection_factories:
             with pytest.raises(RuntimeError) as raised_error:
                 await getattr(service, fetch_method)()
 
-            expected_cause = "Unknown transport type: unsupported. Available types: ['sse', 'http_stream', 'stdio']"
-            assert isinstance(raised_error.value.__cause__, ValueError)
-            assert str(raised_error.value.__cause__) == expected_cause
-            assert str(raised_error.value) == f"Unexpected error during {error_action}: {expected_cause}"
-            connection_factories["stdio_client"].assert_not_called()
-            connection_factories["streamablehttp_client"].assert_not_called()
-            connection_factories["sse_client"].assert_not_called()
-            connection_factories["ClientSession"].assert_not_called()
-            enter_context.assert_not_awaited()
-            close_stack.assert_awaited_once_with()
-            assert mock_client_session.mock_calls == []
+        expected_cause = "Unknown transport type: unsupported. Available transport types: ['sse', 'http_stream', 'stdio']"
+        assert isinstance(raised_error.value.__cause__, ValueError)
+        assert str(raised_error.value.__cause__) == expected_cause
+        assert str(raised_error.value) == f"Unexpected error during {error_action}: {expected_cause}"
+        for connection_factory in connection_factories.values():
+            connection_factory.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_fetch_tool_definitions_from_session(self, mock_client_session):
@@ -586,7 +571,7 @@ class TestToolDefinitionService:
 
     @pytest.mark.asyncio
     async def test_sse_connection_error(self):
-        with patch("atomic_agents.connectors.mcp.mcp_definition_service.sse_client", side_effect=ConnectionError):
+        with patch("atomic_agents.connectors.mcp.mcp_session.sse_client", side_effect=ConnectionError):
             svc = MCPDefinitionService("http://host", transport_type=MCPTransportType.SSE)
             with pytest.raises(ConnectionError):
                 await svc.fetch_tool_definitions()
@@ -597,7 +582,7 @@ class TestToolDefinitionService:
 
     @pytest.mark.asyncio
     async def test_http_stream_connection_error(self):
-        with patch("atomic_agents.connectors.mcp.mcp_definition_service.streamablehttp_client", side_effect=ConnectionError):
+        with patch("atomic_agents.connectors.mcp.mcp_session.streamablehttp_client", side_effect=ConnectionError):
             svc = MCPDefinitionService("http://host", transport_type=MCPTransportType.HTTP_STREAM)
             with pytest.raises(ConnectionError):
                 await svc.fetch_tool_definitions()
@@ -608,7 +593,7 @@ class TestToolDefinitionService:
 
     @pytest.mark.asyncio
     async def test_generic_error_wrapped(self):
-        with patch("atomic_agents.connectors.mcp.mcp_definition_service.sse_client", side_effect=OSError("BOOM")):
+        with patch("atomic_agents.connectors.mcp.mcp_session.sse_client", side_effect=OSError("BOOM")):
             svc = MCPDefinitionService("http://host", transport_type=MCPTransportType.SSE)
             with pytest.raises(RuntimeError):
                 await svc.fetch_tool_definitions()

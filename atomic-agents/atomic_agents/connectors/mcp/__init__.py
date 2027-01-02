@@ -11,8 +11,9 @@ from .mcp_factory import (
     fetch_mcp_attributes_with_schema,
 )
 from .schema_transformer import SchemaTransformer
+from .mcp_connection import MCPConnection, MCPTransportType
+from .mcp_session import MCPConnectionError
 from .mcp_definition_service import (
-    MCPTransportType,
     MCPToolDefinition,
     MCPResourceDefinition,
     MCPPromptDefinition,
@@ -31,6 +32,8 @@ __all__ = [
     "create_mcp_orchestrator_schema",
     "fetch_mcp_attributes_with_schema",
     "SchemaTransformer",
+    "MCPConnection",
+    "MCPConnectionError",
     "MCPTransportType",
     "MCPToolDefinition",
     "MCPResourceDefinition",

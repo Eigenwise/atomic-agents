@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock
 import pytest
 from mcp import types
 
-from atomic_agents.connectors.mcp import mcp_factory
+from atomic_agents.connectors.mcp import mcp_session
 from atomic_agents.connectors.mcp.mcp_definition_service import MCPDefinitionService
 from atomic_agents.connectors.mcp.mcp_factory import fetch_mcp_resources_async
 
@@ -137,8 +137,8 @@ async def test_query_parameters_are_separate_and_optional(
     if not persistent:
         monkeypatch.setattr(resource_class, "_client_session", None)
         monkeypatch.setattr(resource_class, "mcp_endpoint", "http://localhost")
-        monkeypatch.setattr(mcp_factory, "streamablehttp_client", lambda _: nullcontext((None, None, None)))
-        monkeypatch.setattr(mcp_factory, "ClientSession", lambda *_: nullcontext(session))
+        monkeypatch.setattr(mcp_session, "streamablehttp_client", lambda _: nullcontext((None, None, None)))
+        monkeypatch.setattr(mcp_session, "ClientSession", lambda *_, **__: nullcontext(session))
     resource = resource_class()
     await resource.aread(resource.input_schema(resource_name="notes", **arguments))
 

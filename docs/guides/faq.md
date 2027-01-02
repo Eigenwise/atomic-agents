@@ -494,6 +494,8 @@ async def setup_mcp_tools():
 tools = asyncio.run(setup_mcp_tools())
 ```
 
+Does the server want a key? See [Connect an MCP Server](mcp-servers.md).
+
 ## Migration
 
 ### How do I upgrade from v1.x to v2.0?

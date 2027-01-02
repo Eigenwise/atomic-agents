@@ -16,8 +16,8 @@ def connection(request, monkeypatch):
     session.__aenter__.return_value = session
     transport = AsyncMock()
     transport.__aenter__.return_value = (None, None, None)
-    monkeypatch.setattr("atomic_agents.connectors.mcp.mcp_factory.ClientSession", MagicMock(return_value=session))
-    monkeypatch.setattr("atomic_agents.connectors.mcp.mcp_factory.streamablehttp_client", MagicMock(return_value=transport))
+    monkeypatch.setattr("atomic_agents.connectors.mcp.mcp_session.ClientSession", MagicMock(return_value=session))
+    monkeypatch.setattr("atomic_agents.connectors.mcp.mcp_session.streamablehttp_client", MagicMock(return_value=transport))
     with asyncio.Runner() as runner:
         factory = MCPFactory(
             "http://localhost", client_session=session if request.param else None, event_loop=runner.get_loop()

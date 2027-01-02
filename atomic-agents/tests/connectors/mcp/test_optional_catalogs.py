@@ -83,8 +83,7 @@ def catalog_server(monkeypatch):
                     finally:
                         tasks.cancel_scope.cancel()
 
-        monkeypatch.setattr("atomic_agents.connectors.mcp.mcp_factory.streamablehttp_client", transport)
-        monkeypatch.setattr("atomic_agents.connectors.mcp.mcp_definition_service.streamablehttp_client", transport)
+        monkeypatch.setattr("atomic_agents.connectors.mcp.mcp_session.streamablehttp_client", transport)
         return server, transport, calls
 
     return create

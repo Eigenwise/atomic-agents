@@ -1,33 +1,28 @@
 import asyncio
 import json
 import logging
-from typing import Any, Dict, List, Type, Optional, Union, Tuple, Protocol, Callable, Coroutine, TypeVar
-from contextlib import AsyncExitStack
+from typing import Any, Awaitable, Dict, List, Type, Optional, Union, Tuple, Protocol, Callable, Coroutine, TypeVar
 import types
 
 from pydantic import create_model, Field, BaseModel, JsonValue, ValidationError
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.sse import sse_client
-from mcp.client.stdio import stdio_client
-from mcp.client.streamable_http import streamablehttp_client
+from mcp import ClientSession
 import mcp.types
 
 from atomic_agents.base.base_io_schema import BaseIOSchema
 from atomic_agents.base import BaseTool, BaseResource, BasePrompt
 from atomic_agents.connectors.mcp._refused_nulls import without_refused_nulls
 from atomic_agents.connectors.mcp.schema_transformer import SchemaTransformer
+from atomic_agents.connectors.mcp.mcp_connection import MCPConnection, MCPTransportType, connection_to
 from atomic_agents.connectors.mcp.mcp_definition_service import (
     _expand_resource_uri,
-    _split_stdio_command,
-    _transport_endpoint,
     MCPAttributeType,
     MCPDefinitionService,
     MCPToolDefinition,
-    MCPTransportType,
     MCPResourceDefinition,
     MCPPromptDefinition,
 )
+from atomic_agents.connectors.mcp.mcp_session import run_in_mcp_session
 
 logger = logging.getLogger(__name__)
 
@@ -110,11 +105,28 @@ _ToolResult = BaseModel | JsonValue | tuple[object, ...] | list[object]
 _ToolContent = BaseModel | JsonValue | tuple[_ToolContentItem, ...] | list[_ToolContentItem]
 
 
-class _GeneratedMCPTool(Protocol):
-    mcp_tool_name: str
-    mcp_endpoint: str | None
+class _GeneratedMCPClass(Protocol):
+    mcp_endpoint: str | MCPConnection | None
     transport_type: MCPTransportType
+
+
+class _GeneratedMCPTool(_GeneratedMCPClass, Protocol):
+    mcp_tool_name: str
     output_schema: type[BaseIOSchema]
+
+
+async def _run_on_server(generated: _GeneratedMCPClass, operation: Callable[[ClientSession], Awaitable[_Result]]) -> _Result:
+    """Run on the session the class was made with, or else on a connection for this call alone."""
+    persistent_session: Optional[ClientSession] = getattr(generated, "_client_session", None)
+    if persistent_session is not None:
+        return await operation(persistent_session)
+
+    async def initialize_and_run(session: ClientSession) -> _Result:
+        await session.initialize()
+        return await operation(session)
+
+    connection = connection_to(generated.mcp_endpoint, generated.transport_type, getattr(generated, "working_directory", None))
+    return await run_in_mcp_session(connection, initialize_and_run)
 
 
 def _mcp_arguments(params: BaseIOSchema, identifier_name: str) -> dict[str, Any]:
@@ -277,7 +289,7 @@ class MCPFactory:
 
     def __init__(
         self,
-        mcp_endpoint: Optional[str] = None,
+        mcp_endpoint: Union[str, MCPConnection, None] = None,
         transport_type: MCPTransportType = MCPTransportType.HTTP_STREAM,
         client_session: Optional[ClientSession] = None,
         event_loop: Optional[asyncio.AbstractEventLoop] = None,
@@ -289,14 +301,15 @@ class MCPFactory:
         Args:
             mcp_endpoint: MCP server base URL or explicit /mcp or /sse endpoint (for SSE/HTTP stream),
                 or the full command to run the server (for STDIO). Query parameters are preserved.
-            transport_type: Type of transport to use (SSE, HTTP_STREAM, or STDIO)
+                Or an MCPConnection, which also holds headers, environment variables and a time limit.
+            transport_type: Type of transport to use (SSE, HTTP_STREAM, or STDIO). An MCPConnection has its own.
             client_session: Optional pre-initialized ClientSession for reuse
             event_loop: Session's event loop. It may run continuously on another thread;
                 callers on that loop must use the asynchronous APIs.
             working_directory: Optional working directory to use when running STDIO commands
         """
         self.mcp_endpoint = mcp_endpoint
-        self.transport_type = transport_type
+        self.transport_type = mcp_endpoint.transport_type if isinstance(mcp_endpoint, MCPConnection) else transport_type
         self.client_session = client_session
         self.event_loop = event_loop
         self.schema_transformer = SchemaTransformer()
@@ -395,74 +408,18 @@ class MCPFactory:
                 # Async implementation
                 async def run_tool_async(self: _GeneratedMCPTool, params: BaseIOSchema) -> BaseIOSchema:
                     bound_tool_name = self.mcp_tool_name
-                    bound_mcp_endpoint = self.mcp_endpoint  # May be None when using external session
-                    bound_transport_type = self.transport_type
-                    persistent_session: Optional[ClientSession] = getattr(self, "_client_session", None)
-                    bound_working_directory = getattr(self, "working_directory", None)
 
                     # Get arguments, excluding tool_name
                     server_input_schema = getattr(self, "_server_input_schema", {})
                     arguments = without_refused_nulls(_mcp_arguments(params, "tool_name"), server_input_schema)
 
-                    async def _connect_and_call():
-                        stack = AsyncExitStack()
-                        try:
-                            if bound_transport_type == MCPTransportType.STDIO:
-                                # Split the command string into the command and its arguments
-                                command_parts = _split_stdio_command(bound_mcp_endpoint)
-                                if not command_parts:
-                                    raise ValueError("STDIO command string cannot be empty.")
-                                command = command_parts[0]
-                                args = command_parts[1:]
-                                logger.debug(f"Executing tool '{bound_tool_name}' via STDIO: command='{command}', args={args}")
-                                server_params = StdioServerParameters(
-                                    command=command, args=args, env=None, cwd=bound_working_directory
-                                )
-                                stdio_transport = await stack.enter_async_context(stdio_client(server_params))
-                                read_stream, write_stream = stdio_transport
-                            elif bound_transport_type == MCPTransportType.HTTP_STREAM:
-                                # HTTP Stream transport - use trailing slash to avoid redirect
-                                # See: https://github.com/modelcontextprotocol/python-sdk/issues/732
-                                http_endpoint = _transport_endpoint(bound_mcp_endpoint, "/mcp/")
-                                logger.debug(f"Executing tool '{bound_tool_name}' via HTTP Stream: endpoint={http_endpoint}")
-                                http_transport = await stack.enter_async_context(streamablehttp_client(http_endpoint))
-                                read_stream, write_stream, _ = http_transport
-                            elif bound_transport_type == MCPTransportType.SSE:
-                                # SSE transport (deprecated)
-                                sse_endpoint = _transport_endpoint(bound_mcp_endpoint, "/sse")
-                                logger.debug(f"Executing tool '{bound_tool_name}' via SSE: endpoint={sse_endpoint}")
-                                sse_transport = await stack.enter_async_context(sse_client(sse_endpoint))
-                                read_stream, write_stream = sse_transport
-                            else:
-                                available_types = [t.value for t in MCPTransportType]
-                                raise ValueError(
-                                    f"Unknown transport type: {bound_transport_type}. Available transport types: {available_types}"
-                                )
-
-                            session = await stack.enter_async_context(ClientSession(read_stream, write_stream))
-                            await session.initialize()
-
-                            # Ensure arguments is a dict, even if empty
-                            call_args = arguments if isinstance(arguments, dict) else {}
-                            tool_result = await session.call_tool(name=bound_tool_name, arguments=call_args)
-                            return tool_result
-                        finally:
-                            await stack.aclose()
-
-                    async def _call_with_persistent_session():
-                        # Ensure arguments is a dict, even if empty
-                        call_args = arguments if isinstance(arguments, dict) else {}
-                        return await persistent_session.call_tool(name=bound_tool_name, arguments=call_args)
+                    async def call_tool(session: ClientSession) -> _ToolResult:
+                        tool_result = await session.call_tool(name=bound_tool_name, arguments=arguments)
+                        _raise_tool_execution_error(tool_result)
+                        return tool_result
 
                     try:
-                        if persistent_session is not None:
-                            # Use the always‑on session/loop supplied at construction time.
-                            tool_result = await _call_with_persistent_session()
-                        else:
-                            # Legacy behaviour – open a fresh connection per invocation.
-                            tool_result = await _connect_and_call()
-
-                        _raise_tool_execution_error(tool_result)
+                        tool_result = await _run_on_server(self, call_tool)
                         output_schema = self.output_schema
                         if getattr(self, "_has_typed_output_schema", False):
                             return _validate_typed_tool_output(tool_result, output_schema, bound_tool_name)
@@ -674,71 +631,15 @@ class MCPFactory:
                 # Async implementation
                 async def read_resource_async(self, params: InputSchema) -> OutputSchema:  # type: ignore
                     bound_uri = self.uri
-                    bound_mcp_endpoint = self.mcp_endpoint  # May be None when using external session
-                    bound_transport_type = self.transport_type
-                    persistent_session: Optional[ClientSession] = getattr(self, "_client_session", None)
-                    bound_working_directory = getattr(self, "working_directory", None)
 
                     arguments = _mcp_arguments(params, "resource_name")
+                    concrete_uri = _expand_resource_uri(bound_uri, arguments)
 
-                    async def _connect_and_read():
-                        stack = AsyncExitStack()
-                        try:
-                            if bound_transport_type == MCPTransportType.STDIO:
-                                # Split the command string into the command and its arguments
-                                command_parts = _split_stdio_command(bound_mcp_endpoint)
-                                if not command_parts:
-                                    raise ValueError("STDIO command string cannot be empty.")
-                                command = command_parts[0]
-                                args = command_parts[1:]
-                                logger.debug(
-                                    f"Reading resource '{self.mcp_resource_name}' via STDIO: command='{command}', args={args}"
-                                )
-                                server_params = StdioServerParameters(
-                                    command=command, args=args, env=None, cwd=bound_working_directory
-                                )
-                                stdio_transport = await stack.enter_async_context(stdio_client(server_params))
-                                read_stream, write_stream = stdio_transport
-                            elif bound_transport_type == MCPTransportType.HTTP_STREAM:
-                                # HTTP Stream transport - use trailing slash to avoid redirect
-                                # See: https://github.com/modelcontextprotocol/python-sdk/issues/732
-                                http_endpoint = _transport_endpoint(bound_mcp_endpoint, "/mcp/")
-                                logger.debug(
-                                    f"Reading resource '{self.mcp_resource_name}' via HTTP Stream: endpoint={http_endpoint}"
-                                )
-                                http_transport = await stack.enter_async_context(streamablehttp_client(http_endpoint))
-                                read_stream, write_stream, _ = http_transport
-                            elif bound_transport_type == MCPTransportType.SSE:
-                                # SSE transport (deprecated)
-                                sse_endpoint = _transport_endpoint(bound_mcp_endpoint, "/sse")
-                                logger.debug(f"Reading resource '{self.mcp_resource_name}' via SSE: endpoint={sse_endpoint}")
-                                sse_transport = await stack.enter_async_context(sse_client(sse_endpoint))
-                                read_stream, write_stream = sse_transport
-                            else:
-                                available_types = [t.value for t in MCPTransportType]
-                                raise ValueError(
-                                    f"Unknown transport type: {bound_transport_type}. Available transport types: {available_types}"
-                                )
-
-                            session = await stack.enter_async_context(ClientSession(read_stream, write_stream))
-                            await session.initialize()
-
-                            concrete_uri = _expand_resource_uri(bound_uri, arguments)
-                            resource_result: mcp.types.ReadResourceResult = await session.read_resource(uri=concrete_uri)
-                            return resource_result
-                        finally:
-                            await stack.aclose()
-
-                    async def _read_with_persistent_session():
-                        return await persistent_session.read_resource(uri=_expand_resource_uri(bound_uri, arguments))
+                    async def read_resource(session: ClientSession) -> mcp.types.ReadResourceResult:
+                        return await session.read_resource(uri=concrete_uri)
 
                     try:
-                        if persistent_session is not None:
-                            # Use the always‑on session/loop supplied at construction time.
-                            resource_result = await _read_with_persistent_session()
-                        else:
-                            # Legacy behaviour – open a fresh connection per invocation.
-                            resource_result = await _connect_and_read()
+                        resource_result = await _run_on_server(self, read_resource)
 
                         # Process the result
                         if isinstance(resource_result, BaseModel) and hasattr(resource_result, "contents"):
@@ -880,73 +781,15 @@ class MCPFactory:
                 # Async implementation
                 async def generate_prompt_async(self, params: InputSchema) -> OutputSchema:  # type: ignore
                     bound_prompt_name = self.mcp_prompt_name
-                    bound_mcp_endpoint = self.mcp_endpoint  # May be None when using external session
-                    bound_transport_type = self.transport_type
-                    persistent_session: Optional[ClientSession] = getattr(self, "_client_session", None)
-                    bound_working_directory = getattr(self, "working_directory", None)
 
                     # Get arguments
                     arguments = _mcp_arguments(params, "prompt_name")
 
-                    async def _connect_and_generate():
-                        stack = AsyncExitStack()
-                        try:
-                            if bound_transport_type == MCPTransportType.STDIO:
-                                # Split the command string into the command and its arguments
-                                command_parts = _split_stdio_command(bound_mcp_endpoint)
-                                if not command_parts:
-                                    raise ValueError("STDIO command string cannot be empty.")
-                                command = command_parts[0]
-                                args = command_parts[1:]
-                                logger.debug(
-                                    f"Getting prompt '{bound_prompt_name}' via STDIO: command='{command}', args={args}"
-                                )
-                                server_params = StdioServerParameters(
-                                    command=command, args=args, env=None, cwd=bound_working_directory
-                                )
-                                stdio_transport = await stack.enter_async_context(stdio_client(server_params))
-                                read_stream, write_stream = stdio_transport
-                            elif bound_transport_type == MCPTransportType.HTTP_STREAM:
-                                # HTTP Stream transport - use trailing slash to avoid redirect
-                                # See: https://github.com/modelcontextprotocol/python-sdk/issues/732
-                                http_endpoint = _transport_endpoint(bound_mcp_endpoint, "/mcp/")
-                                logger.debug(f"Getting prompt '{bound_prompt_name}' via HTTP Stream: endpoint={http_endpoint}")
-                                http_transport = await stack.enter_async_context(streamablehttp_client(http_endpoint))
-                                read_stream, write_stream, _ = http_transport
-                            elif bound_transport_type == MCPTransportType.SSE:
-                                # SSE transport (deprecated)
-                                sse_endpoint = _transport_endpoint(bound_mcp_endpoint, "/sse")
-                                logger.debug(f"Getting prompt '{bound_prompt_name}' via SSE: endpoint={sse_endpoint}")
-                                sse_transport = await stack.enter_async_context(sse_client(sse_endpoint))
-                                read_stream, write_stream = sse_transport
-                            else:
-                                available_types = [t.value for t in MCPTransportType]
-                                raise ValueError(
-                                    f"Unknown transport type: {bound_transport_type}. Available transport types: {available_types}"
-                                )
-
-                            session = await stack.enter_async_context(ClientSession(read_stream, write_stream))
-                            await session.initialize()
-
-                            # Ensure arguments is a dict, even if empty
-                            call_args = arguments if isinstance(arguments, dict) else {}
-                            prompt_result = await session.get_prompt(name=bound_prompt_name, arguments=call_args)
-                            return prompt_result
-                        finally:
-                            await stack.aclose()
-
-                    async def _get_with_persistent_session():
-                        # Ensure arguments is a dict, even if empty
-                        call_args = arguments if isinstance(arguments, dict) else {}
-                        return await persistent_session.get_prompt(name=bound_prompt_name, arguments=call_args)
+                    async def get_prompt(session: ClientSession) -> mcp.types.GetPromptResult:
+                        return await session.get_prompt(name=bound_prompt_name, arguments=arguments)
 
                     try:
-                        if persistent_session is not None:
-                            # Use the always‑on session/loop supplied at construction time.
-                            prompt_result = await _get_with_persistent_session()
-                        else:
-                            # Legacy behaviour – open a fresh connection per invocation.
-                            prompt_result = await _connect_and_generate()
+                        prompt_result = await _run_on_server(self, get_prompt)
 
                         # Process the result
                         messages = None
@@ -1030,7 +873,7 @@ class MCPFactory:
 
 # Public API functions
 def fetch_mcp_tools(
-    mcp_endpoint: Optional[str] = None,
+    mcp_endpoint: Union[str, MCPConnection, None] = None,
     transport_type: MCPTransportType = MCPTransportType.HTTP_STREAM,
     *,
     client_session: Optional[ClientSession] = None,
@@ -1043,8 +886,8 @@ def fetch_mcp_tools(
     Each generated tool will establish its own connection when its `run` method is called.
 
     Args:
-        mcp_endpoint: URL of the MCP server or command for STDIO.
-        transport_type: Type of transport to use (SSE, HTTP_STREAM, or STDIO).
+        mcp_endpoint: URL of the MCP server, command for STDIO, or an MCPConnection.
+        transport_type: Type of transport to use (SSE, HTTP_STREAM, or STDIO). An MCPConnection has its own.
         client_session: Optional pre-initialized ClientSession for reuse.
         event_loop: Optional event loop for running asynchronous operations.
         working_directory: Optional working directory for STDIO.
@@ -1054,7 +897,7 @@ def fetch_mcp_tools(
 
 
 async def fetch_mcp_tools_async(
-    mcp_endpoint: Optional[str] = None,
+    mcp_endpoint: Union[str, MCPConnection, None] = None,
     transport_type: MCPTransportType = MCPTransportType.STDIO,
     *,
     client_session: Optional[ClientSession] = None,
@@ -1065,8 +908,8 @@ async def fetch_mcp_tools_async(
     Must be called within an existing asyncio event loop context.
 
     Args:
-        mcp_endpoint: URL of the MCP server (for HTTP/SSE) or command for STDIO.
-        transport_type: Type of transport to use (SSE, HTTP_STREAM, or STDIO).
+        mcp_endpoint: URL of the MCP server (for HTTP/SSE), command for STDIO, or an MCPConnection.
+        transport_type: Type of transport to use (SSE, HTTP_STREAM, or STDIO). An MCPConnection has its own.
         client_session: Optional pre-initialized ClientSession for reuse.
         working_directory: Optional working directory for STDIO transport.
     """
@@ -1101,7 +944,7 @@ def create_mcp_orchestrator_schema(
 
 
 def fetch_mcp_attributes_with_schema(
-    mcp_endpoint: Optional[str] = None,
+    mcp_endpoint: Union[str, MCPConnection, None] = None,
     transport_type: MCPTransportType = MCPTransportType.HTTP_STREAM,
     *,
     client_session: Optional[ClientSession] = None,
@@ -1112,8 +955,8 @@ def fetch_mcp_attributes_with_schema(
     Fetches MCP tools and creates an orchestrator schema for them. Returns both as a tuple.
 
     Args:
-        mcp_endpoint: URL of the MCP server or command for STDIO.
-        transport_type: Type of transport to use (SSE, HTTP_STREAM, or STDIO).
+        mcp_endpoint: URL of the MCP server, command for STDIO, or an MCPConnection.
+        transport_type: Type of transport to use (SSE, HTTP_STREAM, or STDIO). An MCPConnection has its own.
         client_session: Optional pre-initialized ClientSession for reuse.
         event_loop: Optional event loop for running asynchronous operations.
         working_directory: Optional working directory for STDIO.
@@ -1138,7 +981,7 @@ def fetch_mcp_attributes_with_schema(
 
 # Resource / Prompt convenience API
 def fetch_mcp_resources(
-    mcp_endpoint: Optional[str] = None,
+    mcp_endpoint: Union[str, MCPConnection, None] = None,
     transport_type: MCPTransportType = MCPTransportType.HTTP_STREAM,
     *,
     client_session: Optional[ClientSession] = None,
@@ -1153,7 +996,7 @@ def fetch_mcp_resources(
 
 
 async def fetch_mcp_resources_async(
-    mcp_endpoint: Optional[str] = None,
+    mcp_endpoint: Union[str, MCPConnection, None] = None,
     transport_type: MCPTransportType = MCPTransportType.HTTP_STREAM,
     *,
     client_session: Optional[ClientSession] = None,
@@ -1174,7 +1017,7 @@ async def fetch_mcp_resources_async(
 
 
 def fetch_mcp_prompts(
-    mcp_endpoint: Optional[str] = None,
+    mcp_endpoint: Union[str, MCPConnection, None] = None,
     transport_type: MCPTransportType = MCPTransportType.HTTP_STREAM,
     *,
     client_session: Optional[ClientSession] = None,
@@ -1189,7 +1032,7 @@ def fetch_mcp_prompts(
 
 
 async def fetch_mcp_prompts_async(
-    mcp_endpoint: Optional[str] = None,
+    mcp_endpoint: Union[str, MCPConnection, None] = None,
     transport_type: MCPTransportType = MCPTransportType.HTTP_STREAM,
     *,
     client_session: Optional[ClientSession] = None,
