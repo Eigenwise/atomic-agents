@@ -86,19 +86,18 @@ def test_an_awaited_run_warns_on_the_line_that_awaits_it():
     assert (file, line) == ("test_unnamed_schemas.py", program.__code__.co_firstlineno + 1)
 
 
-def test_a_class_that_cant_be_given_schemas_warns_where_it_is_built():
+def test_a_class_without_schemas_reads_which_line_of_its_own_to_change():
     class Mine(AtomicAgent):
         pass
 
-    built = []
-    ((message, file, _),) = future_warnings_of(lambda: built.append(Mine(config())))
+    agent = Mine(config())
+    ((message, file, _),) = future_warnings_of(lambda: run(agent))
 
     assert message == (
         "Mine doesn't name its schemas, so it takes BasicChatInputSchema and answers in BasicChatOutputSchema. "
         f"For that write class Mine({NAMED}), or put your own schemas in the square brackets. This becomes an error in 3.0."
     )
     assert file == "test_unnamed_schemas.py"
-    assert messages_of(lambda: built[0].run(QUESTION)) == []
 
 
 def test_the_class_to_change_is_the_one_that_left_the_schemas_out():
@@ -108,7 +107,7 @@ def test_the_class_to_change_is_the_one_that_left_the_schemas_out():
     class Child(Base):
         pass
 
-    (message,) = messages_of(lambda: Child(config()))
+    (message,) = messages_of(lambda: run(Child(config())))
 
     assert message.startswith("Child doesn't name its schemas")
     assert f"write class Base({NAMED})," in message
@@ -124,10 +123,25 @@ def test_a_class_that_sets_one_schema_is_told_that_one():
     class AsksQuestions(AtomicAgent):
         output_schema = Question
 
-    (message,) = messages_of(lambda: AsksQuestions(config()))
+    (message,) = messages_of(lambda: run(AsksQuestions(config())))
 
     assert "so it takes BasicChatInputSchema and answers in Question. " in message
     assert "write class AsksQuestions(AtomicAgent[BasicChatInputSchema, Question])," in message
+
+
+def test_a_class_can_still_choose_its_schema_after_the_agent_is_built():
+    class PicksLater(AtomicAgent):
+        def __init__(self, agent_config):
+            super().__init__(agent_config)
+            self.picked = Question
+
+        @property
+        def output_schema(self):
+            return self.picked
+
+    (message,) = messages_of(lambda: run(PicksLater(config())))
+
+    assert "answers in Question. " in message
 
 
 class Named(AtomicAgent[Question, BasicChatOutputSchema]):

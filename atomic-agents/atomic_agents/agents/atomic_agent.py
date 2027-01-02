@@ -316,10 +316,6 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         self._hook_handlers: Dict[str, List[Callable]] = {}
         self._hooks_enabled: bool = True
 
-        # A class without type parameters can't be given schemas after this, so it's the moment to say so.
-        if not type(self).__parameters__:
-            _warn_about_unnamed_schemas(self)
-
     @staticmethod
     def _default_tool_result_role(assistant_role: str) -> str:
         """
@@ -810,9 +806,8 @@ class AtomicAgent[InputSchema: BaseIOSchema, OutputSchema: BaseIOSchema]:
         A run keeps its history, messages and current_user_input on the agent it works on. The copy keeps those of
         runs at the same time apart, also for a subclass that overrides one of the steps.
         """
-        # Python names the schemas of AtomicAgent[In, Out](config) only after __init__, so this waits for a run.
-        if type(self).__parameters__:
-            _warn_about_unnamed_schemas(self)
+        # Not in __init__: Python names the schemas of AtomicAgent[In, Out](config) after it, and a subclass can pick its own.
+        _warn_about_unnamed_schemas(self)
         if history is None:
             return self
         if not isinstance(history, BaseChatHistory):
