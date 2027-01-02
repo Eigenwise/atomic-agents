@@ -44,6 +44,7 @@ Every agent has a single responsibility and reads / contributes to a shared `Res
    - Install from the [official repository](https://github.com/searxng/searxng).
    - Default configuration expects SearXNG at `http://localhost:8080`.
    - JSON output must be enabled in `settings.yml` (look for the `formats:` key).
+   - The [Atomic Forge](../../atomic-forge/README.md) has search tools for other providers.
 
 6. **Run a research query:**
    ```bash

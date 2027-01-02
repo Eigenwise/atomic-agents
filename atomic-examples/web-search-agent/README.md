@@ -14,7 +14,7 @@ This project demonstrates an intelligent web search agent built using the Atomic
 The Web Search Agent consists of several key components:
 
 1. Query Agent (`query_agent.py`): Generates diverse and relevant search queries based on user input.
-2. SearXNG Search Tool (`searxng_search.py`): Performs web searches using the SearXNG meta-search engine.
+2. SearXNG Search Tool (`searxng_search.py`): Performs web searches using the SearXNG meta-search engine. The [Atomic Forge](../../atomic-forge/README.md) has search tools for other providers.
 3. Question Answering Agent (`question_answering_agent.py`): Analyzes search results and provides detailed answers to user questions.
 4. Main Script (`main.py`): Orchestrates the entire process, from query generation to final answer presentation.
 
