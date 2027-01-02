@@ -171,7 +171,7 @@ An agent holds one conversation: on the next run, it sends this message and its 
 
 ## Ready-made tools
 
-The [Atomic Forge](https://github.com/eigenwise/atomic-agents/tree/main/atomic-forge) has tools for web search, PDFs, the weather, YouTube and more. You pick one, its code is copied into your project, and from then on it's yours to change. Run `atomic` for a menu, or copy a folder from [atomic-forge/tools](https://github.com/eigenwise/atomic-agents/tree/main/atomic-forge/tools).
+The [Atomic Forge](https://github.com/eigenwise/atomic-agents/tree/main/atomic-forge) has tools for web search, PDFs, the weather, YouTube, image and video generation and more. You pick one, its code is copied into your project, and from then on it's yours to change. Run `atomic` for a menu, or copy a folder from [atomic-forge/tools](https://github.com/eigenwise/atomic-agents/tree/main/atomic-forge/tools).
 
 ## Another model provider
 
