@@ -183,7 +183,7 @@ client = instructor.from_openai(OpenAI())
 agent = BaseAgent(
     BaseAgentConfig(
         client=client,
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         memory=AgentMemory()
         # No schema parameters = uses BaseAgentInputSchema and BaseAgentOutputSchema
     )
@@ -193,7 +193,7 @@ agent = BaseAgent(
 agent = BaseAgent(
     BaseAgentConfig(
         client=client,
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         memory=AgentMemory(),
         input_schema=CustomInputSchema,   # Passed in config
         output_schema=CustomOutputSchema   # Passed in config
@@ -227,8 +227,7 @@ client = instructor.from_openai(OpenAI())
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
     AgentConfig(
         client=client,
-        model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
+        model="gpt-6-luna",
         history=ChatHistory()
     )
 )
@@ -237,8 +236,7 @@ agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
 agent = AtomicAgent[CustomInputSchema, CustomOutputSchema](
     AgentConfig(
         client=client,
-        model="gpt-5.6-terra",
-        model_api_parameters={"reasoning_effort": "none"},
+        model="gpt-6-luna",
         history=ChatHistory()
         # No schema parameters in config!
     )
@@ -265,7 +263,7 @@ agent = AtomicAgent[CustomInputSchema, CustomOutputSchema](
    agent = BaseAgent(
        BaseAgentConfig(
            client=client,
-           model="gpt-5.6-terra",
+           model="gpt-6-luna",
            memory=AgentMemory(),
            input_schema=TranslationInput,  # Was here
            output_schema=TranslationOutput  # Was here
@@ -276,8 +274,7 @@ agent = AtomicAgent[CustomInputSchema, CustomOutputSchema](
    agent = AtomicAgent[TranslationInput, TranslationOutput](
        AgentConfig(
            client=client,
-           model="gpt-5.6-terra",
-           model_api_parameters={"reasoning_effort": "none"},
+           model="gpt-6-luna",
            history=ChatHistory()  # Note: memory → history
            # Schemas no longer in config!
        )
@@ -289,7 +286,7 @@ agent = AtomicAgent[CustomInputSchema, CustomOutputSchema](
    # OLD - Direct parameters
    config = BaseAgentConfig(
        client=client,
-       model="gpt-5.6-terra",
+       model="gpt-6-luna",
        memory=AgentMemory(),  # Old field name
        temperature=0.7,       # Direct parameter
        max_tokens=1000        # Direct parameter
@@ -298,12 +295,11 @@ agent = AtomicAgent[CustomInputSchema, CustomOutputSchema](
    # NEW - Grouped parameters
    config = AgentConfig(
        client=client,
-       model="gpt-5.6-terra",
+       model="gpt-6-luna",
        history=ChatHistory(),  # New field name
        model_api_parameters={  # Temperature and max_tokens moved here
            "temperature": 0.7,
            "max_completion_tokens": 1000,  # What OpenAI calls max_tokens on this model
-           "reasoning_effort": "none",  # OpenAI refuses this model's tool calls without it
            "top_p": 0.9  # Can add any API parameters here
        }
    )
@@ -352,7 +348,7 @@ from atomic_agents.context import ChatHistory
 
 client = instructor.from_openai(OpenAI())
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
-    AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"}, history=ChatHistory())
+    AgentConfig(client=client, model="gpt-6-luna", history=ChatHistory())
 )
 
 # Non-streaming (same as v1.x) - Wait for complete response
@@ -380,7 +376,7 @@ import asyncio
 
 client = instructor.from_openai(AsyncOpenAI())
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
-    AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"reasoning_effort": "none"}, history=ChatHistory())
+    AgentConfig(client=client, model="gpt-6-luna", history=ChatHistory())
 )
 
 # OLD (v1.x) - run_async was a streaming generator
@@ -616,7 +612,7 @@ system_prompt = SystemPromptGenerator(
 agent = BaseAgent(
     BaseAgentConfig(
         client=client,
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         memory=memory,
         system_prompt_generator=system_prompt,
         input_schema=SupportTicketInput,
@@ -674,14 +670,13 @@ system_prompt = SystemPromptGenerator(
 agent = AtomicAgent[SupportTicketInput, SupportTicketOutput](  # Schemas as type parameters
     AgentConfig(
         client=client,
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         history=history,  # Changed from memory
         system_prompt_generator=system_prompt,
         # No input_schema or output_schema in config
         model_api_parameters={  # Temperature and max_tokens moved here
             "temperature": 0.7,
-            "max_completion_tokens": 500,
-            "reasoning_effort": "none"
+            "max_completion_tokens": 500
         }
     )
 )

@@ -24,14 +24,15 @@ Model IDs in this file are illustrative. Provider model names change often — c
 | Provider and model | Mode | How the client is made | What else it needs | Checked |
 |---|---|---|---|---|
 | OpenAI `gpt-6-luna` | the default, or `JSON_SCHEMA` | `from_openai(OpenAI())` | nothing | live, December 2026 |
-| OpenAI `gpt-5.6-terra`, `gpt-6.1-terra`, `gpt-6.2-sol` | `JSON_SCHEMA` | `from_openai(OpenAI(), mode=Mode.JSON_SCHEMA)` | nothing | live, December 2026 |
-| Claude `claude-opus-5-6`, `claude-sonnet-5-6` | `JSON_SCHEMA` | `from_anthropic(Anthropic(), mode=Mode.JSON_SCHEMA)` | `max_tokens`. No `temperature`, no thinking budget | docs, December 2026 |
-| Claude `claude-haiku-5-5` | `JSON_SCHEMA` or the default | `from_anthropic(Anthropic(), mode=Mode.JSON_SCHEMA)` | `max_tokens` | docs, December 2026 |
-| Gemini, Google's SDK | `JSON` or `TOOLS` | `from_genai(genai.Client(), mode=Mode.JSON)` | `AgentConfig(assistant_role="model")` | docs, December 2026 |
+| OpenAI `gpt-6.2-sol`, `gpt-6.1-terra` | `JSON_SCHEMA` | `from_openai(OpenAI(), mode=Mode.JSON_SCHEMA)` | nothing | live, December 2026 |
+| Claude `claude-opus-5-6`, `claude-sonnet-5-6` | `JSON_SCHEMA` | `from_anthropic(Anthropic(), mode=Mode.JSON_SCHEMA)` | `max_tokens`. No `temperature`, no thinking budget | live, January 2027 |
+| Claude `claude-haiku-5-5` | `JSON_SCHEMA` or the default | `from_anthropic(Anthropic(), mode=Mode.JSON_SCHEMA)` | `max_tokens` | live, January 2027 |
+| Gemini, Google's SDK | `JSON` or `TOOLS` | `from_genai(genai.Client(), mode=Mode.JSON)` | `AgentConfig(assistant_role="model")` | live, January 2027 |
 | Gemini, OpenAI-compatible address | `JSON` or `JSON_SCHEMA` | `from_openai(OpenAI(base_url=..., api_key=...), mode=Mode.JSON)` | nothing | docs, December 2026 |
 | Groq `openai/gpt-oss-120b` | `JSON` | `from_groq(Groq(), mode=Mode.JSON)` | nothing | docs, December 2026 |
 | Ollama, on your computer | `JSON_SCHEMA` or `JSON` | `from_openai(OpenAI(base_url=..., api_key="ollama"), mode=Mode.JSON_SCHEMA)` | nothing | docs, December 2026 |
 | OpenRouter | `JSON_SCHEMA` | `from_openai(OpenAI(base_url=..., api_key=...), mode=Mode.JSON_SCHEMA)` | support differs per host behind a model | docs, December 2026 |
+| OpenAI `gpt-5.6-terra`, an older model | `JSON_SCHEMA` | `from_openai(OpenAI(), mode=Mode.JSON_SCHEMA)` | nothing | live, December 2026 |
 <!-- /shared -->
 
 MiniMax isn't in the table: `mode=Mode.JSON` through its OpenAI-compatible address, see [MiniMax](#minimax).
@@ -48,11 +49,11 @@ from openai import OpenAI
 from instructor import Mode
 
 client = instructor.from_openai(OpenAI(api_key=os.environ["OPENAI_API_KEY"]), mode=Mode.JSON_SCHEMA)
-model = "gpt-5.6-terra"
+model = "gpt-6-luna"
 api_params = {"max_completion_tokens": 2048}
 ```
 
-Without `mode=` the factory asks with a tool call (`Mode.TOOLS`). `gpt-6.2-sol` refuses that, and `gpt-5.6-terra` takes it only with `"reasoning_effort": "none"`. An agent that leaves `model` out gets that setting along with the default model.
+Without `mode=` the factory asks with a tool call (`Mode.TOOLS`). `gpt-6-luna` takes that, and `gpt-6.2-sol` refuses it. An agent that leaves `model` out runs on `gpt-5.6-terra`, and gets the `"reasoning_effort": "none"` that model needs for a tool call.
 
 To set how much the model reasons, or to use OpenAI's Responses API, see [Reasoning](#reasoning).
 
@@ -95,7 +96,7 @@ client = instructor.from_openai(
     OpenAI(base_url="http://localhost:11434/v1", api_key="ollama"),
     mode=Mode.JSON_SCHEMA,
 )
-model = "llama3.1"      # any model pulled with `ollama pull`
+model = "gemma4"        # any model pulled with `ollama pull`
 api_params = {"max_tokens": 2048}
 ```
 
@@ -147,16 +148,16 @@ client = instructor.from_openai(
     OpenAI(base_url="https://api.minimax.io/v1", api_key=os.environ["MINIMAX_API_KEY"]),
     mode=Mode.JSON,
 )
-model = "MiniMax-M3.1-Flash"   # default; "MiniMax-M3" is the alternative text model
+model = "MiniMax-M3.1-Flash"   # default; "MiniMax-M4" is the stronger model
 api_params = {"max_tokens": 2048}
 ```
 
 ## Picking a model
 
-- **Drafting / simple chat**: `gpt-5.6-terra`, `claude-haiku-5-5`, or `openai/gpt-oss-120b` on Groq for cost.
+- **Drafting / simple chat**: `gpt-6-luna`, `claude-haiku-5-5`, or `openai/gpt-oss-120b` on Groq for cost.
 - **Tool use, multi-agent routing**: `gpt-6.2-sol` or `claude-sonnet-5-6`.
 - **Hardest reasoning**: `claude-opus-5-6` or `gpt-6.2-sol`.
-- **Local / offline**: Ollama with `llama3.1` or a code-specialized variant.
+- **Local / offline**: Ollama with `gemma4` or a code-specialized variant.
 
 The framework is indifferent to provider choice: schemas and hooks behave the same. Swap `model` and the provider wiring, leave the rest alone.
 
@@ -202,18 +203,21 @@ works in `Mode.JSON`.
 ### URL fields
 
 OpenAI's strict mode refuses a `HttpUrl` field, because it doesn't take the `uri` format. Set
-`model_api_parameters={"strict": False}` (tried on `gpt-5.6-terra` and `gpt-6.2-sol`, December 2026), or type the field as
+`model_api_parameters={"strict": False}` (tried on `gpt-6.2-sol` and `gpt-5.6-terra`, December 2026), or type the field as
 `str`.
 
 ### `max_tokens` and `max_completion_tokens`
 
-Claude requires `max_tokens`. `gpt-5.6-terra` and `gpt-6.2-sol` refuse it on Chat Completions and want
+Claude requires `max_tokens`. `gpt-6-luna` and `gpt-6.2-sol` refuse it on Chat Completions and want
 `max_completion_tokens`. Both go in `AgentConfig(model_api_parameters=...)`.
 
 ### `temperature`
 
-`gpt-5.6-terra` only takes a `temperature` together with `"reasoning_effort": "none"`, in `JSON_SCHEMA` too (tried December
-2026).
+`gpt-6-luna` takes a `temperature`, in the default mode and in `JSON_SCHEMA` (tried January 2027). `gpt-6.2-sol` only takes
+1, so leave it out there.
+
+On the older `gpt-5.6-terra`, a `temperature` only goes together with `"reasoning_effort": "none"`, in `JSON_SCHEMA` too,
+and `max_tokens` is refused as well (tried December 2026).
 
 ### Streaming at Groq
 
@@ -235,6 +239,13 @@ from atomic_agents import AgentConfig
 client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.RESPONSES_TOOLS)
 config = AgentConfig(client=client, model="gpt-6.2-sol", model_api_parameters={"reasoning": {"effort": "low"}})
 ```
+
+### A field for the model's reasoning
+
+`gpt-6.2-sol` doesn't show how it thinks. Told to explain its decision-making process in a `reasoning` field, it often fills
+in `[Private reasoning omitted]` (tried January 2027). Ask for what the user should read, and you get a normal sentence: "In
+the 'reasoning' field, tell the user in one or two sentences why you chose this action." `gpt-6-luna` fills the field
+either way.
 
 ### Token counts
 

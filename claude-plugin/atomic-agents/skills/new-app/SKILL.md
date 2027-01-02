@@ -167,5 +167,5 @@ After scaffolding, tell the user:
 
 - Never commit `.env`. Only `.env.example`.
 - Never install anything globally. Use the project venv.
-- Never pick an old model. Default to current generation: OpenAI `gpt-5.6-terra`, Anthropic `claude-haiku-5-5`, Groq `openai/gpt-oss-120b`, Ollama `llama3.1`, Gemini `gemini-3.5-flash-lite`.
+- Never pick an old model. Default to current generation: OpenAI `gpt-6-luna`, Anthropic `claude-haiku-5-5`, Groq `openai/gpt-oss-120b`, Ollama `gemma4`, Gemini `gemini-3.5-flash-lite`.
 - Never hand-roll what `framework/references/project-structure.md` already templates.

@@ -60,7 +60,7 @@ def create_agent() -> AtomicAgent[BasicChatInputSchema, PersonSchema]:
     return AtomicAgent[BasicChatInputSchema, PersonSchema](
         config=AgentConfig(
             client=client,
-            model="gpt-5.6-terra",
+            model="gpt-6-luna",
             system_prompt_generator=system_prompt_generator,
         )
     )

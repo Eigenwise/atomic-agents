@@ -24,7 +24,7 @@ def setup_client(provider):
 
         api_key = os.getenv("OPENAI_API_KEY")
         client = instructor.from_openai(OpenAI(api_key=api_key), mode=instructor.Mode.JSON_SCHEMA)
-        model = "gpt-5.6-terra"
+        model = "gpt-6-luna"
         model_api_parameters = {"max_completion_tokens": 2048}
         assistant_role = "assistant"
     elif provider == "2" or provider == "anthropic":
@@ -49,7 +49,7 @@ def setup_client(provider):
         client = instructor.from_openai(
             OllamaClient(base_url="http://localhost:11434/v1", api_key="ollama"), mode=instructor.Mode.JSON
         )
-        model = "llama3"
+        model = "gemma4"
         model_api_parameters = {"max_tokens": 2048}
         assistant_role = "assistant"
     elif provider == "5" or provider == "gemini":
@@ -79,7 +79,7 @@ def setup_client(provider):
             MiniMaxClient(base_url="https://api.minimax.io/v1", api_key=api_key),
             mode=instructor.Mode.JSON,
         )
-        model = "MiniMax-M3.1-Flash"  # Use "MiniMax-M3" for the alternative text model.
+        model = "MiniMax-M3.1-Flash"  # Use "MiniMax-M4" for the stronger model.
         model_api_parameters = {"max_tokens": 2048}
         assistant_role = "assistant"
     elif provider == "8" or provider == "edenai":

@@ -192,7 +192,7 @@ Model providers charge a lot less for the part of a request they've seen before,
 ```python
 agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
-    model="gpt-5.6-terra",
+    model="gpt-6-luna",
     system_prompt_generator=system_prompt,
     context_placement="newest_message",
 ))

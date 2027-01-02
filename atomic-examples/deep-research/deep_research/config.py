@@ -28,7 +28,7 @@ class ChatConfig:
     """Model and connectivity settings. Not meant to be instantiated."""
 
     api_key: str = get_api_key()
-    model: str = "gpt-5.6-terra"
+    model: str = "gpt-6.2-sol"
     searxng_base_url: str = get_searxng_base_url()
     searxng_api_key: Optional[str] = get_searxng_api_key()
 

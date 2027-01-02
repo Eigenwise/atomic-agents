@@ -78,7 +78,7 @@ console.print(Panel(system_prompt_generator.generate_prompt(), width=console.wid
 agent = AtomicAgent[BasicChatInputSchema, CustomOutputSchema](
     config=AgentConfig(
         client=client,
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         system_prompt_generator=system_prompt_generator,
         history=history,
     )

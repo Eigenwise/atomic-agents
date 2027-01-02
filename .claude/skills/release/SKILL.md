@@ -24,7 +24,7 @@ The maintainer's `build_and_deploy.ps1` command combines a bump, build and PyPI 
 1. From the repository root inspect the branch, `git status --short`, the version diff (including staged changes), and `uv version --short`. Start a new full release from clean, up-to-date `main`. Preserve unrelated work. For a continuation, use the existing prepared version even if the version files are already committed.
 2. For a new bump, record the absolute target once. Increment the requested major, minor or patch component, zeroing the components to its right. If the request could refer to a previously prepared version and the target is unclear, resolve that before editing.
 3. Set just two values to that target: `[project].version` in the root `pyproject.toml` and the version of the `atomic-agents` package with `source = { editable = "." }` in `uv.lock`. This preserves the other workspace packages and the existing lockfile format. If either value is already correct, leave it in place.
-4. With a version bump, `CHANGELOG.md` gets its lines: what stands under "Unreleased" moves under the new version and date.
+4. With a version bump, `CHANGELOG.md` gets its lines: what stands under "Unreleased" moves under the new version and date. Open each `page` in `atomic-agents/tests/current_models.toml`, check that its names are still what the provider puts forward, and change `read_on`.
 5. A new minor or major also moves the version floor the plugin skills state: run `uv run python scripts/sync_shared_facts.py` and show the files it rewrote.
 6. Run `uv lock --check`, inspect `git diff HEAD -- pyproject.toml uv.lock CHANGELOG.md`, and verify both values and the new heading. **End a version-only request here.** Leave credentials, builds, pushes, tags and releases alone.
 

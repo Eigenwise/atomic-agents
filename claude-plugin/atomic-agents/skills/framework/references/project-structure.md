@@ -127,7 +127,7 @@ load_dotenv()
 @dataclass(frozen=True)
 class Config:
     openai_api_key: str
-    model: str = "gpt-5.6-terra"
+    model: str = "gpt-6-luna"
     max_completion_tokens: int = 2048
 
     @classmethod
@@ -154,7 +154,7 @@ OPENAI_API_KEY=sk-...
 # ANTHROPIC_API_KEY=...
 # GEMINI_API_KEY=...
 # GROQ_API_KEY=...
-MY_APP_MODEL=gpt-5.6-terra
+MY_APP_MODEL=gpt-6-luna
 ```
 
 `.gitignore` (add these):

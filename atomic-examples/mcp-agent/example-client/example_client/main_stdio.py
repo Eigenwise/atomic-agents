@@ -27,7 +27,7 @@ from mcp.client.stdio import stdio_client
 class MCPConfig:
     """Configuration for the MCP Agent system using STDIO transport."""
 
-    openai_model: str = "gpt-5.6-terra"
+    openai_model: str = "gpt-6.2-sol"
     openai_api_key: str = os.getenv("OPENAI_API_KEY")
 
     # Command to run the STDIO server.
@@ -184,7 +184,7 @@ def main():
                         "determine the best way to handle their queries using the available tools, resources, and prompts.",
                     ],
                     steps=[
-                        "1. Use the reasoning field to determine if one or more successive "
+                        "1. Determine if one or more successive "
                         "tool/resource/prompt calls could be used to handle the user's query.",
                         "2. If so, choose the appropriate tool(s), resource(s), or prompt(s) one "
                         "at a time and extract all necessary parameters from the query.",
@@ -196,7 +196,7 @@ def main():
                         "5. If the context is sufficient and no more tools/resources/prompts are needed, provide a final response to the user.",
                     ],
                     output_instructions=[
-                        "1. Always provide a detailed explanation of your decision-making process in the 'reasoning' field.",
+                        "1. In the 'reasoning' field, tell the user in one or two sentences why you chose this action.",
                         "2. Choose exactly one action schema (either a tool/resource/prompt input or FinalResponseSchema).",
                         "3. Ensure all required parameters for the chosen tool/resource/prompt are properly extracted and validated.",
                         "4. Maintain a professional and helpful tone in all responses.",

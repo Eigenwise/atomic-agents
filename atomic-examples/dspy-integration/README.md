@@ -239,7 +239,7 @@ system_prompt = SystemPromptGenerator(
 agent = AtomicAgent[MovieReviewInput, MovieGenreOutput](
     config=AgentConfig(
         client=instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA),
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         system_prompt_generator=system_prompt,
     )
 )
