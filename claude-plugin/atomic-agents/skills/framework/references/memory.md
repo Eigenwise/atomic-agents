@@ -34,7 +34,7 @@ history = ChatHistory(max_messages=40)            # FIFO overflow
 # Optional: seed with an assistant intro so the first user turn has something to reply to
 history.add_message("assistant", BasicChatOutputSchema(chat_message="Hi!"))
 
-agent = AtomicAgent[In, Out](config=AgentConfig(client=client, model="gpt-5.6-terra", history=history))
+agent = AtomicAgent[In, Out](config=AgentConfig(client=client, model="gpt-6-luna", history=history))
 ```
 
 Leaving `history` out doesn't make an agent stateless. It gets its own `ChatHistory` and keeps every turn, so one agent that serves several people mixes their conversations. For calls that must not see each other, call `agent.reset_history()` before each one. In a web service, give every conversation its own agent.

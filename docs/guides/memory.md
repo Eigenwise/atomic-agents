@@ -136,7 +136,7 @@ client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEM
 agent = AtomicAgent[ChatInput, ChatOutput](
     config=AgentConfig(
         client=client,
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         history=history,
     )
 )
@@ -231,7 +231,7 @@ class Output(BaseIOSchema):
 history = ChatHistory()
 agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
-    model="gpt-5.6-terra",
+    model="gpt-6-luna",
     history=history
 ))
 
@@ -365,7 +365,7 @@ history.load(serialized)
 # Use with agent
 agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
-    model="gpt-5.6-terra",
+    model="gpt-6-luna",
     history=history,  # Restored history!
 ))
 
@@ -682,7 +682,7 @@ system_prompt = SystemPromptGenerator(
 
 agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
-    model="gpt-5.6-terra",
+    model="gpt-6-luna",
     system_prompt_generator=system_prompt,
 ))
 
@@ -779,7 +779,7 @@ Model providers charge a lot less for the part of a request they've seen before,
 ```python
 agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
-    model="gpt-5.6-terra",
+    model="gpt-6-luna",
     system_prompt_generator=system_prompt,
     context_placement="newest_message",
 ))
@@ -848,7 +848,7 @@ shared_history = ChatHistory()
 # Agent A - Technical Expert
 technical_agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
-    model="gpt-5.6-terra",
+    model="gpt-6-luna",
     history=shared_history,  # Same history
     system_prompt_generator=SystemPromptGenerator(
         background=["You are a technical expert."]
@@ -858,7 +858,7 @@ technical_agent = AtomicAgent[Input, Output](config=AgentConfig(
 # Agent B - Communication Expert
 communication_agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
-    model="gpt-5.6-terra",
+    model="gpt-6-luna",
     history=shared_history,  # Same history!
     system_prompt_generator=SystemPromptGenerator(
         background=["You simplify technical explanations."]
@@ -906,13 +906,13 @@ flowchart TB
 # Each agent has its own history
 agent_a = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
-    model="gpt-5.6-terra",
+    model="gpt-6-luna",
     history=ChatHistory(),  # Independent
 ))
 
 agent_b = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
-    model="gpt-5.6-terra",
+    model="gpt-6-luna",
     history=ChatHistory(),  # Independent
 ))
 
@@ -980,13 +980,13 @@ class ReviewerOutput(BaseIOSchema):
 # Create agents with independent histories
 writer = AtomicAgent[WriterInput, WriterOutput](config=AgentConfig(
     client=client,
-    model="gpt-5.6-terra",
+    model="gpt-6-luna",
     history=ChatHistory(),
 ))
 
 reviewer = AtomicAgent[ReviewerInput, ReviewerOutput](config=AgentConfig(
     client=client,
-    model="gpt-5.6-terra",
+    model="gpt-6-luna",
     history=ChatHistory(),
 ))
 
@@ -1080,14 +1080,14 @@ task_context = TaskContextProvider()
 # All agents see the same context
 supervisor = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
-    model="gpt-5.6-terra",
+    model="gpt-6-luna",
     history=ChatHistory(),
 ))
 supervisor.register_context_provider("task", task_context)
 
 worker1 = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
-    model="gpt-5.6-terra",
+    model="gpt-6-luna",
     history=ChatHistory(),
 ))
 worker1.register_context_provider("task", task_context)
@@ -1143,7 +1143,7 @@ memory_provider = MemoryContextProvider(long_term)
 
 agent = AtomicAgent[Input, Output](config=AgentConfig(
     client=client,
-    model="gpt-5.6-terra",
+    model="gpt-6-luna",
     history=ChatHistory(max_messages=20),  # Short-term limited
 ))
 agent.register_context_provider("memory", memory_provider)
@@ -1212,7 +1212,7 @@ def agent_with_history(fresh_history):
     """Agent with clean history."""
     return AtomicAgent[Input, Output](config=AgentConfig(
         client=mock_client,
-        model="gpt-5.6-terra",
+        model="gpt-6-luna",
         history=fresh_history,
     ))
 

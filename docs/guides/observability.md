@@ -374,7 +374,7 @@ Give each agent a stable name, so spans group the same way across deployments an
 ```python
 client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 agent = AtomicAgent[InputSchema, OutputSchema](
-    config=AgentConfig(client=client, model="gpt-5.6-terra", name="orchestrator_planning")
+    config=AgentConfig(client=client, model="gpt-6-luna", name="orchestrator_planning")
 )
 ```
 

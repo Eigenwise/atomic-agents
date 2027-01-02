@@ -17,7 +17,7 @@ from atomic_agents.context import ChatHistory, SystemPromptGenerator
 
 config = AgentConfig(
     client=client,                      # required: instructor-wrapped client
-    model="gpt-5.6-terra",                 # the default when left out
+    model="gpt-6-luna",
     history=ChatHistory(),              # optional: the agent makes its own when you leave it out
     system_prompt_generator=SystemPromptGenerator(
         background=["You are a concise research assistant."],
@@ -27,7 +27,7 @@ config = AgentConfig(
     system_role="system",               # None = no system prompt sent
     assistant_role="assistant",         # "model" for Gemini through instructor.from_genai
     tool_result_role=None,              # auto-detected; override for odd providers
-    model_api_parameters={"reasoning_effort": "none", "temperature": 0.2, "max_completion_tokens": 2048},
+    model_api_parameters={"temperature": 0.2, "max_completion_tokens": 2048},
 )
 ```
 
@@ -87,7 +87,7 @@ import instructor, openai
 from atomic_agents import AgentConfig, AtomicAgent
 
 async_client = instructor.from_openai(openai.AsyncOpenAI(), mode=instructor.Mode.JSON_SCHEMA)
-async_agent = AtomicAgent[MyInput, MyOutput](config=AgentConfig(client=async_client, model="gpt-5.6-terra"))
+async_agent = AtomicAgent[MyInput, MyOutput](config=AgentConfig(client=async_client, model="gpt-6-luna"))
 
 # Async single-shot
 out = await async_agent.run_async(MyInput(...))

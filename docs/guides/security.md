@@ -597,7 +597,7 @@ class SecureConfig:
             raise ValueError("rate_limit_rpm must be positive")
 
         # Model whitelist
-        valid_models = {"gpt-6-luna", "gpt-5.6-terra"}
+        valid_models = {"gpt-6-luna", "gpt-6.2-sol"}
         for model in self.allowed_models:
             if model not in valid_models:
                 raise ValueError(f"Invalid model: {model}")

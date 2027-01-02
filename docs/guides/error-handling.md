@@ -16,7 +16,7 @@ from atomic_agents import AgentConfig, AtomicAgent, BasicChatInputSchema, BasicC
 
 client = instructor.from_openai(openai.OpenAI(), mode=instructor.Mode.JSON_SCHEMA)
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
-    config=AgentConfig(client=client, model="gpt-5.6-terra")
+    config=AgentConfig(client=client, model="gpt-6-luna")
 )
 question = BasicChatInputSchema(chat_message="What is an atomic agent?")
 
@@ -71,7 +71,7 @@ There are two counters, both called `max_retries`:
 ```python
 client = instructor.from_openai(openai.OpenAI(max_retries=5, timeout=30), mode=instructor.Mode.JSON_SCHEMA)
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
-    config=AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"max_retries": 1})
+    config=AgentConfig(client=client, model="gpt-6-luna", model_api_parameters={"max_retries": 1})
 )
 ```
 
@@ -96,7 +96,7 @@ policy = tenacity.Retrying(
 )
 client = instructor.from_openai(openai.OpenAI(max_retries=0), mode=instructor.Mode.JSON_SCHEMA)
 agent = AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
-    config=AgentConfig(client=client, model="gpt-5.6-terra", model_api_parameters={"max_retries": policy})
+    config=AgentConfig(client=client, model="gpt-6-luna", model_api_parameters={"max_retries": policy})
 )
 ```
 

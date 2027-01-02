@@ -332,7 +332,7 @@ class ModelSelector:
     MODEL_MAP = {
         TaskComplexity.SIMPLE: ("gpt-6-luna", {}),
         TaskComplexity.MEDIUM: ("gpt-6-luna", {}),
-        TaskComplexity.COMPLEX: ("gpt-5.6-terra", {}),
+        TaskComplexity.COMPLEX: ("gpt-6.2-sol", {}),
     }
 
     @classmethod
@@ -511,7 +511,7 @@ class LazyAgentPool:
         return AtomicAgent[BasicChatInputSchema, BasicChatOutputSchema](
             config=AgentConfig(
                 client=self.client,
-                model="gpt-5.6-terra"
+                model="gpt-6.2-sol"
             )
         )
 
