@@ -24,7 +24,7 @@
 | Structured LLM I/O | Instructor >=1.17.0,<2 (range in 2.13.0) | provider-agnostic structured outputs |
 | Data modeling | Pydantic v2 (≥2.11.4) | all schemas are Pydantic models |
 | Provider / token utils | LiteLLM (≥1.50) | token counting, model metadata |
-| Tool protocol | MCP — `mcp[cli]` (≥1.8,<2) | Model Context Protocol connectors |
+| Tool protocol | MCP — `mcp[cli]` (≥1.11,<2) | Model Context Protocol connectors |
 | TUI | Textual (≥5.3,<6) | the `atomic` assembler UI |
 | Console output | Rich, pyfiglet | |
 | HTTP / Git | requests, GitPython | assembler fetches forge from GitHub |
